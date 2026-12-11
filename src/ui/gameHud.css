@@ -579,3 +579,62 @@
   border-color: rgba(110, 231, 183, 0.52);
   color: #bbf7d0;
 }
+
+.bg-observations:not([hidden]) {
+  display: grid;
+  gap: 9px;
+}
+
+.bg-observation-intro, .bg-observation-meta {
+  color: #a3b8ae;
+  font-size: 12px;
+}
+
+.bg-observation-card {
+  padding: 10px 12px;
+  border: 1px solid rgba(167, 243, 208, 0.18);
+  border-radius: 12px;
+  background: rgba(24, 42, 33, 0.9);
+}
+
+.bg-observation-card.is-observed {
+  border-color: rgba(110, 231, 183, 0.45);
+}
+
+.bg-observation-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bg-observation-heading h3 {
+  margin: 0;
+  color: #e3f5ea;
+  font-size: 14px;
+}
+
+.bg-observation-heading span {
+  color: #a7f3d0;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.bg-observation-card p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.bg-observation-card summary {
+  width: fit-content;
+  padding: 8px 5px 6px 0;
+  color: #a7f3d0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bg-observation-card details p {
+  margin-top: 0;
+  color: #cde8de;
+}

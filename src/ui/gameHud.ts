@@ -9,6 +9,8 @@ import {
   getUnlockedAmbiences
 } from '@/engine/ambienceUnlock';
 import { getCardProgressReport } from '@/engine/cardSystem';
+import { detectHabitats } from '@/engine/habitatSystem';
+import { OBSERVATION_NOTES } from '@/engine/observationJournal';
 import { activeBottleId, BottleId, SECOND_BOTTLE_PRICE } from '@/engine/bottleSystem';
 import {
   FacilityId,
@@ -49,7 +51,7 @@ export interface GameHudCallbacks {
   onUndo: () => Promise<void> | void;
 }
 
-type DrawerViewMode = 'cards' | 'postcards';
+type DrawerViewMode = 'cards' | 'postcards' | 'observations';
 
 const AMBIENCE_LABELS: Record<AmbienceMode, string> = {
   day: '☀️ 晨光日間',
@@ -96,6 +98,8 @@ export class BottleGroveHud {
   private modeSwitchEl!: HTMLElement;
   private cardsSectionEl!: HTMLElement;
   private postcardsSectionEl!: HTMLElement;
+  private observationSectionEl!: HTMLElement;
+  private observationCountEl!: HTMLElement;
   private albumTabsEl!: HTMLElement;
   private albumRewardEl!: HTMLElement;
   private cardListEl!: HTMLElement;
@@ -140,6 +144,22 @@ export class BottleGroveHud {
     const ambienceOptions = ALL_AMBIENCE_MODES.map(
       (mode) => `<option value="${mode}">${AMBIENCE_LABELS[mode]}</option>`
     ).join('');
+
+    const observationEntries = OBSERVATION_NOTES.map((note) => `
+      <article class="bg-observation-card" data-observation-kind="${note.kind}">
+        <div class="bg-observation-heading">
+          <h3>${note.icon} ${note.title}</h3>
+          <span data-ref="observationStatus">尚未觀察</span>
+        </div>
+        <p>${note.clue}</p>
+        <details data-ref="observationHint">
+          <summary>看提示</summary>
+          <p data-ref="observationHintText">${note.hint}</p>
+        </details>
+        <p data-ref="observationSighting" hidden>${note.sighting}</p>
+        <p class="bg-observation-meta" data-ref="observationMeta" hidden></p>
+      </article>
+    `).join('');
 
     return `
       <header class="bg-top-bar">
@@ -212,6 +232,9 @@ export class BottleGroveHud {
             <div class="bg-album-tabs" data-ref="modeSwitch">
               <button type="button" class="bg-album-tab is-active" data-drawer-mode="cards">記憶卡冊</button>
               <button type="button" class="bg-album-tab" data-drawer-mode="postcards">奇遇明信片</button>
+              <button type="button" class="bg-album-tab" data-drawer-mode="observations">
+                觀察手札 <span data-ref="observationCount">0/${OBSERVATION_NOTES.length}</span>
+              </button>
             </div>
             <div data-ref="cardsSection">
               <div class="bg-album-tabs" data-ref="albumTabs">${albumOptions}</div>
@@ -219,6 +242,10 @@ export class BottleGroveHud {
               <div class="bg-card-list" data-ref="cardList"></div>
             </div>
             <div class="bg-card-list" data-ref="postcardsSection" style="display:none"></div>
+            <section class="bg-observations" data-ref="observationSection" aria-label="觀察手札" hidden>
+              <p class="bg-observation-intro">小景在瓶裡出現時，手札會自動記下。這不會改變記憶卡的收集進度。</p>
+              ${observationEntries}
+            </section>
 
             <div class="bg-backup-row">
               <button type="button" class="bg-album-tab" data-ref="exportSaveBtn">匯出存檔碼</button>
@@ -283,6 +310,8 @@ export class BottleGroveHud {
     this.modeSwitchEl = q('modeSwitch');
     this.cardsSectionEl = q('cardsSection');
     this.postcardsSectionEl = q('postcardsSection');
+    this.observationSectionEl = q('observationSection');
+    this.observationCountEl = q('observationCount');
     this.albumTabsEl = q('albumTabs');
     this.albumRewardEl = q('albumReward');
     this.cardListEl = q('cardList');
@@ -624,13 +653,22 @@ export class BottleGroveHud {
 
   private renderDrawerContent(save: GameSaveData): void {
     const isPostcards = this.drawerMode === 'postcards';
+    const isObservations = this.drawerMode === 'observations';
 
     this.modeSwitchEl.querySelectorAll<HTMLButtonElement>('[data-drawer-mode]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.drawerMode === this.drawerMode);
     });
 
-    this.cardsSectionEl.style.display = isPostcards ? 'none' : '';
+    this.cardsSectionEl.style.display = this.drawerMode === 'cards' ? '' : 'none';
     this.postcardsSectionEl.style.display = isPostcards ? '' : 'none';
+    this.observationSectionEl.hidden = !isObservations;
+    const count = OBSERVATION_NOTES.filter(({ kind }) => Boolean(save.observations?.[kind])).length;
+    const countText = `${count}/${OBSERVATION_NOTES.length}`;
+    if (this.observationCountEl.textContent !== countText) this.observationCountEl.textContent = countText;
+    if (isObservations) {
+      this.renderObservations(save);
+      return;
+    }
 
     const nextSignature = isPostcards
       ? `postcards:${JSON.stringify((save as SaveWithPostcards).unlockedPostcardIds ?? [])}:${JSON.stringify((save as SaveWithPostcards).postcardCounts ?? {})}`
@@ -645,6 +683,33 @@ export class BottleGroveHud {
       this.renderPostcardList(save as SaveWithPostcards);
     } else {
       this.renderAlbumDrawer(save);
+    }
+  }
+
+  private renderObservations(save: GameSaveData): void {
+    const arranged = new Set(detectHabitats(save.tiles, 'rain_night').map(({ kind }) => kind));
+    const setText = (el: Element, value: string) => {
+      if (el.textContent !== value) el.textContent = value;
+    };
+
+    for (const note of OBSERVATION_NOTES) {
+      const card = this.observationSectionEl.querySelector<HTMLElement>(`[data-observation-kind="${note.kind}"]`)!;
+      const entry = save.observations?.[note.kind];
+      setText(card.querySelector('[data-ref="observationStatus"]')!, entry ? '已觀察' : '尚未觀察');
+      card.classList.toggle('is-observed', Boolean(entry));
+      card.querySelector<HTMLElement>('[data-ref="observationHint"]')!.hidden = Boolean(entry);
+      card.querySelector<HTMLElement>('[data-ref="observationSighting"]')!.hidden = !entry;
+      const meta = card.querySelector<HTMLElement>('[data-ref="observationMeta"]')!;
+      meta.hidden = !entry;
+      if (entry) {
+        const date = new Date(entry.firstSeenAt).toLocaleDateString('zh-TW');
+        setText(meta, `${entry.bottle === 'original' ? '原始瓶' : '第二瓶'} · 雨夜微光 · ${date}`);
+      } else {
+        setText(card.querySelector('[data-ref="observationHintText"]')!,
+          arranged.has(note.kind) && save.ambience !== 'rain_night'
+            ? '這瓶的位置對了，還差一場雨。試試「雨夜微光」。'
+            : note.hint);
+      }
     }
   }
 

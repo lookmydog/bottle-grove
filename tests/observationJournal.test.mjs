@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { normalizeObservations, recordObservations } from '../src/engine/observationJournal.ts';
+import { detectHabitats } from '../src/engine/habitatSystem.ts';
+
+const tree = { x: 4, y: 3, facilityId: 'ancient_tree', level: 3 };
+const spring = { x: 3, y: 3, facilityId: 'spring', level: 1 };
+const lantern = { x: 5, y: 3, facilityId: 'lantern', level: 1 };
+
+test('an old save or a layout in daylight does not add a sighting', () => {
+  assert.equal(normalizeObservations(undefined), undefined);
+  assert.equal(recordObservations(undefined, detectHabitats([tree, spring], 'day'), 'original', 1), undefined);
+});
+
+test('a scene in rain records the first bottle and time without mutating the input', () => {
+  const existing = {};
+  const recorded = recordObservations(existing, detectHabitats([tree, spring], 'rain_night'), 'original', 10);
+  assert.deepEqual(existing, {});
+  assert.deepEqual(recorded, { frog: { bottle: 'original', firstSeenAt: 10 } });
+  assert.equal(recordObservations(recorded, detectHabitats([tree, spring], 'rain_night'), 'second', 20), recorded);
+});
+
+test('switching bottles can add a different entry without overwriting the first', () => {
+  const original = { frog: { bottle: 'original', firstSeenAt: 10 } };
+  const records = recordObservations(original, detectHabitats([tree, lantern], 'rain_night'), 'second', 20);
+  assert.deepEqual(records, { ...original, moonshadow_cat: { bottle: 'second', firstSeenAt: 20 } });
+  assert.deepEqual(normalizeObservations(JSON.parse(JSON.stringify(records))), records);
+});
+
+test('bad backup entries are ignored, while valid entries are kept', () => {
+  assert.deepEqual(normalizeObservations({
+    rabbit: { bottle: 'original', firstSeenAt: 20 },
+    frog: { bottle: 'other', firstSeenAt: 20 },
+    moonshadow_cat: { bottle: 'second', firstSeenAt: 30 }
+  }), { moonshadow_cat: { bottle: 'second', firstSeenAt: 30 } });
+});
