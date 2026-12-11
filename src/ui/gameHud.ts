@@ -1,3 +1,4 @@
+import { bindPostcardArt, postcardArtMarkup } from '@/ui/postcardArt';
 import {
   AmbienceMode,
   CardAlbumDefinition,
@@ -817,6 +818,10 @@ export class BottleGroveHud {
   private renderPostcardList(save: SaveWithPostcards): void {
     const unlockedSet = new Set(save.unlockedPostcardIds ?? []);
     const counts = save.postcardCounts ?? {};
+    const openArt = new Set(Array.from(
+      this.postcardsSectionEl.querySelectorAll<HTMLDetailsElement>('[data-postcard-art][open]'),
+      el => el.dataset.postcardArt
+    ));
 
     const headerHtml = `
       <div class="bg-album-reward-banner">
@@ -830,7 +835,7 @@ export class BottleGroveHud {
       const hintLabel = pc.ambienceHint === 'any' ? '任意氛圍' : AMBIENCE_LABELS[pc.ambienceHint];
 
       return `
-        <article class="bg-card-item ${owned ? 'is-unlocked' : ''}">
+        <article class="bg-card-item ${owned ? 'is-unlocked' : ''}" data-postcard-id="${pc.id}">
           <div class="bg-card-header">
             <span class="bg-card-title">${pc.code} ${owned ? pc.title : '？？？'}</span>
             <span class="bg-rarity-badge">${owned ? `×${count}` : '未收集'}</span>
@@ -840,11 +845,13 @@ export class BottleGroveHud {
             <span>永久加成：+${pc.bonusBePerMin.toFixed(2)} BE/分</span>
             <span>${owned ? '已收錄' : '尚未獲得'}</span>
           </div>
+          ${postcardArtMarkup(pc.id, owned, openArt.has(pc.id))}
         </article>
       `;
     }).join('');
 
     this.postcardsSectionEl.innerHTML = headerHtml + itemsHtml;
+    bindPostcardArt(this.postcardsSectionEl);
   }
 
   public showOfflineModal(result: OfflineRewardResult): void {
