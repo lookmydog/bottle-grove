@@ -692,3 +692,44 @@
   border-radius: 4px;
   background: #f0e7d5;
 }
+
+.bg-postcard-seal {
+  margin: 8px 0 0;
+  color: #bdc6ae;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bg-postcard-seal span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border: 1px dashed #a09369;
+  border-radius: 4px;
+  color: #e1cca0;
+}
+.bg-postcard-art summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 10px 0 0;
+  color: #ead8b0;
+  font-size: 13px;
+  list-style: none;
+  cursor: pointer;
+}
+.bg-postcard-art summary::-webkit-details-marker { display: none; }
+.bg-postcard-art:not([open]) .bg-postcard-art-open,
+.bg-postcard-art[open] .bg-postcard-art-closed { display: none; }
+.bg-postcard-art figure { margin: 0; }
+.bg-postcard-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+  background: #e6d7b2;
+  box-shadow: 0 4px 10px #0c161c77;
+}
