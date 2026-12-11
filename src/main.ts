@@ -2,7 +2,8 @@ import './ui/gameHud.css';
 import { Application } from 'pixi.js';
 import { TerrariumSoundEngine } from '@/audio/soundEngine';
 import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
-import { recordCardInteraction } from '@/engine/cardSystem';
+import { recordCardInteraction, upgradeCardStar } from '@/engine/cardSystem';
+import { buySecondBottle, switchBottle } from '@/engine/bottleSystem';
 import { detectHabitats } from '@/engine/habitatSystem';
 import { applyDailyLoginBonus } from '@/engine/dailyBonus';
 import {
@@ -33,6 +34,7 @@ import { ActiveBubble, trySpawnBubble } from '@/engine/visitorSystem';
 import { IsoTerrariumGrid } from '@/render/isoGrid';
 import {
   claimOfflineReward,
+  importSaveFromBase64,
   loadGameFromIndexedDB,
   previewOfflineReward,
   saveGameToIndexedDB
@@ -67,15 +69,37 @@ async function bootstrap() {
   let activeBubbles: ActiveBubble[] = [];
   let undoStack: UndoSnapshot[] = [];
   let passiveBeAccumulator = 0;
+  let saveBusy = false;
 
   let grid!: IsoTerrariumGrid;
   let hud!: BottleGroveHud;
+
+  // Keep bottle swaps, wallet changes and IndexedDB writes from interleaving.
+  const exclusive = <Args extends unknown[], Result>(action: (...args: Args) => Promise<Result>) =>
+    async (...args: Args): Promise<Result | undefined> => {
+      if (saveBusy) return undefined;
+      saveBusy = true;
+      try {
+        return await action(...args);
+      } finally {
+        saveBusy = false;
+      }
+    };
+
+  const resetBottleView = () => {
+    pendingMoveSource = null;
+    undoStack = [];
+    activeBubbles = [];
+    grid.setSelectedCoord(null);
+    grid.setPreviewPlacement(null);
+    hud.setInspectedTile(null);
+  };
 
   const refreshAll = () => {
     const modifiers = aggregateCardAndAlbumModifiers(save.cards);
     const envStats = calculateEnvironmentStats(save.tiles, modifiers);
     const postcardBonus = getPostcardBonusBePerMin(save);
-    const bePerMinute = calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus);
+    const bePerMinute = save.tiles.length ? calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus) : 0;
 
     sound.setAmbience(save.ambience);
     grid.setAmbience(save.ambience);
@@ -96,14 +120,56 @@ async function bootstrap() {
   hud = new BottleGroveHud(
     container,
     {
-      onChangeAmbience: async (ambience) => {
+      onChangeAmbience: exclusive(async (ambience) => {
         save = await saveGameToIndexedDB({ ...save, ambience });
         refreshAll();
-      },
+      }),
       onToggleSound: () => sound.toggleEnabled(),
       onPlayUiTap: () => sound.playSoftClick(),
-      onCardStarUpgraded: () => sound.playUnlockFanfare(),
-      onClaimOfflineReward: async () => {
+      onBuyBottle: exclusive(async () => {
+        const next = buySecondBottle(save);
+        if (!next) return;
+        try {
+          save = await saveGameToIndexedDB({ ...next, lastActiveAt: Date.now() });
+        } catch {
+          hud.showToast('購買未完成，請再試一次');
+          return;
+        }
+        resetBottleView();
+        refreshAll();
+        hud.showToast('第二瓶已開啟，原始瓶已保留');
+        sound.playUnlockFanfare();
+      }),
+      onSwitchBottle: exclusive(async (target) => {
+        const next = switchBottle(save, target);
+        if (!next) return;
+        try {
+          save = await saveGameToIndexedDB({ ...next, lastActiveAt: Date.now() });
+        } catch {
+          hud.showToast('切換未完成，請再試一次');
+          return;
+        }
+        resetBottleView();
+        refreshAll();
+        sound.playSoftClick();
+      }),
+      onUpgradeCard: exclusive(async (cardId) => {
+        const result = upgradeCardStar(save, cardId);
+        if (!result.ok) return;
+        save = await saveGameToIndexedDB(result.updatedSave);
+        refreshAll();
+        sound.playUnlockFanfare();
+        hud.showToast(`⭐ 記憶卡已升至 ${result.newStars} 星！`);
+      }),
+      onImportSave: exclusive(async (code) => {
+        save = await importSaveFromBase64(code);
+        resetBottleView();
+        passiveBeAccumulator = 0;
+        refreshAll();
+        sound.playUnlockFanfare();
+        return true;
+      }),
+      onClaimOfflineReward: exclusive(async () => {
         const postcardBonus = getPostcardBonusBePerMin(save);
         const claimed = await claimOfflineReward(save, Date.now(), postcardBonus);
         save = claimed.updatedSave;
@@ -127,13 +193,13 @@ async function bootstrap() {
         }
 
         refreshAll();
-      },
+      }),
       onSelectBuildFacility: (facilityId) => {
         pendingMoveSource = null;
         selectedBuildFacility = facilityId;
         refreshAll();
       },
-      onUpgradeTile: async (tile: PlacedTile) => {
+      onUpgradeTile: exclusive(async (tile: PlacedTile) => {
         const prev = save;
         const res = upgradeFacilityOnTile(save, { x: tile.x, y: tile.y });
         if (!res.ok) {
@@ -145,14 +211,14 @@ async function bootstrap() {
         sound.playBuildChime();
         hud.showToast(`升級成功（-${res.costBe} BE）`);
         refreshAll();
-      },
+      }),
       onStartMoveTile: (tile: PlacedTile) => {
         pendingMoveSource = tile;
         hud.setInspectedTile(null);
         const name = TERRARIUM_CONFIG.facilities[tile.facilityId].levels[tile.level].name;
         hud.showToast(`請點選空白格將「${name}」移過去`);
       },
-      onRemoveTile: async (tile: PlacedTile) => {
+      onRemoveTile: exclusive(async (tile: PlacedTile) => {
         const prev = save;
         const res = removeFacilityOnTile(save, { x: tile.x, y: tile.y });
         if (!res.ok) {
@@ -165,8 +231,8 @@ async function bootstrap() {
         hud.setInspectedTile(null);
         hud.showToast(`已拆除並回收 +${res.refundBe} BE`);
         refreshAll();
-      },
-      onUndo: async () => {
+      }),
+      onUndo: exclusive(async () => {
         const popped = popUndoSnapshot(undoStack, save);
         if (!popped.undone) {
           hud.showToast('目前沒有可撤回的設施操作');
@@ -179,11 +245,7 @@ async function bootstrap() {
         hud.setInspectedTile(null);
         hud.showToast(`↩️ 已撤回：${popped.label}`);
         refreshAll();
-      },
-      onSaveChanged: async (updatedSave) => {
-        save = await saveGameToIndexedDB(updatedSave);
-        refreshAll();
-      }
+      }),
     },
     sound.isEnabled()
   );
@@ -191,7 +253,7 @@ async function bootstrap() {
   grid = new IsoTerrariumGrid(app, {
     tileWidth: 64,
     tileHeight: 32,
-    onTileTap: async (coord, existingTile) => {
+    onTileTap: exclusive(async (coord, existingTile) => {
       if (existingTile) {
         pendingMoveSource = null;
         grid.setPreviewPlacement(null);
@@ -238,8 +300,9 @@ async function bootstrap() {
       sound.playBuildChime();
       hud.showToast(`建造完成（-${res.costBe} BE）`);
       refreshAll();
-    },
-    onBubbleTap: async (bubble) => {
+    }),
+    onBubbleTap: exclusive(async (bubble) => {
+      if (!activeBubbles.some((active) => active.id === bubble.id)) return;
       activeBubbles = activeBubbles.filter((b) => b.id !== bubble.id);
       sound.playBubblePop();
       grid.spawnFloatingText(bubble.gridX, bubble.gridY, `+${bubble.beReward} BE`);
@@ -312,7 +375,7 @@ async function bootstrap() {
       }
 
       refreshAll();
-    }
+    })
   });
 
   const daily = applyDailyLoginBonus(save);
@@ -321,7 +384,7 @@ async function bootstrap() {
     hud.showToast(`🌅 每日首登獎勵 +${daily.grantedBe} BE`);
   }
 
-  for (let i = 0; i < 2; i += 1) {
+  for (let i = 0; save.tiles.length > 0 && i < 2; i += 1) {
     const b = trySpawnBubble(save, activeBubbles, Date.now(), getPostcardBonusBePerMin(save));
     if (b) activeBubbles.push(b);
   }
@@ -334,12 +397,12 @@ async function bootstrap() {
   }
 
   let tickCounter = 0;
-  window.setInterval(async () => {
+  window.setInterval(exclusive(async () => {
     const now = Date.now();
     const modifiers = aggregateCardAndAlbumModifiers(save.cards);
     const envStats = calculateEnvironmentStats(save.tiles, modifiers);
     const postcardBonus = getPostcardBonusBePerMin(save);
-    const bePerMinute = calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus);
+    const bePerMinute = save.tiles.length ? calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus) : 0;
 
     passiveBeAccumulator += bePerMinute / 60;
     if (passiveBeAccumulator >= 1) {
@@ -359,7 +422,7 @@ async function bootstrap() {
     activeBubbles = activeBubbles.filter((b) => b.expiresAt > now);
 
     tickCounter += 1;
-    if (tickCounter % 10 === 0) {
+    if (tickCounter % 10 === 0 && save.tiles.length > 0) {
       const spawned = trySpawnBubble(save, activeBubbles, now, postcardBonus);
       if (spawned) activeBubbles.push(spawned);
     }
@@ -379,19 +442,19 @@ async function bootstrap() {
     if (tickCounter % 30 === 0) {
       save = await saveGameToIndexedDB({ ...save, lastActiveAt: now });
     }
-  }, 1000);
+  }), 1000);
 
   window.addEventListener('resize', () => {
     grid.centerBoard();
   });
 
-  document.addEventListener('visibilitychange', async () => {
+  const persistOnHide = exclusive(async () => {
+    save = await saveGameToIndexedDB({ ...save, lastActiveAt: Date.now() });
+  });
+  document.addEventListener('visibilitychange', () => {
     const hidden = document.visibilityState === 'hidden';
     sound.setPageHidden(hidden);
-    if (hidden) {
-      save = { ...save, lastActiveAt: Date.now() };
-      await saveGameToIndexedDB(save);
-    }
+    if (hidden) void persistOnHide();
   });
 
   if ('serviceWorker' in navigator && import.meta.env.PROD) {

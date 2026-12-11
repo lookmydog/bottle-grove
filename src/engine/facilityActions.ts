@@ -185,7 +185,7 @@ export function removeFacilityOnTile(
   save: GameSaveData,
   coord: { x: number; y: number }
 ): { ok: boolean; reason?: string; refundBe: number; updatedSave: GameSaveData } {
-  if (save.tiles.length <= 1) {
+  if (save.tiles.length <= 1 && save.bottlePair?.active !== 'second') {
     return { ok: false, reason: '箱庭內至少需保留 1 個生態設施', refundBe: 0, updatedSave: save };
   }
 

@@ -1,3 +1,4 @@
+import type { BottlePair } from '@/engine/bottleSystem';
 import {
   AmbienceMode,
   TERRARIUM_CONFIG
@@ -19,6 +20,7 @@ export interface GameSaveData {
     bioEssence: number;
   };
   tiles: PlacedTile[];
+  bottlePair?: BottlePair;
   cards: Record<string, CardProgressState>;
   unlockedBlueprintIds: string[];
   unlockedSkinIds: string[];
@@ -108,11 +110,11 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     'rain_night',
     'aurora_night'
   ];
-  const ambience =
-    raw.ambience && validAmbiences.includes(raw.ambience) ? raw.ambience : base.ambience;
+  const normalizeAmbience = (value: AmbienceMode | undefined) =>
+    value && validAmbiences.includes(value) ? value : base.ambience;
 
-  const validTiles = Array.isArray(raw.tiles)
-    ? raw.tiles.filter(
+  const normalizeTiles = (tiles: PlacedTile[]) =>
+    tiles.filter(
         (t): t is PlacedTile =>
           typeof t?.x === 'number' &&
           typeof t?.y === 'number' &&
@@ -122,8 +124,20 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
           t.y < TERRARIUM_CONFIG.gridSize &&
           Boolean(t?.facilityId && TERRARIUM_CONFIG.facilities[t.facilityId]) &&
           (t?.level === 1 || t?.level === 2 || t?.level === 3)
-      )
-    : base.tiles;
+      );
+
+  const validTiles = Array.isArray(raw.tiles) ? normalizeTiles(raw.tiles) : base.tiles;
+  const pair = raw.bottlePair;
+  const bottlePair: BottlePair | undefined =
+    (pair?.active === 'original' || pair?.active === 'second') && Array.isArray(pair.parked?.tiles)
+      ? {
+          active: pair.active,
+          parked: {
+            ambience: normalizeAmbience(pair.parked.ambience),
+            tiles: normalizeTiles(pair.parked.tiles)
+          }
+        }
+      : undefined;
 
   const normalizedPostcardCounts: Record<string, number> = {};
   if (raw.postcardCounts && typeof raw.postcardCounts === 'object') {
@@ -140,11 +154,12 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     lastActiveAt: typeof raw.lastActiveAt === 'number' ? raw.lastActiveAt : now,
     lastDailyBonusDate:
       typeof raw.lastDailyBonusDate === 'string' ? raw.lastDailyBonusDate : undefined,
-    ambience,
+    ambience: normalizeAmbience(raw.ambience),
     resources: {
       bioEssence: Math.max(0, Math.floor(Number(raw.resources?.bioEssence ?? base.resources.bioEssence)))
     },
     tiles: validTiles,
+    ...(bottlePair ? { bottlePair } : {}),
     cards: mergedCards,
     unlockedBlueprintIds: Array.isArray(raw.unlockedBlueprintIds)
       ? raw.unlockedBlueprintIds.filter((id): id is string => typeof id === 'string')
@@ -237,13 +252,15 @@ export function previewOfflineReward(
   now = Date.now(),
   extraFlatBePerMin = 0
 ): OfflineRewardResult {
-  return calculateOfflineReward({
+  const result = calculateOfflineReward({
     lastActiveAt: save.lastActiveAt,
     now,
     tiles: save.tiles,
     cardsState: save.cards,
     extraFlatBePerMin
   });
+  // A purchased empty bottle has no habitat to produce an offline reward.
+  return save.tiles.length === 0 ? { ...result, bePerMinute: 0, rewardBe: 0 } : result;
 }
 
 export async function claimOfflineReward(

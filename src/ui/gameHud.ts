@@ -8,7 +8,8 @@ import {
   ALL_AMBIENCE_MODES,
   getUnlockedAmbiences
 } from '@/engine/ambienceUnlock';
-import { getCardProgressReport, upgradeCardStar } from '@/engine/cardSystem';
+import { getCardProgressReport } from '@/engine/cardSystem';
+import { activeBottleId, BottleId, SECOND_BOTTLE_PRICE } from '@/engine/bottleSystem';
 import {
   FacilityId,
   getAvailableBuildFacilities,
@@ -28,22 +29,23 @@ import {
 } from '@/engine/terrariumCalculator';
 import {
   exportSaveToBase64,
-  GameSaveData,
-  importSaveFromBase64
+  GameSaveData
 } from '@/storage/saveStorage';
 
 export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
   onPlayUiTap?: () => void;
-  onCardStarUpgraded?: () => void;
+  onBuyBottle: () => Promise<void>;
+  onSwitchBottle: (target: BottleId) => Promise<void>;
+  onUpgradeCard: (id: string) => Promise<void>;
+  onImportSave: (code: string) => Promise<boolean | undefined>;
   onClaimOfflineReward: () => Promise<void> | void;
   onSelectBuildFacility: (facilityId: FacilityId) => void;
   onUpgradeTile: (tile: PlacedTile) => Promise<void> | void;
   onStartMoveTile: (tile: PlacedTile) => void;
   onRemoveTile: (tile: PlacedTile) => Promise<void> | void;
   onUndo: () => Promise<void> | void;
-  onSaveChanged: (updatedSave: GameSaveData) => Promise<void> | void;
 }
 
 type DrawerViewMode = 'cards' | 'postcards';
@@ -106,6 +108,10 @@ export class BottleGroveHud {
   private modalRewardEl!: HTMLElement;
   private claimBtnEl!: HTMLButtonElement;
 
+  private originalBottleBtn!: HTMLButtonElement;
+  private secondBottleBtn!: HTMLButtonElement;
+  private buyBottleBtn!: HTMLButtonElement;
+  private emptyBottleHint!: HTMLElement;
   private latestSave: GameSaveData | null = null;
   private latestEnvStats: EnvironmentStats = { verdure: 0, moisture: 0, aether: 0, harmony: 0 };
 
@@ -164,6 +170,12 @@ export class BottleGroveHud {
             <span class="bg-stat-label">和諧度</span>
             <span class="bg-stat-num" data-ref="statHarmony">0</span>
           </div>
+        </div>
+        <div class="bg-bottle-row" role="group" aria-label="玻璃瓶">
+          <button type="button" class="bg-bottle-btn" data-ref="originalBottle" aria-pressed="true">原始瓶</button>
+          <button type="button" class="bg-bottle-btn" data-ref="secondBottle" aria-pressed="false" hidden>第二瓶</button>
+          <button type="button" class="bg-bottle-btn bg-bottle-buy" data-ref="buyBottle">＋ 買空瓶 · ${SECOND_BOTTLE_PRICE.toLocaleString()} BE</button>
+          <span class="bg-empty-bottle-hint" data-ref="emptyBottleHint" hidden>選設施，點空格開始</span>
         </div>
       </header>
 
@@ -238,6 +250,10 @@ export class BottleGroveHud {
       return el as T;
     };
 
+    this.originalBottleBtn = q<HTMLButtonElement>('originalBottle');
+    this.secondBottleBtn = q<HTMLButtonElement>('secondBottle');
+    this.buyBottleBtn = q<HTMLButtonElement>('buyBottle');
+    this.emptyBottleHint = q('emptyBottleHint');
     this.beValueEl = q('beValue');
     this.beRateEl = q('beRate');
     this.soundBtnEl = q<HTMLButtonElement>('soundBtn');
@@ -283,6 +299,18 @@ export class BottleGroveHud {
   }
 
   private bindEvents(): void {
+    this.originalBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('original'));
+    this.secondBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('second'));
+    this.buyBottleBtn.addEventListener('click', () => {
+      if (!this.latestSave || this.latestSave.bottlePair) return;
+      if (this.latestSave.resources.bioEssence < SECOND_BOTTLE_PRICE) {
+        this.showToast(`需要 ${SECOND_BOTTLE_PRICE.toLocaleString()} BE 購買空瓶`);
+        return;
+      }
+      if (window.confirm(`花費 ${SECOND_BOTTLE_PRICE.toLocaleString()} BE 購買第二瓶？原始瓶會完整保留。`)) {
+        void this.callbacks.onBuyBottle();
+      }
+    });
     this.soundBtnEl.addEventListener('click', () => {
       const enabled = this.callbacks.onToggleSound();
       this.updateSoundButtonState(enabled);
@@ -390,14 +418,7 @@ export class BottleGroveHud {
       }
 
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-upgrade-card]');
-      if (!btn?.dataset.upgradeCard || !this.latestSave) return;
-
-      const result = upgradeCardStar(this.latestSave, btn.dataset.upgradeCard);
-      if (result.ok) {
-        this.callbacks.onCardStarUpgraded?.();
-        await this.callbacks.onSaveChanged(result.updatedSave);
-        this.showToast(`⭐ 記憶卡已升至 ${result.newStars} 星！`);
-      }
+      if (btn?.dataset.upgradeCard) await this.callbacks.onUpgradeCard(btn.dataset.upgradeCard);
     });
 
     const exportBtn = this.rootEl.querySelector('[data-ref="exportSaveBtn"]') as HTMLButtonElement;
@@ -417,11 +438,10 @@ export class BottleGroveHud {
     const importBtn = this.rootEl.querySelector('[data-ref="importSaveBtn"]') as HTMLButtonElement;
     importBtn.addEventListener('click', async () => {
       try {
-        const imported = await importSaveFromBase64(this.backupInputEl.value);
-        this.backupInputEl.value = '';
-        this.callbacks.onCardStarUpgraded?.();
-        await this.callbacks.onSaveChanged(imported);
-        this.showToast('✅ 存檔碼匯入成功');
+        if (await this.callbacks.onImportSave(this.backupInputEl.value)) {
+          this.backupInputEl.value = '';
+          this.showToast('✅ 存檔碼匯入成功');
+        }
       } catch (err) {
         this.showToast(err instanceof Error ? err.message : '匯入失敗');
       }
@@ -473,6 +493,14 @@ export class BottleGroveHud {
 
     const modifiers = aggregateCardAndAlbumModifiers(params.save.cards);
     const { unlocked } = getUnlockedAmbiences(params.save.cards, params.envStats);
+
+    const bottle = activeBottleId(params.save);
+    this.originalBottleBtn.setAttribute('aria-pressed', String(bottle === 'original'));
+    this.secondBottleBtn.setAttribute('aria-pressed', String(bottle === 'second'));
+    this.secondBottleBtn.hidden = !params.save.bottlePair;
+    this.buyBottleBtn.hidden = Boolean(params.save.bottlePair);
+    this.buyBottleBtn.classList.toggle('is-unaffordable', params.save.resources.bioEssence < SECOND_BOTTLE_PRICE);
+    this.emptyBottleHint.hidden = bottle !== 'second' || params.save.tiles.length !== 0;
 
     this.beValueEl.textContent = params.save.resources.bioEssence.toLocaleString();
     this.beRateEl.textContent = `+${params.bePerMinute.toFixed(2)} / 分`;
