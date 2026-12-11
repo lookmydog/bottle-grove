@@ -538,3 +538,36 @@
   font-weight: 800;
   color: #6ee7b7;
 }
+
+.bg-bottle-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.bg-bottle-btn {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid rgba(167, 243, 208, 0.2);
+  border-radius: 999px;
+  background: rgba(24, 42, 33, 0.9);
+  color: #d1fae5;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bg-bottle-btn[aria-pressed="true"] {
+  border-color: #6ee7b7;
+  color: #fff;
+}
+
+.bg-bottle-buy.is-unaffordable,
+.bg-empty-bottle-hint {
+  color: #a3b8ae;
+}
+
+.bg-empty-bottle-hint {
+  font-size: 11px;
+}
