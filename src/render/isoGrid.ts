@@ -246,6 +246,49 @@ export class IsoTerrariumGrid {
       });
   }
 
+  private drawCategoryMicroDetail(
+    g: Graphics,
+    category: string,
+    level: 1 | 2 | 3,
+    cx: number,
+    topY: number,
+    halfW: number,
+    halfH: number
+  ): void {
+    if (category === 'water') {
+      g.ellipse(cx, topY + halfH * 0.45, halfW * 0.42, halfH * 0.34).fill({
+        color: 0xbae6fd,
+        alpha: 0.34
+      });
+      g.moveTo(cx - halfW * 0.24, topY + halfH * 0.45)
+        .lineTo(cx + halfW * 0.24, topY + halfH * 0.45)
+        .stroke({ color: 0xe0f2fe, width: 1.2, alpha: 0.8 });
+      if (level >= 2) {
+        g.circle(cx + halfW * 0.14, topY - 3, 2.5).fill({ color: 0x7dd3fc, alpha: 0.9 });
+      }
+    } else if (category === 'flora') {
+      const leafCount = level + 1;
+      for (let i = 0; i < leafCount; i += 1) {
+        const offsetX = (i - (leafCount - 1) / 2) * 7;
+        g.circle(cx + offsetX, topY - 2, 3.2).fill({ color: 0x86efac, alpha: 0.92 });
+      }
+    } else if (category === 'light') {
+      g.circle(cx, topY - 3, 3.5 + level * 1.1).fill({ color: 0xfef08a, alpha: 0.95 });
+      g.ellipse(cx, topY + halfH * 0.2, halfW * 0.52, halfH * 0.4).stroke({
+        color: 0xfde047,
+        width: 1.1,
+        alpha: 0.65
+      });
+    } else if (category === 'sanctuary') {
+      g.ellipse(cx, topY + halfH * 0.35, halfW * 0.46, halfH * 0.36).stroke({
+        color: 0xe9d5ff,
+        width: 1.4,
+        alpha: 0.78
+      });
+      g.circle(cx, topY + halfH * 0.35, 2.6).fill({ color: 0xf3e8ff, alpha: 0.9 });
+    }
+  }
+
   private renderTiles(): void {
     this.tilesContainer.removeChildren();
 
@@ -261,6 +304,7 @@ export class IsoTerrariumGrid {
       const { x, y } = this.gridToBoardLocal(tile.x, tile.y);
       const color = CATEGORY_COLORS[def.category] ?? 0x64748b;
       const elevation = 8 + tile.level * 5;
+      const topY = y - elevation;
 
       const g = new Graphics();
 
@@ -273,20 +317,20 @@ export class IsoTerrariumGrid {
 
       g.poly([
         x,
-        y - halfH - elevation,
+        topY - halfH,
         x + halfW * 0.78,
-        y - elevation,
+        topY,
         x,
-        y + halfH - elevation,
+        topY + halfH,
         x - halfW * 0.78,
-        y - elevation
+        topY
       ]).fill({ color, alpha: 0.94 });
 
       g.poly([
         x - halfW * 0.78,
-        y - elevation,
+        topY,
         x,
-        y + halfH - elevation,
+        topY + halfH,
         x,
         y + halfH,
         x - halfW * 0.78,
@@ -295,25 +339,27 @@ export class IsoTerrariumGrid {
 
       g.poly([
         x + halfW * 0.78,
-        y - elevation,
+        topY,
         x,
-        y + halfH - elevation,
+        topY + halfH,
         x,
         y + halfH,
         x + halfW * 0.78,
         y
       ]).fill({ color: 0x0f172a, alpha: 0.55 });
 
+      this.drawCategoryMicroDetail(g, def.category, tile.level, x, topY, halfW, halfH);
+
       if (tile.facilityId === 'bp_glowshroom_cluster') {
-        g.circle(x, y - halfH - elevation - 4, 7).fill({ color: 0x67e8f9, alpha: 0.95 });
+        g.circle(x, topY - halfH - 4, 7).fill({ color: 0x67e8f9, alpha: 0.95 });
       } else if (tile.facilityId === 'bp_hollow_oak_lodge') {
         g.poly([
           x - 10,
-          y - elevation - 4,
+          topY - 4,
           x,
-          y - halfH - elevation - 10,
+          topY - halfH - 10,
           x + 10,
-          y - elevation - 4
+          topY - 4
         ]).fill({ color: 0xfde68a, alpha: 0.9 });
       }
 

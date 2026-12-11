@@ -48,12 +48,21 @@ export interface CardStarBonus {
   };
 }
 
+export interface MemoryCardFlavor {
+  speaker: string;
+  portraitTag: string;
+  accentColor: string;
+  imageUrl?: string;
+  quote: string;
+}
+
 export interface MemoryCardDefinition {
   id: string;
   code: string;
   name: string;
   albumId: 'album_tundra' | 'album_forest' | 'album_starlight';
   rarity: Rarity;
+  flavor?: MemoryCardFlavor;
   trigger: {
     description: string;
     requiredClicksOrEvents: number;
@@ -190,6 +199,13 @@ export const TERRARIUM_CONFIG = {
   cards: [
     {
       id: 'frog_rain', code: '#01', name: '雨蛙', albumId: 'album_tundra', rarity: 'N',
+      flavor: {
+        speaker: '雨蛙',
+        portraitTag: '🐸💧',
+        accentColor: '#38bdf8',
+        imageUrl: '/cards/frog_rain.jpg',
+        quote: '「呱……水氣剛剛好濕潤呢，今天也想在葉片間跳一跳嗎？」'
+      },
       trigger: { description: '水氣 >= 10，累計點擊雨蛙氣泡 5 次', requiredClicksOrEvents: 5, minStats: { moisture: 10 } },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '水氣類物件產出 +5%', modifiers: { categoryBeBonus: { water: 0.05 } } },
@@ -199,6 +215,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'moss_stone', code: '#02', name: '苔石', albumId: 'album_tundra', rarity: 'N',
+      flavor: {
+        speaker: '古老苔石',
+        portraitTag: '🪨🌿',
+        accentColor: '#34d399',
+        imageUrl: '/cards/moss_stone.jpg',
+        quote: '「靜靜地吸飽露水，時間就會在絨絨的青苔裡慢慢變柔軟。」'
+      },
       trigger: { description: '場上同時有苔原泉眼與草地/灌木，點擊收集 4 次', requiredClicksOrEvents: 4, requiredFacilityIds: ['spring'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '和諧度上限 +10', modifiers: { harmonyCapBonus: 10 } },
@@ -208,6 +231,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'water_strider', code: '#03', name: '水黽', albumId: 'album_tundra', rarity: 'R',
+      flavor: {
+        speaker: '水黽',
+        portraitTag: '🌊✨',
+        accentColor: '#7dd3fc',
+        imageUrl: '/cards/water_strider.jpg',
+        quote: '「踩在水面的波紋上滑行時，整座微森的天空都會跟著輕輕晃動喔！」'
+      },
       trigger: { description: '水氣 >= 18 且有湧泉石潭（Lv.2）以上，點擊收集 6 次', requiredClicksOrEvents: 6, minStats: { moisture: 18 }, requiredFacilityIds: ['spring'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '訪客刷新率 +8%', modifiers: { visitorSpawnBonus: 0.08 } },
@@ -217,6 +247,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'dewdrop_sprite', code: '#04', name: '晨露精靈', albumId: 'album_tundra', rarity: 'SR',
+      flavor: {
+        speaker: '晨露精靈',
+        portraitTag: '💧🧚',
+        accentColor: '#22d3ee',
+        imageUrl: '/cards/dewdrop_sprite.jpg',
+        quote: '「晨光剛穿過葉尖的時候，水珠最甜也最安靜……你今天也來聽聽草葉醒來的聲音了嗎？」'
+      },
       trigger: { description: '白天氛圍下，水氣 >= 22 且綠意 >= 15，觸發事件 3 次', requiredClicksOrEvents: 3, minStats: { moisture: 22, verdure: 15 }, requiredAmbience: ['day'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '離線效率 +3%', modifiers: { offlineEfficiencyBonus: 0.03 } },
@@ -226,6 +263,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'red_bellied_squirrel', code: '#05', name: '赤腹松鼠', albumId: 'album_forest', rarity: 'N',
+      flavor: {
+        speaker: '赤腹松鼠',
+        portraitTag: '🐿️🌰',
+        accentColor: '#fb923c',
+        imageUrl: '/cards/red_bellied_squirrel.jpg',
+        quote: '「這顆橡果先借放在你這棵大樹下，下次我再帶新的森林消息回來換！」'
+      },
       trigger: { description: '綠意 >= 12，累計點擊松鼠氣泡 5 次', requiredClicksOrEvents: 5, minStats: { verdure: 12 } },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '綠意類物件產出 +5%', modifiers: { categoryBeBonus: { flora: 0.05 } } },
@@ -235,6 +279,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'hedgehog', code: '#06', name: '刺蝟', albumId: 'album_forest', rarity: 'N',
+      flavor: {
+        speaker: '小刺蝟',
+        portraitTag: '🦔🍂',
+        accentColor: '#fbbf24',
+        imageUrl: '/cards/hedgehog.jpg',
+        quote: '「落葉堆裡暖呼呼的……只要你不突然大聲說話，我就把背上的小葉子分你一片。」'
+      },
       trigger: { description: '場上有古樹苗圃且和諧度 >= 20，點擊收集 5 次', requiredClicksOrEvents: 5, minStats: { harmony: 20 }, requiredFacilityIds: ['ancient_tree'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '基礎產出率 +3%', modifiers: { globalBeRateBonus: 0.03 } },
@@ -244,6 +295,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'tit_bird', code: '#07', name: '山雀', albumId: 'album_forest', rarity: 'R',
+      flavor: {
+        speaker: '林間山雀',
+        portraitTag: '🐦🎵',
+        accentColor: '#a3e635',
+        imageUrl: '/cards/tit_bird.jpg',
+        quote: '「啾啾！枝頭越茂盛，風吹過樹葉的旋律就越清脆呢！」'
+      },
       trigger: { description: '綠意 >= 20 且有枝繁大樹（Lv.2）以上，點擊收集 6 次', requiredClicksOrEvents: 6, minStats: { verdure: 20 }, requiredFacilityIds: ['ancient_tree'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '全場 BE 產出 +4%', modifiers: { globalBeRateBonus: 0.04 } },
@@ -253,6 +311,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'tree_spirit', code: '#08', name: '樹靈', albumId: 'album_forest', rarity: 'SR',
+      flavor: {
+        speaker: '古木樹靈',
+        portraitTag: '🌳🍃',
+        accentColor: '#4ade80',
+        imageUrl: '/cards/tree_spirit.jpg',
+        quote: '「每一道年輪都記得你細心照料的模樣……就算你暫時離開，森林也會替你守住這份生機。」'
+      },
       trigger: { description: '綠意 >= 30 且和諧度 >= 50，觸發林間共鳴 3 次', requiredClicksOrEvents: 3, minStats: { verdure: 30, harmony: 50 }, requiredFacilityIds: ['ancient_tree'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '離線收益上限 +2 小時', modifiers: { offlineCapBonusHours: 2 } },
@@ -262,6 +327,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'firefly', code: '#09', name: '螢火蟲', albumId: 'album_starlight', rarity: 'N',
+      flavor: {
+        speaker: '螢火蟲',
+        portraitTag: '✨🪲',
+        accentColor: '#fde047',
+        imageUrl: '/cards/firefly.jpg',
+        quote: '「天色暗下來的時候別怕，我們會提著小小的光點在水邊等你。」'
+      },
       trigger: { description: '夜間或雨夜氛圍下，靈氣 >= 8 且水氣 >= 8，點擊收集 5 次', requiredClicksOrEvents: 5, minStats: { aether: 8, moisture: 8 }, requiredAmbience: ['night', 'rain_night'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '靈氣類物件產出 +5%', modifiers: { categoryBeBonus: { light: 0.05 } } },
@@ -271,6 +343,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'lantern_wisp', code: '#10', name: '提燈山靈', albumId: 'album_starlight', rarity: 'R',
+      flavor: {
+        speaker: '提燈山靈',
+        portraitTag: '🏮👻',
+        accentColor: '#f59e0b',
+        imageUrl: '/cards/lantern_wisp.jpg',
+        quote: '「雨夜裡的燈火最容易吸引迷路的小精靈了，今晚也把燈芯點亮吧？」'
+      },
       trigger: { description: '雨夜氛圍下有燈籠設施且靈氣 >= 15，點擊收集 6 次', requiredClicksOrEvents: 6, minStats: { aether: 15 }, requiredAmbience: ['rain_night'], requiredFacilityIds: ['lantern'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '和諧度加成上限升至 +55%', modifiers: { harmonyBonusCapOverride: 0.55 } },
@@ -280,6 +359,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'stardust_moth', code: '#11', name: '星塵夜蛾', albumId: 'album_starlight', rarity: 'SR',
+      flavor: {
+        speaker: '星塵夜蛾',
+        portraitTag: '🦋🌌',
+        accentColor: '#818cf8',
+        imageUrl: '/cards/stardust_moth.jpg',
+        quote: '「翅膀上落下的不是灰塵，是昨夜星光凝結成的秘密信箋。」'
+      },
       trigger: { description: '夜間氛圍下靈氣 >= 24 且和諧度 >= 60，觸發星光事件 3 次', requiredClicksOrEvents: 3, minStats: { aether: 24, harmony: 60 }, requiredAmbience: ['night', 'rain_night'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '離線效率 +4%', modifiers: { offlineEfficiencyBonus: 0.04 } },
@@ -289,6 +375,13 @@ export const TERRARIUM_CONFIG = {
     },
     {
       id: 'nightfall_guardian', code: '#12', name: '夜空守護者', albumId: 'album_starlight', rarity: 'SSR',
+      flavor: {
+        speaker: '夜空守護者',
+        portraitTag: '🌙👑',
+        accentColor: '#c084fc',
+        imageUrl: '/cards/nightfall_guardian.jpg',
+        quote: '「這座玻璃瓶裡的小小宇宙，正因為你的每次凝望而閃閃發亮。」'
+      },
       trigger: { description: '至少解鎖 8 張卡片，且夜間靈氣 >= 30、綠意 >= 25、水氣 >= 25', requiredClicksOrEvents: 1, minStats: { aether: 30, verdure: 25, moisture: 25 }, requiredAmbience: ['night', 'rain_night'], minUnlockedCards: 8 },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '全場 BE +8%，離線效率 +5%', modifiers: { globalBeRateBonus: 0.08, offlineEfficiencyBonus: 0.05 } },

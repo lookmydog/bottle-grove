@@ -226,8 +226,15 @@ async function bootstrap() {
         }
       };
 
+      const prevCardState = save.cards[bubble.cardId];
       const outcome = recordCardInteraction(nextSave, bubble.cardId, 1);
       nextSave = outcome.updatedSave;
+      const afterCardState = nextSave.cards[bubble.cardId];
+
+      const cardProgressed =
+        (!prevCardState?.unlocked && Boolean(afterCardState?.unlocked)) ||
+        (afterCardState?.shards ?? 0) > (prevCardState?.shards ?? 0) ||
+        (afterCardState?.clicksOrEvents ?? 0) !== (prevCardState?.clicksOrEvents ?? 0);
 
       const pcRoll = rollBubblePostcard(nextSave, bubble.cardId);
       if (pcRoll.dropped && pcRoll.postcard) {
@@ -253,17 +260,23 @@ async function bootstrap() {
         });
       } else if (outcome.newlyUnlockedCards.length > 0) {
         const card = outcome.newlyUnlockedCards[0];
+        const storyText = card.flavor
+          ? `${card.flavor.portraitTag} ${card.flavor.speaker}：「${card.flavor.quote.replace(/^「|」$/g, '')}」`
+          : card.trigger.description;
         hud.showUnlockModal({
           title: `🎉 解鎖記憶卡：${card.name}`,
           badge: `${card.code} · ${card.rarity}`,
-          description: card.trigger.description,
-          rewardText: card.starBonuses[1].summary
+          description: storyText,
+          rewardText: card.starBonuses[1].summary,
+          imageUrl: card.flavor?.imageUrl
         });
       } else if (pcRoll.dropped && pcRoll.postcard) {
         hud.showToast(`✉️ 獲得明信片「${pcRoll.postcard.title}」（+${bubble.beReward} BE）`);
       } else if (outcome.convertedShardsCards.length > 0) {
         const item = outcome.convertedShardsCards[0];
         hud.showToast(`✨ ${item.card.name} 碎片 +${item.shardsGained}（+${bubble.beReward} BE）`);
+      } else if (!cardProgressed) {
+        hud.showToast(`+${bubble.beReward} BE（${bubble.cardName} 條件尚未齊全，可至卡冊查看）`);
       } else {
         hud.showToast(`✨ 收集 +${bubble.beReward} BE（${bubble.cardName} 進度 +1）`);
       }

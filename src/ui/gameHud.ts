@@ -73,6 +73,7 @@ export class BottleGroveHud {
   private upgradeTileBtnEl!: HTMLButtonElement;
   private moveTileBtnEl!: HTMLButtonElement;
   private removeTileBtnEl!: HTMLButtonElement;
+  private cancelInspectBtnEl!: HTMLButtonElement;
   private buildBarEl!: HTMLElement;
   private undoBtnEl!: HTMLButtonElement;
 
@@ -87,6 +88,7 @@ export class BottleGroveHud {
   private backupInputEl!: HTMLInputElement;
 
   private modalBackdropEl!: HTMLElement;
+  private modalArtEl!: HTMLImageElement;
   private modalTitleEl!: HTMLElement;
   private modalDetailEl!: HTMLElement;
   private modalRewardLabelEl!: HTMLElement;
@@ -155,12 +157,13 @@ export class BottleGroveHud {
         <div class="bg-inspector-card is-hidden" data-ref="inspector">
           <div>
             <div style="font-size:13px;font-weight:700" data-ref="inspectorTitle"></div>
-            <div style="font-size:11px;opacity:0.8" data-ref="inspectorSub"></div>
+            <div style="font-size:11px;opacity:0.85" data-ref="inspectorSub"></div>
           </div>
           <div class="bg-inspector-actions">
             <button type="button" class="bg-btn-primary" data-ref="upgradeTileBtn">升級</button>
             <button type="button" class="bg-album-tab" data-ref="moveTileBtn">移動</button>
             <button type="button" class="bg-btn-danger" data-ref="removeTileBtn">拆除</button>
+            <button type="button" class="bg-album-tab" data-ref="cancelInspectBtn">取消</button>
           </div>
         </div>
 
@@ -197,6 +200,7 @@ export class BottleGroveHud {
 
       <div class="bg-modal-backdrop is-hidden" data-ref="offlineModal">
         <div class="bg-modal-card">
+          <img class="bg-modal-art is-hidden" data-ref="modalArt" alt="記憶卡插畫" />
           <h2 class="bg-modal-title" data-ref="modalTitle">🌿 微森離線結算</h2>
           <p class="bg-modal-summary" data-ref="modalDetail"></p>
           <div class="bg-modal-reward-box">
@@ -233,6 +237,7 @@ export class BottleGroveHud {
     this.upgradeTileBtnEl = q<HTMLButtonElement>('upgradeTileBtn');
     this.moveTileBtnEl = q<HTMLButtonElement>('moveTileBtn');
     this.removeTileBtnEl = q<HTMLButtonElement>('removeTileBtn');
+    this.cancelInspectBtnEl = q<HTMLButtonElement>('cancelInspectBtn');
     this.buildBarEl = q('buildBar');
     this.undoBtnEl = q<HTMLButtonElement>('undoBtn');
 
@@ -247,6 +252,7 @@ export class BottleGroveHud {
     this.backupInputEl = q<HTMLInputElement>('backupInput');
 
     this.modalBackdropEl = q('offlineModal');
+    this.modalArtEl = q<HTMLImageElement>('modalArt');
     this.modalTitleEl = q('modalTitle');
     this.modalDetailEl = q('modalDetail');
     this.modalRewardLabelEl = q('modalRewardLabel');
@@ -278,6 +284,10 @@ export class BottleGroveHud {
     this.removeTileBtnEl.addEventListener('click', async () => {
       if (!this.inspectedTile) return;
       await this.callbacks.onRemoveTile(this.inspectedTile);
+    });
+
+    this.cancelInspectBtnEl.addEventListener('click', () => {
+      this.setInspectedTile(null);
     });
 
     this.undoBtnEl.addEventListener('click', async () => {
@@ -312,6 +322,22 @@ export class BottleGroveHud {
     });
 
     this.cardListEl.addEventListener('click', async (e) => {
+      const flavorBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-view-flavor]');
+      if (flavorBtn?.dataset.viewFlavor && this.latestSave) {
+        const card = TERRARIUM_CONFIG.cards.find((c) => c.id === flavorBtn.dataset.viewFlavor);
+        if (card?.flavor) {
+          const currentStars = (this.latestSave.cards[card.id]?.stars || 1) as 1 | 2 | 3;
+          this.showUnlockModal({
+            title: `${card.flavor.portraitTag} ${card.flavor.speaker}（${card.code}）`,
+            badge: `${card.rarity} · ${'★'.repeat(currentStars)}${'☆'.repeat(3 - currentStars)}`,
+            description: card.flavor.quote,
+            rewardText: card.starBonuses[currentStars].summary,
+            imageUrl: card.flavor.imageUrl
+          });
+        }
+        return;
+      }
+
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-upgrade-card]');
       if (!btn?.dataset.upgradeCard || !this.latestSave) return;
 
@@ -353,6 +379,7 @@ export class BottleGroveHud {
         this.claimBtnEl.textContent = '收下精華';
         this.modalTitleEl.textContent = '🌿 微森離線結算';
         this.modalRewardLabelEl.textContent = '獲得生態精華（BE）';
+        this.modalArtEl.classList.add('is-hidden');
         this.hideOfflineModal();
         return;
       }
@@ -388,6 +415,8 @@ export class BottleGroveHud {
   }): void {
     this.latestSave = params.save;
 
+    const modifiers = aggregateCardAndAlbumModifiers(params.save.cards);
+
     this.beValueEl.textContent = params.save.resources.bioEssence.toLocaleString();
     this.beRateEl.textContent = `+${params.bePerMinute.toFixed(2)} / 分`;
     this.ambienceSelectEl.value = params.save.ambience;
@@ -395,7 +424,11 @@ export class BottleGroveHud {
     this.statVerdureEl.textContent = String(params.envStats.verdure);
     this.statMoistureEl.textContent = String(params.envStats.moisture);
     this.statAetherEl.textContent = String(params.envStats.aether);
-    this.statHarmonyEl.textContent = String(params.envStats.harmony);
+
+    const harmonyBonusPct = Math.round(
+      Math.min(modifiers.harmonyBonusCap, params.envStats.harmony / TERRARIUM_CONFIG.harmonyDivisor) * 100
+    );
+    this.statHarmonyEl.textContent = `${params.envStats.harmony} (+${harmonyBonusPct}%)`;
 
     this.undoBtnEl.disabled = !params.canUndo;
 
@@ -404,11 +437,15 @@ export class BottleGroveHud {
       .map((def) => {
         const lv1 = def.levels[1];
         const cat = getFacilityCategoryLabel(def.category);
+        const cost = getDiscountedCost(lv1.upgradeCostBe, modifiers.upgradeCostDiscount);
+        const affordable = params.save.resources.bioEssence >= cost;
         const isSelected = def.id === params.selectedBuildFacility;
         const prefix = def.unlockRequiredBlueprintId ? '✨' : '';
-        return `<button type="button" class="bg-build-btn ${isSelected ? 'is-selected' : ''}" data-build-id="${def.id}">
+        return `<button type="button" class="bg-build-btn ${isSelected ? 'is-selected' : ''} ${
+          affordable ? '' : 'is-unaffordable'
+        }" data-build-id="${def.id}">
           <div>${prefix}${lv1.name}</div>
-          <div style="opacity:0.8">${cat} · ${lv1.upgradeCostBe} BE</div>
+          <div style="opacity:0.85">${cat} · ${cost} BE</div>
         </button>`;
       })
       .join('');
@@ -443,7 +480,15 @@ export class BottleGroveHud {
 
     const spec = getFacilitySpec(this.inspectedTile.facilityId, this.inspectedTile.level);
     this.inspectorTitleEl.textContent = `${spec.name}（Lv.${this.inspectedTile.level}）`;
-    this.inspectorSubEl.textContent = `座標 (${this.inspectedTile.x}, ${this.inspectedTile.y}) · 產出 ${spec.baseBePerMin} BE/分`;
+
+    const statsEntries = Object.entries(spec.stats)
+      .filter(([, val]) => typeof val === 'number' && val > 0)
+      .map(
+        ([key, val]) =>
+          `${key === 'verdure' ? '綠意' : key === 'moisture' ? '水氣' : key === 'aether' ? '靈氣' : '和諧'}+${val}`
+      );
+    const statsText = statsEntries.length > 0 ? ` · ${statsEntries.join(' ')}` : '';
+    this.inspectorSubEl.textContent = `(${this.inspectedTile.x},${this.inspectedTile.y}) · ${spec.baseBePerMin} BE/分${statsText}`;
 
     if (isBlueprintFacility(this.inspectedTile.facilityId)) {
       this.upgradeTileBtnEl.textContent = '特殊藍圖';
@@ -497,7 +542,16 @@ export class BottleGroveHud {
         const report = getCardProgressReport(cardId, save);
         if (!report) return '';
 
-        const { card, state, canUpgradeStarNow, nextStarRequiredShards } = report;
+        const {
+          card,
+          state,
+          conditionsMet,
+          unmetReasons,
+          canUpgradeStarNow,
+          nextStarRequiredShards
+        } = report;
+
+        const portraitBadge = state.unlocked && card.flavor ? card.flavor.portraitTag : '🫧';
         const starsText = state.unlocked
           ? '★'.repeat(state.stars) + '☆'.repeat(3 - state.stars)
           : '未解鎖';
@@ -505,6 +559,31 @@ export class BottleGroveHud {
           state.stars > 0
             ? card.starBonuses[state.stars as 1 | 2 | 3].summary
             : card.starBonuses[1].summary;
+
+        const thumbHtml =
+          state.unlocked && card.flavor?.imageUrl
+            ? `<img class="bg-card-thumb" src="${card.flavor.imageUrl}" alt="${card.name}" loading="lazy" />`
+            : `<div class="bg-card-thumb-locked">${portraitBadge}</div>`;
+
+        const conditionLine = state.unlocked
+          ? ''
+          : `<div class="bg-card-desc" style="color:${conditionsMet ? '#6ee7b7' : '#fcd34d'}">${
+              conditionsMet
+                ? `✨ 條件已達標 · 進度 ${state.clicksOrEvents}/${card.trigger.requiredClicksOrEvents}`
+                : `🔒 ${unmetReasons[0] ?? '條件尚未齊全'}`
+            }</div>`;
+
+        const flavorQuoteHtml =
+          state.unlocked && card.flavor
+            ? `<div class="bg-card-quote" style="border-left: 3px solid ${card.flavor.accentColor};">
+                <strong>${card.flavor.speaker}</strong>：${card.flavor.quote}
+              </div>`
+            : '';
+
+        const viewFlavorBtnHtml =
+          state.unlocked && card.flavor
+            ? `<button type="button" class="bg-album-tab" style="flex:0;padding:4px 8px;min-height:28px;font-size:11px" data-view-flavor="${card.id}">心聲卡</button>`
+            : '';
 
         const actionHtml = !state.unlocked
           ? `<span>進度 ${state.clicksOrEvents}/${card.trigger.requiredClicksOrEvents}</span>`
@@ -516,14 +595,24 @@ export class BottleGroveHud {
 
         return `
           <article class="bg-card-item ${state.unlocked ? 'is-unlocked' : ''}">
-            <div class="bg-card-header">
-              <span class="bg-card-title">${card.code} ${card.name} · ${starsText}</span>
-              <span class="bg-rarity-badge">${card.rarity}</span>
-            </div>
-            <div class="bg-card-desc">${card.trigger.description}</div>
-            <div class="bg-card-footer">
-              <span>加成：${bonusSummary}</span>
-              ${actionHtml}
+            <div class="bg-card-main-row">
+              ${thumbHtml}
+              <div class="bg-card-content">
+                <div class="bg-card-header">
+                  <span class="bg-card-title">${card.code} ${card.name} · ${starsText}</span>
+                  <span class="bg-rarity-badge">${card.rarity}</span>
+                </div>
+                <div class="bg-card-desc">${card.trigger.description}</div>
+                ${conditionLine}
+                ${flavorQuoteHtml}
+                <div class="bg-card-footer">
+                  <span>加成：${bonusSummary}</span>
+                  <div style="display:flex;gap:6px;align-items:center">
+                    ${viewFlavorBtnHtml}
+                    ${actionHtml}
+                  </div>
+                </div>
+              </div>
             </div>
           </article>
         `;
@@ -568,6 +657,7 @@ export class BottleGroveHud {
   public showOfflineModal(result: OfflineRewardResult): void {
     this.claimBtnEl.dataset.mode = 'offline';
     this.claimBtnEl.textContent = '收下精華';
+    this.modalArtEl.classList.add('is-hidden');
     this.modalTitleEl.textContent = '🌿 微森離線結算';
     this.modalRewardLabelEl.textContent = '獲得生態精華（BE）';
     this.modalDetailEl.textContent =
@@ -582,9 +672,16 @@ export class BottleGroveHud {
     badge: string;
     description: string;
     rewardText: string;
+    imageUrl?: string;
   }): void {
     this.claimBtnEl.dataset.mode = 'unlock';
     this.claimBtnEl.textContent = '太棒了，繼續';
+    if (params.imageUrl) {
+      this.modalArtEl.src = params.imageUrl;
+      this.modalArtEl.classList.remove('is-hidden');
+    } else {
+      this.modalArtEl.classList.add('is-hidden');
+    }
     this.modalTitleEl.textContent = params.title;
     this.modalRewardLabelEl.textContent = '獲得生態加成';
     this.modalDetailEl.textContent = `${params.badge} · ${params.description}`;
