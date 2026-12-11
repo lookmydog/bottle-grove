@@ -84,6 +84,114 @@
   font-size: 13px;
 }
 
+.bg-bottom-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bg-toast {
+  align-self: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.94);
+  color: #052e16;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.2s ease;
+}
+
+.bg-toast.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bg-inspector-card {
+  margin: 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(20, 38, 30, 0.95);
+  border: 1px solid rgba(253, 224, 71, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bg-inspector-card.is-hidden {
+  display: none;
+}
+
+.bg-inspector-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.bg-btn-danger {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bg-build-row {
+  margin: 0 12px;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.bg-build-bar {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+.bg-build-btn {
+  flex: 1 0 76px;
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(167, 243, 208, 0.18);
+  background: rgba(15, 28, 22, 0.88);
+  color: #d1fae5;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bg-build-btn.is-selected {
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.16);
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.bg-undo-btn {
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(24, 42, 33, 0.92);
+  color: #f3f7f4;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bg-undo-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .bg-drawer {
   position: relative;
   background: rgba(17, 32, 25, 0.96);
@@ -110,7 +218,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -226,6 +334,22 @@
 .bg-btn-primary:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+.bg-backup-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.bg-backup-input {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.25);
+  color: #f3f7f4;
+  font-size: 11px;
 }
 
 .bg-modal-backdrop {

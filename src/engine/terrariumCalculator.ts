@@ -1,7 +1,9 @@
 import {
   AmbienceMode,
+  CardStarBonus,
   EnvironmentStats,
   FacilityCategory,
+  FacilityLevelSpec,
   TERRARIUM_CONFIG
 } from '@/config/terrariumConfig';
 
@@ -54,6 +56,13 @@ const EMPTY_CATEGORY_BONUS = (): Record<FacilityCategory, number> => ({
 
 const CARD_MAP = new Map(TERRARIUM_CONFIG.cards.map((card) => [card.id, card]));
 
+function getFacilityLevelSpec(
+  facilityId: keyof typeof TERRARIUM_CONFIG.facilities,
+  level: 1 | 2 | 3
+): FacilityLevelSpec | undefined {
+  return TERRARIUM_CONFIG.facilities[facilityId]?.levels[level] as FacilityLevelSpec | undefined;
+}
+
 export function aggregateCardAndAlbumModifiers(
   cardsState: Record<string, CardProgressState>
 ): AggregatedModifiers {
@@ -82,7 +91,7 @@ export function aggregateCardAndAlbumModifiers(
     unlockedSet.add(cardId);
     const starLevel = state.stars as 1 | 2 | 3;
     const bonus = def.starBonuses[starLevel];
-    const mod = bonus.modifiers;
+    const mod = bonus.modifiers as CardStarBonus['modifiers'];
 
     if (mod.categoryBeBonus) {
       (Object.keys(mod.categoryBeBonus) as FacilityCategory[]).forEach((cat) => {
@@ -129,18 +138,19 @@ export function calculateEnvironmentStats(
   };
 
   for (const tile of tiles) {
-    const spec = TERRARIUM_CONFIG.facilities[tile.facilityId]?.levels[tile.level];
+    const spec = getFacilityLevelSpec(tile.facilityId, tile.level);
     if (!spec) continue;
 
-    total.verdure += spec.stats.verdure ?? 0;
-    total.moisture += spec.stats.moisture ?? 0;
-    total.aether += spec.stats.aether ?? 0;
-    total.harmony += spec.stats.harmony ?? 0;
+    const stats = spec.stats as Partial<EnvironmentStats>;
+    total.verdure += stats.verdure ?? 0;
+    total.moisture += stats.moisture ?? 0;
+    total.aether += stats.aether ?? 0;
+    total.harmony += stats.harmony ?? 0;
   }
 
   for (const albumId of modifiers.completedAlbumIds) {
     const album = TERRARIUM_CONFIG.albums.find((a) => a.id === albumId);
-    const rewardStats = album?.completionReward.stats;
+    const rewardStats = album?.completionReward.stats as Partial<EnvironmentStats> | undefined;
     if (!rewardStats) continue;
 
     total.verdure += rewardStats.verdure ?? 0;
@@ -158,7 +168,8 @@ export function calculateEnvironmentStats(
 export function calculateBePerMinute(
   tiles: PlacedTile[],
   envStats: EnvironmentStats,
-  modifiers: AggregatedModifiers
+  modifiers: AggregatedModifiers,
+  extraFlatBePerMin = 0
 ): number {
   const tileMap = new Map<string, PlacedTile>();
   for (const tile of tiles) {
@@ -176,14 +187,14 @@ export function calculateBePerMinute(
 
   for (const tile of tiles) {
     const facilityDef = TERRARIUM_CONFIG.facilities[tile.facilityId];
-    const spec = facilityDef?.levels[tile.level];
+    const spec = getFacilityLevelSpec(tile.facilityId, tile.level);
     if (!facilityDef || !spec) continue;
 
     let adjacentMultiplier = 1;
     for (const [dx, dy] of dirs) {
       const neighbor = tileMap.get(`${tile.x + dx},${tile.y + dy}`);
       if (!neighbor) continue;
-      const neighborSpec = TERRARIUM_CONFIG.facilities[neighbor.facilityId]?.levels[neighbor.level];
+      const neighborSpec = getFacilityLevelSpec(neighbor.facilityId, neighbor.level);
       const bonus = neighborSpec?.adjacentCategoryBonus?.[facilityDef.category];
       if (bonus) {
         adjacentMultiplier += bonus;
@@ -201,6 +212,8 @@ export function calculateBePerMinute(
     }
   }
 
+  totalTileBePerMin += Math.max(0, extraFlatBePerMin);
+
   const harmonyBonus = Math.min(
     modifiers.harmonyBonusCap,
     envStats.harmony / TERRARIUM_CONFIG.harmonyDivisor
@@ -215,17 +228,23 @@ export function calculateOfflineReward(params: {
   now?: number;
   tiles: PlacedTile[];
   cardsState: Record<string, CardProgressState>;
+  extraFlatBePerMin?: number;
 }): OfflineRewardResult {
   const now = params.now ?? Date.now();
   const modifiers = aggregateCardAndAlbumModifiers(params.cardsState);
   const envStats = calculateEnvironmentStats(params.tiles, modifiers);
-  const bePerMinute = calculateBePerMinute(params.tiles, envStats, modifiers);
+  const bePerMinute = calculateBePerMinute(
+    params.tiles,
+    envStats,
+    modifiers,
+    params.extraFlatBePerMin ?? 0
+  );
 
   let maxOfflineHours = TERRARIUM_CONFIG.defaultOfflineCapHours;
   let offlineEfficiency = TERRARIUM_CONFIG.defaultOfflineEfficiency;
 
   for (const tile of params.tiles) {
-    const spec = TERRARIUM_CONFIG.facilities[tile.facilityId]?.levels[tile.level];
+    const spec = getFacilityLevelSpec(tile.facilityId, tile.level);
     if (!spec) continue;
     if (spec.offlineCapBonusHours) {
       maxOfflineHours = Math.max(maxOfflineHours, spec.offlineCapBonusHours);

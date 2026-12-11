@@ -1,6 +1,7 @@
-import { Application, Container, FederatedPointerEvent, Graphics } from 'pixi.js';
-import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
+import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
+import { AmbienceMode, TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { PlacedTile } from '@/engine/terrariumCalculator';
+import { ActiveBubble } from '@/engine/visitorSystem';
 
 export interface GridCoord {
   x: number;
@@ -12,6 +13,16 @@ export interface IsoGridOptions {
   tileHeight?: number;
   dragThresholdPx?: number;
   onTileTap?: (coord: GridCoord, existingTile?: PlacedTile) => void;
+  onBubbleTap?: (bubble: ActiveBubble) => void;
+}
+
+interface WeatherParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  phase: number;
 }
 
 const CATEGORY_COLORS: Record<string, number> = {
@@ -21,21 +32,45 @@ const CATEGORY_COLORS: Record<string, number> = {
   sanctuary: 0xa855f7
 };
 
+const AMBIENCE_PALETTE: Record<
+  AmbienceMode,
+  { bg: number; tileA: number; tileB: number; stroke: number }
+> = {
+  day: { bg: 0x16261e, tileA: 0x264133, tileB: 0x1f362a, stroke: 0x527d65 },
+  dusk: { bg: 0x241c24, tileA: 0x3b2c35, tileB: 0x31242c, stroke: 0x8b5e66 },
+  night: { bg: 0x0d1522, tileA: 0x18263b, tileB: 0x131f30, stroke: 0x3b587a },
+  rain_night: { bg: 0x0b161b, tileA: 0x152730, tileB: 0x112028, stroke: 0x366273 }
+};
+
 export class IsoTerrariumGrid {
   private readonly app: Application;
   private readonly stageContainer = new Container();
   private readonly boardContainer = new Container();
+  private readonly baseGridGraphics = new Graphics();
+  private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
+  private readonly synergyGraphic = new Graphics();
   private readonly highlightGraphic = new Graphics();
+  private readonly bubblesContainer = new Container();
+  private readonly weatherGraphics = new Graphics();
 
   private readonly gridSize: number;
   private readonly tileWidth: number;
   private readonly tileHeight: number;
   private readonly dragThresholdPx: number;
   private readonly onTileTap?: (coord: GridCoord, existingTile?: PlacedTile) => void;
+  private readonly onBubbleTap?: (bubble: ActiveBubble) => void;
 
   private tiles: PlacedTile[] = [];
+  private bubbles: ActiveBubble[] = [];
   private selectedCoord: GridCoord | null = null;
+  private previewPlacement: {
+    coord: GridCoord;
+    facilityId: keyof typeof TERRARIUM_CONFIG.facilities;
+  } | null = null;
+  private ambience: AmbienceMode = 'day';
+  private hasStarlightFrame = false;
+  private particles: WeatherParticle[] = [];
 
   private isPointerDown = false;
   private pointerDownScreen = { x: 0, y: 0 };
@@ -49,15 +84,27 @@ export class IsoTerrariumGrid {
     this.tileHeight = options.tileHeight ?? 32;
     this.dragThresholdPx = options.dragThresholdPx ?? 10;
     this.onTileTap = options.onTileTap;
+    this.onBubbleTap = options.onBubbleTap;
 
     this.stageContainer.addChild(this.boardContainer);
+    this.stageContainer.addChild(this.weatherGraphics);
+    this.boardContainer.addChild(this.baseGridGraphics);
+    this.boardContainer.addChild(this.frameGraphics);
     this.boardContainer.addChild(this.tilesContainer);
+    this.boardContainer.addChild(this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
+    this.boardContainer.addChild(this.bubblesContainer);
     this.app.stage.addChild(this.stageContainer);
 
     this.drawBaseGrid();
+    this.drawBoardFrame();
     this.centerBoard();
+    this.initParticles();
     this.bindTouchEvents();
+
+    this.app.ticker.add((ticker) => {
+      this.updateWeather(ticker.deltaMS);
+    });
   }
 
   public gridToBoardLocal(gx: number, gy: number): { x: number; y: number } {
@@ -83,9 +130,31 @@ export class IsoTerrariumGrid {
     return { x: gx, y: gy };
   }
 
+  public setAmbience(ambience: AmbienceMode): void {
+    if (this.ambience === ambience) return;
+    this.ambience = ambience;
+    this.app.renderer.background.color = AMBIENCE_PALETTE[ambience].bg;
+    this.drawBaseGrid();
+    this.drawBoardFrame();
+    this.renderTiles();
+    this.initParticles();
+  }
+
+  public setStarlightFrame(enabled: boolean): void {
+    if (this.hasStarlightFrame === enabled) return;
+    this.hasStarlightFrame = enabled;
+    this.drawBoardFrame();
+  }
+
   public setTiles(tiles: PlacedTile[]): void {
     this.tiles = tiles;
     this.renderTiles();
+    this.renderSynergyHints();
+  }
+
+  public setBubbles(bubbles: ActiveBubble[]): void {
+    this.bubbles = bubbles;
+    this.renderBubbles();
   }
 
   public setSelectedCoord(coord: GridCoord | null): void {
@@ -93,41 +162,59 @@ export class IsoTerrariumGrid {
     this.renderHighlight();
   }
 
+  public setPreviewPlacement(
+    coord: GridCoord | null,
+    facilityId?: keyof typeof TERRARIUM_CONFIG.facilities
+  ): void {
+    this.previewPlacement = coord && facilityId ? { coord, facilityId } : null;
+    this.renderSynergyHints();
+  }
+
   public centerBoard(): void {
     const viewW = this.app.screen.width;
     const viewH = this.app.screen.height;
     const totalIsoHeight = this.gridSize * this.tileHeight;
     this.boardContainer.x = viewW / 2;
-    this.boardContainer.y = Math.max(80, (viewH - totalIsoHeight) / 2 + this.tileHeight / 2);
+    this.boardContainer.y = Math.max(96, (viewH - totalIsoHeight) / 2);
   }
 
   private drawBaseGrid(): void {
-    const baseGraphics = new Graphics();
+    this.baseGridGraphics.clear();
     const halfW = this.tileWidth / 2;
     const halfH = this.tileHeight / 2;
+    const palette = AMBIENCE_PALETTE[this.ambience];
 
     for (let gy = 0; gy < this.gridSize; gy += 1) {
       for (let gx = 0; gx < this.gridSize; gx += 1) {
         const { x, y } = this.gridToBoardLocal(gx, gy);
         const isAlt = (gx + gy) % 2 === 0;
 
-        baseGraphics
-          .poly([
-            x,
-            y - halfH,
-            x + halfW,
-            y,
-            x,
-            y + halfH,
-            x - halfW,
-            y
-          ])
-          .fill({ color: isAlt ? 0x243b2f : 0x1e3328, alpha: 0.95 })
-          .stroke({ color: 0x4b735c, width: 1, alpha: 0.65 });
+        this.baseGridGraphics
+          .poly([x, y - halfH, x + halfW, y, x, y + halfH, x - halfW, y])
+          .fill({ color: isAlt ? palette.tileA : palette.tileB, alpha: 0.96 })
+          .stroke({ color: palette.stroke, width: 1, alpha: 0.7 });
       }
     }
+  }
 
-    this.boardContainer.addChildAt(baseGraphics, 0);
+  private drawBoardFrame(): void {
+    this.frameGraphics.clear();
+    const halfW = this.tileWidth / 2;
+    const halfH = this.tileHeight / 2;
+    const n = this.gridSize;
+
+    const top = { x: 0, y: -halfH };
+    const right = { x: n * halfW, y: (n - 1) * halfH };
+    const bottom = { x: 0, y: (2 * n - 1) * halfH };
+    const left = { x: -n * halfW, y: (n - 1) * halfH };
+
+    this.frameGraphics
+      .poly([top.x, top.y, right.x, right.y, bottom.x, bottom.y, left.x, left.y])
+      .stroke({
+        color: this.hasStarlightFrame ? 0xfef08a : 0x6ee7b7,
+        width: this.hasStarlightFrame ? 3 : 1.5,
+        alpha: this.hasStarlightFrame ? 0.95 : 0.45
+      });
   }
 
   private renderTiles(): void {
@@ -136,6 +223,7 @@ export class IsoTerrariumGrid {
     const sorted = [...this.tiles].sort((a, b) => a.x + a.y - (b.x + b.y));
     const halfW = this.tileWidth / 2;
     const halfH = this.tileHeight / 2;
+    const isDarkMode = this.ambience === 'night' || this.ambience === 'rain_night';
 
     for (const tile of sorted) {
       const def = TERRARIUM_CONFIG.facilities[tile.facilityId];
@@ -146,6 +234,14 @@ export class IsoTerrariumGrid {
       const elevation = 8 + tile.level * 5;
 
       const g = new Graphics();
+
+      if (isDarkMode && (def.category === 'light' || tile.facilityId === 'bp_glowshroom_cluster')) {
+        g.ellipse(x, y, halfW * 1.15, halfH * 1.15).fill({
+          color: def.category === 'light' ? 0xfbbf24 : 0x38bdf8,
+          alpha: 0.22
+        });
+      }
+
       g.poly([
         x,
         y - halfH - elevation,
@@ -155,7 +251,7 @@ export class IsoTerrariumGrid {
         y + halfH - elevation,
         x - halfW * 0.78,
         y - elevation
-      ]).fill({ color, alpha: 0.92 });
+      ]).fill({ color, alpha: 0.94 });
 
       g.poly([
         x - halfW * 0.78,
@@ -183,6 +279,79 @@ export class IsoTerrariumGrid {
     }
   }
 
+  private renderSynergyHints(): void {
+    this.synergyGraphic.clear();
+    if (!this.previewPlacement) return;
+
+    const { coord, facilityId } = this.previewPlacement;
+    const targetDef = TERRARIUM_CONFIG.facilities[facilityId];
+    if (!targetDef) return;
+
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ];
+    const origin = this.gridToBoardLocal(coord.x, coord.y);
+
+    for (const [dx, dy] of dirs) {
+      const nx = coord.x + dx;
+      const ny = coord.y + dy;
+      const neighbor = this.tiles.find((t) => t.x === nx && t.y === ny);
+      if (!neighbor) continue;
+
+      const nSpec = TERRARIUM_CONFIG.facilities[neighbor.facilityId]?.levels[neighbor.level] as
+        | { adjacentCategoryBonus?: Partial<Record<string, number>> }
+        | undefined;
+      const hasBonus = Boolean(nSpec?.adjacentCategoryBonus?.[targetDef.category]);
+      if (!hasBonus) continue;
+
+      const nPos = this.gridToBoardLocal(nx, ny);
+      this.synergyGraphic
+        .moveTo(origin.x, origin.y)
+        .lineTo(nPos.x, nPos.y)
+        .stroke({ color: 0x38bdf8, width: 2, alpha: 0.9 });
+    }
+  }
+
+  private renderBubbles(): void {
+    this.bubblesContainer.removeChildren();
+
+    for (const bubble of this.bubbles) {
+      const { x, y } = this.gridToBoardLocal(bubble.gridX, bubble.gridY);
+      const pill = new Container();
+      pill.x = x;
+      pill.y = y - 28;
+      pill.eventMode = 'static';
+      pill.cursor = 'pointer';
+
+      const bg = new Graphics();
+      bg.roundRect(-34, -14, 68, 24, 12)
+        .fill({ color: 0x10b981, alpha: 0.95 })
+        .stroke({ color: 0xecfdf5, width: 1.5 });
+
+      const label = new Text({
+        text: `✨${bubble.cardName}`,
+        style: {
+          fontSize: 10,
+          fontWeight: 'bold',
+          fill: 0x052e16
+        }
+      });
+      label.anchor.set(0.5);
+      label.y = -2;
+
+      pill.addChild(bg, label);
+      pill.on('pointertap', (e: FederatedPointerEvent) => {
+        e.stopPropagation();
+        this.onBubbleTap?.(bubble);
+      });
+
+      this.bubblesContainer.addChild(pill);
+    }
+  }
+
   private renderHighlight(): void {
     this.highlightGraphic.clear();
     if (!this.selectedCoord) return;
@@ -192,17 +361,68 @@ export class IsoTerrariumGrid {
     const halfH = this.tileHeight / 2;
 
     this.highlightGraphic
-      .poly([
-        x,
-        y - halfH,
-        x + halfW,
-        y,
-        x,
-        y + halfH,
-        x - halfW,
-        y
-      ])
+      .poly([x, y - halfH, x + halfW, y, x, y + halfH, x - halfW, y])
       .stroke({ color: 0xfde047, width: 2.5, alpha: 1 });
+  }
+
+  private initParticles(): void {
+    const w = Math.max(320, this.app.screen.width);
+    const h = Math.max(560, this.app.screen.height);
+    const count =
+      this.ambience === 'rain_night'
+        ? 36
+        : this.ambience === 'night' || this.hasStarlightFrame
+          ? 20
+          : this.ambience === 'dusk'
+            ? 10
+            : 0;
+
+    this.particles = Array.from({ length: count }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: this.ambience === 'rain_night' ? -1.4 : (Math.random() - 0.5) * 0.35,
+      vy: this.ambience === 'rain_night' ? 6.5 + Math.random() * 2.5 : -0.25 - Math.random() * 0.25,
+      size: this.ambience === 'rain_night' ? 9 : 2 + Math.random() * 1.8,
+      phase: Math.random() * Math.PI * 2
+    }));
+  }
+
+  private updateWeather(deltaMs: number): void {
+    this.weatherGraphics.clear();
+    if (this.particles.length === 0) return;
+
+    const dt = deltaMs / 16.67;
+    const w = this.app.screen.width;
+    const h = this.app.screen.height;
+
+    for (const p of this.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.phase += 0.05 * dt;
+
+      if (p.y > h + 16) {
+        p.y = -12;
+        p.x = Math.random() * w;
+      } else if (p.y < -16) {
+        p.y = h + 12;
+        p.x = Math.random() * w;
+      }
+
+      if (p.x < -16) p.x = w + 12;
+      if (p.x > w + 16) p.x = -12;
+
+      if (this.ambience === 'rain_night') {
+        this.weatherGraphics
+          .moveTo(p.x, p.y)
+          .lineTo(p.x - 2.2, p.y + p.size)
+          .stroke({ color: 0x93c5fd, width: 1.2, alpha: 0.35 });
+      } else {
+        const pulse = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(p.phase));
+        this.weatherGraphics
+          .circle(p.x, p.y, p.size)
+          .fill({ color: 0xfef08a, alpha: pulse });
+      }
+    }
   }
 
   private bindTouchEvents(): void {

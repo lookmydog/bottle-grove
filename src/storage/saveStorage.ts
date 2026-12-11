@@ -13,6 +13,7 @@ export interface GameSaveData {
   schemaVersion: number;
   savedAt: number;
   lastActiveAt: number;
+  lastDailyBonusDate?: string;
   ambience: AmbienceMode;
   resources: {
     bioEssence: number;
@@ -21,6 +22,8 @@ export interface GameSaveData {
   cards: Record<string, CardProgressState>;
   unlockedBlueprintIds: string[];
   unlockedSkinIds: string[];
+  unlockedPostcardIds?: string[];
+  postcardCounts?: Record<string, number>;
 }
 
 interface ExportEnvelope {
@@ -62,7 +65,9 @@ export function createInitialSaveData(now = Date.now()): GameSaveData {
     ],
     cards: initialCards,
     unlockedBlueprintIds: [],
-    unlockedSkinIds: []
+    unlockedSkinIds: [],
+    unlockedPostcardIds: [],
+    postcardCounts: {}
   };
 }
 
@@ -113,10 +118,21 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
       )
     : base.tiles;
 
+  const normalizedPostcardCounts: Record<string, number> = {};
+  if (raw.postcardCounts && typeof raw.postcardCounts === 'object') {
+    for (const [k, v] of Object.entries(raw.postcardCounts)) {
+      if (typeof v === 'number' && v > 0) {
+        normalizedPostcardCounts[k] = Math.floor(v);
+      }
+    }
+  }
+
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : now,
     lastActiveAt: typeof raw.lastActiveAt === 'number' ? raw.lastActiveAt : now,
+    lastDailyBonusDate:
+      typeof raw.lastDailyBonusDate === 'string' ? raw.lastDailyBonusDate : undefined,
     ambience,
     resources: {
       bioEssence: Math.max(0, Math.floor(Number(raw.resources?.bioEssence ?? base.resources.bioEssence)))
@@ -128,7 +144,11 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
       : [],
     unlockedSkinIds: Array.isArray(raw.unlockedSkinIds)
       ? raw.unlockedSkinIds.filter((id): id is string => typeof id === 'string')
-      : []
+      : [],
+    unlockedPostcardIds: Array.isArray(raw.unlockedPostcardIds)
+      ? raw.unlockedPostcardIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    postcardCounts: normalizedPostcardCounts
   };
 }
 
@@ -205,20 +225,26 @@ export async function loadGameFromIndexedDB(now = Date.now()): Promise<GameSaveD
   return normalizeSaveData(rawData, now);
 }
 
-export function previewOfflineReward(save: GameSaveData, now = Date.now()): OfflineRewardResult {
+export function previewOfflineReward(
+  save: GameSaveData,
+  now = Date.now(),
+  extraFlatBePerMin = 0
+): OfflineRewardResult {
   return calculateOfflineReward({
     lastActiveAt: save.lastActiveAt,
     now,
     tiles: save.tiles,
-    cardsState: save.cards
+    cardsState: save.cards,
+    extraFlatBePerMin
   });
 }
 
 export async function claimOfflineReward(
   save: GameSaveData,
-  now = Date.now()
+  now = Date.now(),
+  extraFlatBePerMin = 0
 ): Promise<{ updatedSave: GameSaveData; offlineResult: OfflineRewardResult }> {
-  const offlineResult = previewOfflineReward(save, now);
+  const offlineResult = previewOfflineReward(save, now, extraFlatBePerMin);
   const nextSave: GameSaveData = {
     ...save,
     lastActiveAt: now,

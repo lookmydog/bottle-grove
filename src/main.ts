@@ -1,10 +1,31 @@
 import './ui/gameHud.css';
 import { Application } from 'pixi.js';
+import { recordCardInteraction } from '@/engine/cardSystem';
+import { applyDailyLoginBonus } from '@/engine/dailyBonus';
+import {
+  buildFacilityOnTile,
+  FacilityId,
+  removeFacilityOnTile,
+  upgradeFacilityOnTile
+} from '@/engine/facilityActions';
+import {
+  getPostcardBonusBePerMin,
+  rollBubblePostcard,
+  rollOfflinePostcard,
+  SaveWithPostcards
+} from '@/engine/postcardSystem';
 import {
   aggregateCardAndAlbumModifiers,
   calculateBePerMinute,
-  calculateEnvironmentStats
+  calculateEnvironmentStats,
+  PlacedTile
 } from '@/engine/terrariumCalculator';
+import {
+  popUndoSnapshot,
+  pushUndoSnapshot,
+  UndoSnapshot
+} from '@/engine/undoManager';
+import { ActiveBubble, trySpawnBubble } from '@/engine/visitorSystem';
 import { IsoTerrariumGrid } from '@/render/isoGrid';
 import {
   claimOfflineReward,
@@ -29,7 +50,11 @@ async function bootstrap() {
 
   container.appendChild(app.canvas);
 
-  let save = await loadGameFromIndexedDB();
+  let save: SaveWithPostcards = await loadGameFromIndexedDB();
+  let selectedBuildFacility: FacilityId = 'spring';
+  let activeBubbles: ActiveBubble[] = [];
+  let undoStack: UndoSnapshot[] = [];
+  let passiveBeAccumulator = 0;
 
   let grid!: IsoTerrariumGrid;
   let hud!: BottleGroveHud;
@@ -37,9 +62,21 @@ async function bootstrap() {
   const refreshAll = () => {
     const modifiers = aggregateCardAndAlbumModifiers(save.cards);
     const envStats = calculateEnvironmentStats(save.tiles, modifiers);
-    const bePerMinute = calculateBePerMinute(save.tiles, envStats, modifiers);
+    const postcardBonus = getPostcardBonusBePerMin(save);
+    const bePerMinute = calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus);
+
+    grid.setAmbience(save.ambience);
+    grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
-    hud.render({ save, envStats, bePerMinute });
+    grid.setBubbles(activeBubbles);
+
+    hud.render({
+      save,
+      envStats,
+      bePerMinute,
+      selectedBuildFacility,
+      canUndo: undoStack.length > 0
+    });
   };
 
   hud = new BottleGroveHud(container, {
@@ -48,8 +85,59 @@ async function bootstrap() {
       refreshAll();
     },
     onClaimOfflineReward: async () => {
-      const claimed = await claimOfflineReward(save);
+      const postcardBonus = getPostcardBonusBePerMin(save);
+      const claimed = await claimOfflineReward(save, Date.now(), postcardBonus);
       save = claimed.updatedSave;
+
+      const pcRoll = rollOfflinePostcard(save, claimed.offlineResult);
+      if (pcRoll.dropped && pcRoll.postcard) {
+        save = await saveGameToIndexedDB(pcRoll.updatedSave);
+        hud.showToast(
+          `+${claimed.offlineResult.rewardBe} BE · ✉️ 奇遇明信片「${pcRoll.postcard.title}」！`
+        );
+      }
+
+      refreshAll();
+    },
+    onSelectBuildFacility: (facilityId) => {
+      selectedBuildFacility = facilityId;
+      refreshAll();
+    },
+    onUpgradeTile: async (tile: PlacedTile) => {
+      const prev = save;
+      const res = upgradeFacilityOnTile(save, { x: tile.x, y: tile.y });
+      if (!res.ok) {
+        hud.showToast(res.reason ?? '無法升級');
+        return;
+      }
+      undoStack = pushUndoSnapshot(undoStack, prev, 'upgrade', '升級設施');
+      save = await saveGameToIndexedDB(res.updatedSave);
+      hud.showToast(`升級成功（-${res.costBe} BE）`);
+      refreshAll();
+    },
+    onRemoveTile: async (tile: PlacedTile) => {
+      const prev = save;
+      const res = removeFacilityOnTile(save, { x: tile.x, y: tile.y });
+      if (!res.ok) {
+        hud.showToast(res.reason ?? '無法拆除');
+        return;
+      }
+      undoStack = pushUndoSnapshot(undoStack, prev, 'remove', '拆除設施');
+      save = await saveGameToIndexedDB(res.updatedSave);
+      hud.setInspectedTile(null);
+      hud.showToast(`已拆除並回收 +${res.refundBe} BE`);
+      refreshAll();
+    },
+    onUndo: async () => {
+      const popped = popUndoSnapshot(undoStack, save);
+      if (!popped.undone) {
+        hud.showToast('目前沒有可撤回的設施操作');
+        return;
+      }
+      undoStack = popped.nextStack;
+      save = await saveGameToIndexedDB(popped.restoredSave);
+      hud.setInspectedTile(null);
+      hud.showToast(`↩️ 已撤回：${popped.label}`);
       refreshAll();
     },
     onSaveChanged: async (updatedSave) => {
@@ -63,24 +151,129 @@ async function bootstrap() {
     tileHeight: 32,
     onTileTap: async (coord, existingTile) => {
       if (existingTile) {
-        console.log('點擊已放置設施:', coord, existingTile);
+        grid.setPreviewPlacement(null);
+        hud.setInspectedTile(existingTile);
         return;
       }
-      save = {
+      hud.setInspectedTile(null);
+      grid.setPreviewPlacement(coord, selectedBuildFacility);
+
+      const prev = save;
+      const res = buildFacilityOnTile(save, coord, selectedBuildFacility);
+      if (!res.ok) {
+        hud.showToast(res.reason ?? '無法建造');
+        return;
+      }
+      undoStack = pushUndoSnapshot(undoStack, prev, 'build', '建造設施');
+      save = await saveGameToIndexedDB(res.updatedSave);
+      hud.showToast(`建造完成（-${res.costBe} BE）`);
+      refreshAll();
+    },
+    onBubbleTap: async (bubble) => {
+      activeBubbles = activeBubbles.filter((b) => b.id !== bubble.id);
+
+      let nextSave: SaveWithPostcards = {
         ...save,
-        tiles: [...save.tiles, { x: coord.x, y: coord.y, facilityId: 'lantern', level: 1 }]
+        resources: {
+          ...save.resources,
+          bioEssence: save.resources.bioEssence + bubble.beReward
+        }
       };
-      save = await saveGameToIndexedDB(save);
+
+      const outcome = recordCardInteraction(nextSave, bubble.cardId, 1);
+      nextSave = outcome.updatedSave;
+
+      const pcRoll = rollBubblePostcard(nextSave, bubble.cardId);
+      if (pcRoll.dropped && pcRoll.postcard) {
+        nextSave = pcRoll.updatedSave;
+      }
+
+      save = await saveGameToIndexedDB(nextSave);
+
+      if (pcRoll.dropped && pcRoll.postcard) {
+        hud.showToast(`✉️ 獲得明信片「${pcRoll.postcard.title}」（+${bubble.beReward} BE）`);
+      } else if (outcome.newlyCompletedAlbums.length > 0) {
+        const completed = outcome.newlyCompletedAlbums[0];
+        hud.showToast(`🎊 集滿《${completed.album.title}》解鎖「${completed.album.completionReward.name}」！`);
+      } else if (outcome.newlyUnlockedCards.length > 0) {
+        const card = outcome.newlyUnlockedCards[0];
+        hud.showToast(`🎉 解鎖記憶卡 ${card.code} ${card.name}（+${bubble.beReward} BE）`);
+      } else if (outcome.convertedShardsCards.length > 0) {
+        const item = outcome.convertedShardsCards[0];
+        hud.showToast(`✨ ${item.card.name} 碎片 +${item.shardsGained}（+${bubble.beReward} BE）`);
+      } else {
+        hud.showToast(`✨ 收集 +${bubble.beReward} BE（${bubble.cardName} 進度 +1）`);
+      }
+
       refreshAll();
     }
   });
 
+  const daily = applyDailyLoginBonus(save);
+  if (daily.grantedBe > 0) {
+    save = await saveGameToIndexedDB(daily.updatedSave);
+    hud.showToast(`🌅 每日首登獎勵 +${daily.grantedBe} BE`);
+  }
+
+  for (let i = 0; i < 2; i += 1) {
+    const b = trySpawnBubble(save, activeBubbles, Date.now(), getPostcardBonusBePerMin(save));
+    if (b) activeBubbles.push(b);
+  }
+
   refreshAll();
 
-  const pendingOffline = previewOfflineReward(save);
+  const pendingOffline = previewOfflineReward(save, Date.now(), getPostcardBonusBePerMin(save));
   if (pendingOffline.rewardBe > 0) {
     hud.showOfflineModal(pendingOffline);
   }
+
+  let tickCounter = 0;
+  window.setInterval(async () => {
+    const now = Date.now();
+    const modifiers = aggregateCardAndAlbumModifiers(save.cards);
+    const envStats = calculateEnvironmentStats(save.tiles, modifiers);
+    const postcardBonus = getPostcardBonusBePerMin(save);
+    const bePerMinute = calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus);
+
+    passiveBeAccumulator += bePerMinute / 60;
+    if (passiveBeAccumulator >= 1) {
+      const wholeBe = Math.floor(passiveBeAccumulator);
+      passiveBeAccumulator -= wholeBe;
+      save = {
+        ...save,
+        lastActiveAt: now,
+        resources: {
+          ...save.resources,
+          bioEssence: save.resources.bioEssence + wholeBe
+        }
+      };
+    }
+
+    const beforeLen = activeBubbles.length;
+    activeBubbles = activeBubbles.filter((b) => b.expiresAt > now);
+
+    tickCounter += 1;
+    if (tickCounter % 10 === 0) {
+      const spawned = trySpawnBubble(save, activeBubbles, now, postcardBonus);
+      if (spawned) activeBubbles.push(spawned);
+    }
+
+    if (activeBubbles.length !== beforeLen || tickCounter % 10 === 0) {
+      grid.setBubbles(activeBubbles);
+    }
+
+    hud.render({
+      save,
+      envStats,
+      bePerMinute,
+      selectedBuildFacility,
+      canUndo: undoStack.length > 0
+    });
+
+    if (tickCounter % 30 === 0) {
+      save = await saveGameToIndexedDB({ ...save, lastActiveAt: now });
+    }
+  }, 1000);
 
   window.addEventListener('resize', () => {
     grid.centerBoard();

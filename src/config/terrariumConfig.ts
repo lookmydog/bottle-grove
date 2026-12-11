@@ -25,6 +25,7 @@ export interface FacilityLevelSpec {
 export interface FacilityDefinition {
   id: string;
   category: FacilityCategory;
+  unlockRequiredBlueprintId?: string;
   levels: Record<1 | 2 | 3, FacilityLevelSpec>;
 }
 
@@ -121,6 +122,26 @@ export const TERRARIUM_CONFIG = {
         1: { level: 1, name: '生態觀察小屋', upgradeCostBe: 150, baseBePerMin: 2, stats: { harmony: 4 }, offlineCapBonusHours: 6, offlineEfficiencyOverride: 0.65 },
         2: { level: 2, name: '玻璃溫室', upgradeCostBe: 500, baseBePerMin: 5, stats: { verdure: 6, moisture: 6, harmony: 8 }, offlineCapBonusHours: 12, offlineEfficiencyOverride: 0.75 },
         3: { level: 3, name: '生態工坊', upgradeCostBe: 1200, baseBePerMin: 10, stats: { verdure: 10, moisture: 10, aether: 10, harmony: 15 }, offlineCapBonusHours: 24, offlineEfficiencyOverride: 0.9 }
+      }
+    },
+    bp_glowshroom_cluster: {
+      id: 'bp_glowshroom_cluster',
+      category: 'water',
+      unlockRequiredBlueprintId: 'bp_glowshroom_cluster',
+      levels: {
+        1: { level: 1, name: '發光蘑菇叢', upgradeCostBe: 450, baseBePerMin: 7, stats: { moisture: 6, aether: 5 }, notes: '集滿《苔原微光》解鎖藍圖' },
+        2: { level: 2, name: '發光蘑菇叢', upgradeCostBe: 450, baseBePerMin: 7, stats: { moisture: 6, aether: 5 } },
+        3: { level: 3, name: '發光蘑菇叢', upgradeCostBe: 450, baseBePerMin: 7, stats: { moisture: 6, aether: 5 } }
+      }
+    },
+    bp_hollow_oak_lodge: {
+      id: 'bp_hollow_oak_lodge',
+      category: 'flora',
+      unlockRequiredBlueprintId: 'bp_hollow_oak_lodge',
+      levels: {
+        1: { level: 1, name: '古木樹洞屋', upgradeCostBe: 680, baseBePerMin: 11, stats: { verdure: 12, harmony: 6 }, notes: '集滿《林間絮語》解鎖藍圖' },
+        2: { level: 2, name: '古木樹洞屋', upgradeCostBe: 680, baseBePerMin: 11, stats: { verdure: 12, harmony: 6 } },
+        3: { level: 3, name: '古木樹洞屋', upgradeCostBe: 680, baseBePerMin: 11, stats: { verdure: 12, harmony: 6 } }
       }
     }
   } satisfies Record<string, FacilityDefinition>,

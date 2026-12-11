@@ -4,15 +4,41 @@ import {
   EnvironmentStats,
   TERRARIUM_CONFIG
 } from '@/config/terrariumConfig';
-import { OfflineRewardResult } from '@/engine/terrariumCalculator';
 import { getCardProgressReport, upgradeCardStar } from '@/engine/cardSystem';
-import { GameSaveData } from '@/storage/saveStorage';
+import {
+  FacilityId,
+  getAvailableBuildFacilities,
+  getDiscountedCost,
+  getFacilityCategoryLabel,
+  getFacilitySpec,
+  isBlueprintFacility
+} from '@/engine/facilityActions';
+import {
+  POSTCARD_CATALOG,
+  SaveWithPostcards
+} from '@/engine/postcardSystem';
+import {
+  aggregateCardAndAlbumModifiers,
+  OfflineRewardResult,
+  PlacedTile
+} from '@/engine/terrariumCalculator';
+import {
+  exportSaveToBase64,
+  GameSaveData,
+  importSaveFromBase64
+} from '@/storage/saveStorage';
 
 export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onClaimOfflineReward: () => Promise<void> | void;
+  onSelectBuildFacility: (facilityId: FacilityId) => void;
+  onUpgradeTile: (tile: PlacedTile) => Promise<void> | void;
+  onRemoveTile: (tile: PlacedTile) => Promise<void> | void;
+  onUndo: () => Promise<void> | void;
   onSaveChanged: (updatedSave: GameSaveData) => Promise<void> | void;
 }
+
+type DrawerViewMode = 'cards' | 'postcards';
 
 const AMBIENCE_LABELS: Record<AmbienceMode, string> = {
   day: '☀️ 晨光日間',
@@ -26,7 +52,10 @@ export class BottleGroveHud {
   private readonly callbacks: GameHudCallbacks;
 
   private activeAlbumId: CardAlbumDefinition['id'] = TERRARIUM_CONFIG.albums[0].id;
+  private drawerMode: DrawerViewMode = 'cards';
   private isDrawerCollapsed = true;
+  private inspectedTile: PlacedTile | null = null;
+  private toastTimer: number | null = null;
 
   private beValueEl!: HTMLElement;
   private beRateEl!: HTMLElement;
@@ -36,11 +65,24 @@ export class BottleGroveHud {
   private statAetherEl!: HTMLElement;
   private statHarmonyEl!: HTMLElement;
 
+  private toastEl!: HTMLElement;
+  private inspectorEl!: HTMLElement;
+  private inspectorTitleEl!: HTMLElement;
+  private inspectorSubEl!: HTMLElement;
+  private upgradeTileBtnEl!: HTMLButtonElement;
+  private removeTileBtnEl!: HTMLButtonElement;
+  private buildBarEl!: HTMLElement;
+  private undoBtnEl!: HTMLButtonElement;
+
   private drawerEl!: HTMLElement;
   private drawerCountEl!: HTMLElement;
+  private modeSwitchEl!: HTMLElement;
+  private cardsSectionEl!: HTMLElement;
+  private postcardsSectionEl!: HTMLElement;
   private albumTabsEl!: HTMLElement;
   private albumRewardEl!: HTMLElement;
   private cardListEl!: HTMLElement;
+  private backupInputEl!: HTMLInputElement;
 
   private modalBackdropEl!: HTMLElement;
   private modalDetailEl!: HTMLElement;
@@ -103,17 +145,50 @@ export class BottleGroveHud {
         </div>
       </header>
 
-      <section class="bg-drawer is-collapsed" data-ref="drawer">
-        <button type="button" class="bg-drawer-handle" data-ref="drawerToggle">
-          <span>📖 生態記憶卡冊</span>
-          <span data-ref="drawerCount">0 / ${TERRARIUM_CONFIG.cards.length}</span>
-        </button>
-        <div class="bg-drawer-body">
-          <div class="bg-album-tabs" data-ref="albumTabs">${albumOptions}</div>
-          <div class="bg-album-reward-banner" data-ref="albumReward"></div>
-          <div class="bg-card-list" data-ref="cardList"></div>
+      <div class="bg-bottom-dock">
+        <div class="bg-toast is-hidden" data-ref="toast"></div>
+
+        <div class="bg-inspector-card is-hidden" data-ref="inspector">
+          <div>
+            <div style="font-size:13px;font-weight:700" data-ref="inspectorTitle"></div>
+            <div style="font-size:11px;opacity:0.8" data-ref="inspectorSub"></div>
+          </div>
+          <div class="bg-inspector-actions">
+            <button type="button" class="bg-btn-primary" data-ref="upgradeTileBtn">升級</button>
+            <button type="button" class="bg-btn-danger" data-ref="removeTileBtn">拆除</button>
+          </div>
         </div>
-      </section>
+
+        <div class="bg-build-row">
+          <div class="bg-build-bar" data-ref="buildBar"></div>
+          <button type="button" class="bg-undo-btn" data-ref="undoBtn" disabled>↩️ 撤回</button>
+        </div>
+
+        <section class="bg-drawer is-collapsed" data-ref="drawer">
+          <button type="button" class="bg-drawer-handle" data-ref="drawerToggle">
+            <span>📖 生態記憶卡冊與存檔</span>
+            <span data-ref="drawerCount">0 / ${TERRARIUM_CONFIG.cards.length}</span>
+          </button>
+          <div class="bg-drawer-body">
+            <div class="bg-album-tabs" data-ref="modeSwitch">
+              <button type="button" class="bg-album-tab is-active" data-drawer-mode="cards">記憶卡冊</button>
+              <button type="button" class="bg-album-tab" data-drawer-mode="postcards">奇遇明信片</button>
+            </div>
+            <div data-ref="cardsSection">
+              <div class="bg-album-tabs" data-ref="albumTabs">${albumOptions}</div>
+              <div class="bg-album-reward-banner" data-ref="albumReward"></div>
+              <div class="bg-card-list" data-ref="cardList"></div>
+            </div>
+            <div class="bg-card-list" data-ref="postcardsSection" style="display:none"></div>
+
+            <div class="bg-backup-row">
+              <button type="button" class="bg-album-tab" data-ref="exportSaveBtn">匯出存檔碼</button>
+              <input type="text" class="bg-backup-input" data-ref="backupInput" placeholder="貼上 Base64 存檔碼匯入" />
+              <button type="button" class="bg-btn-primary" data-ref="importSaveBtn">匯入</button>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <div class="bg-modal-backdrop is-hidden" data-ref="offlineModal">
         <div class="bg-modal-card">
@@ -146,11 +221,24 @@ export class BottleGroveHud {
     this.statAetherEl = q('statAether');
     this.statHarmonyEl = q('statHarmony');
 
+    this.toastEl = q('toast');
+    this.inspectorEl = q('inspector');
+    this.inspectorTitleEl = q('inspectorTitle');
+    this.inspectorSubEl = q('inspectorSub');
+    this.upgradeTileBtnEl = q<HTMLButtonElement>('upgradeTileBtn');
+    this.removeTileBtnEl = q<HTMLButtonElement>('removeTileBtn');
+    this.buildBarEl = q('buildBar');
+    this.undoBtnEl = q<HTMLButtonElement>('undoBtn');
+
     this.drawerEl = q('drawer');
     this.drawerCountEl = q('drawerCount');
+    this.modeSwitchEl = q('modeSwitch');
+    this.cardsSectionEl = q('cardsSection');
+    this.postcardsSectionEl = q('postcardsSection');
     this.albumTabsEl = q('albumTabs');
     this.albumRewardEl = q('albumReward');
     this.cardListEl = q('cardList');
+    this.backupInputEl = q<HTMLInputElement>('backupInput');
 
     this.modalBackdropEl = q('offlineModal');
     this.modalDetailEl = q('modalDetail');
@@ -160,8 +248,27 @@ export class BottleGroveHud {
 
   private bindEvents(): void {
     this.ambienceSelectEl.addEventListener('change', async () => {
-      const nextMode = this.ambienceSelectEl.value as AmbienceMode;
-      await this.callbacks.onChangeAmbience(nextMode);
+      await this.callbacks.onChangeAmbience(this.ambienceSelectEl.value as AmbienceMode);
+    });
+
+    this.buildBarEl.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-build-id]');
+      if (!btn?.dataset.buildId) return;
+      this.callbacks.onSelectBuildFacility(btn.dataset.buildId as FacilityId);
+    });
+
+    this.upgradeTileBtnEl.addEventListener('click', async () => {
+      if (!this.inspectedTile) return;
+      await this.callbacks.onUpgradeTile(this.inspectedTile);
+    });
+
+    this.removeTileBtnEl.addEventListener('click', async () => {
+      if (!this.inspectedTile) return;
+      await this.callbacks.onRemoveTile(this.inspectedTile);
+    });
+
+    this.undoBtnEl.addEventListener('click', async () => {
+      await this.callbacks.onUndo();
     });
 
     const toggleBtn = this.rootEl.querySelector('[data-ref="drawerToggle"]') as HTMLButtonElement;
@@ -169,7 +276,16 @@ export class BottleGroveHud {
       this.isDrawerCollapsed = !this.isDrawerCollapsed;
       this.drawerEl.classList.toggle('is-collapsed', this.isDrawerCollapsed);
       if (!this.isDrawerCollapsed && this.latestSave) {
-        this.renderAlbumDrawer(this.latestSave);
+        this.renderDrawerContent(this.latestSave);
+      }
+    });
+
+    this.modeSwitchEl.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drawer-mode]');
+      if (!btn?.dataset.drawerMode) return;
+      this.drawerMode = btn.dataset.drawerMode as DrawerViewMode;
+      if (this.latestSave) {
+        this.renderDrawerContent(this.latestSave);
       }
     });
 
@@ -178,7 +294,7 @@ export class BottleGroveHud {
       if (!target?.dataset.albumId) return;
       this.activeAlbumId = target.dataset.albumId as CardAlbumDefinition['id'];
       if (this.latestSave) {
-        this.renderAlbumDrawer(this.latestSave);
+        this.renderDrawerContent(this.latestSave);
       }
     });
 
@@ -189,6 +305,32 @@ export class BottleGroveHud {
       const result = upgradeCardStar(this.latestSave, btn.dataset.upgradeCard);
       if (result.ok) {
         await this.callbacks.onSaveChanged(result.updatedSave);
+        this.showToast(`⭐ 記憶卡已升至 ${result.newStars} 星！`);
+      }
+    });
+
+    const exportBtn = this.rootEl.querySelector('[data-ref="exportSaveBtn"]') as HTMLButtonElement;
+    exportBtn.addEventListener('click', async () => {
+      if (!this.latestSave) return;
+      const code = exportSaveToBase64(this.latestSave);
+      this.backupInputEl.value = code;
+      try {
+        await navigator.clipboard.writeText(code);
+        this.showToast('📋 已複製 Base64 存檔碼');
+      } catch {
+        this.showToast('已產生存檔碼於輸入框中');
+      }
+    });
+
+    const importBtn = this.rootEl.querySelector('[data-ref="importSaveBtn"]') as HTMLButtonElement;
+    importBtn.addEventListener('click', async () => {
+      try {
+        const imported = await importSaveFromBase64(this.backupInputEl.value);
+        this.backupInputEl.value = '';
+        await this.callbacks.onSaveChanged(imported);
+        this.showToast('✅ 存檔碼匯入成功');
+      } catch (err) {
+        this.showToast(err instanceof Error ? err.message : '匯入失敗');
       }
     });
 
@@ -198,10 +340,30 @@ export class BottleGroveHud {
     });
   }
 
+  public showToast(message: string): void {
+    this.toastEl.textContent = message;
+    this.toastEl.classList.remove('is-hidden');
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+    }
+    this.toastTimer = window.setTimeout(() => {
+      this.toastEl.classList.add('is-hidden');
+    }, 2400);
+  }
+
+  public setInspectedTile(tile: PlacedTile | null): void {
+    this.inspectedTile = tile;
+    if (this.latestSave) {
+      this.renderInspector(this.latestSave);
+    }
+  }
+
   public render(params: {
     save: GameSaveData;
     envStats: EnvironmentStats;
     bePerMinute: number;
+    selectedBuildFacility?: FacilityId;
+    canUndo?: boolean;
   }): void {
     this.latestSave = params.save;
 
@@ -214,13 +376,86 @@ export class BottleGroveHud {
     this.statAetherEl.textContent = String(params.envStats.aether);
     this.statHarmonyEl.textContent = String(params.envStats.harmony);
 
-    const unlockedCount = TERRARIUM_CONFIG.cards.filter(
+    this.undoBtnEl.disabled = !params.canUndo;
+
+    const availableFacilities = getAvailableBuildFacilities(params.save);
+    this.buildBarEl.innerHTML = availableFacilities
+      .map((def) => {
+        const lv1 = def.levels[1];
+        const cat = getFacilityCategoryLabel(def.category);
+        const isSelected = def.id === params.selectedBuildFacility;
+        const prefix = def.unlockRequiredBlueprintId ? '✨' : '';
+        return `<button type="button" class="bg-build-btn ${isSelected ? 'is-selected' : ''}" data-build-id="${def.id}">
+          <div>${prefix}${lv1.name}</div>
+          <div style="opacity:0.8">${cat} · ${lv1.upgradeCostBe} BE</div>
+        </button>`;
+      })
+      .join('');
+
+    if (this.inspectedTile) {
+      const latestTile =
+        params.save.tiles.find(
+          (t) => t.x === this.inspectedTile?.x && t.y === this.inspectedTile?.y
+        ) ?? null;
+      this.inspectedTile = latestTile;
+    }
+    this.renderInspector(params.save);
+
+    const unlockedCards = TERRARIUM_CONFIG.cards.filter(
       (c) => params.save.cards[c.id]?.unlocked
     ).length;
-    this.drawerCountEl.textContent = `${unlockedCount} / ${TERRARIUM_CONFIG.cards.length}`;
+    const unlockedPostcards = ((params.save as SaveWithPostcards).unlockedPostcardIds ?? []).length;
+
+    this.drawerCountEl.textContent =
+      `卡 ${unlockedCards}/${TERRARIUM_CONFIG.cards.length} · ✉️ ${unlockedPostcards}/${POSTCARD_CATALOG.length}`;
 
     if (!this.isDrawerCollapsed) {
-      this.renderAlbumDrawer(params.save);
+      this.renderDrawerContent(params.save);
+    }
+  }
+
+  private renderInspector(save: GameSaveData): void {
+    if (!this.inspectedTile) {
+      this.inspectorEl.classList.add('is-hidden');
+      return;
+    }
+
+    const spec = getFacilitySpec(this.inspectedTile.facilityId, this.inspectedTile.level);
+    this.inspectorTitleEl.textContent = `${spec.name}（Lv.${this.inspectedTile.level}）`;
+    this.inspectorSubEl.textContent = `座標 (${this.inspectedTile.x}, ${this.inspectedTile.y}) · 產出 ${spec.baseBePerMin} BE/分`;
+
+    if (isBlueprintFacility(this.inspectedTile.facilityId)) {
+      this.upgradeTileBtnEl.textContent = '特殊藍圖';
+      this.upgradeTileBtnEl.disabled = true;
+    } else if (this.inspectedTile.level >= 3) {
+      this.upgradeTileBtnEl.textContent = '已滿級';
+      this.upgradeTileBtnEl.disabled = true;
+    } else {
+      const nextLv = (this.inspectedTile.level + 1) as 2 | 3;
+      const nextSpec = getFacilitySpec(this.inspectedTile.facilityId, nextLv);
+      const modifiers = aggregateCardAndAlbumModifiers(save.cards);
+      const cost = getDiscountedCost(nextSpec.upgradeCostBe, modifiers.upgradeCostDiscount);
+      this.upgradeTileBtnEl.textContent = `升 Lv.${nextLv} (${cost})`;
+      this.upgradeTileBtnEl.disabled = save.resources.bioEssence < cost;
+    }
+
+    this.inspectorEl.classList.remove('is-hidden');
+  }
+
+  private renderDrawerContent(save: GameSaveData): void {
+    const isPostcards = this.drawerMode === 'postcards';
+
+    this.modeSwitchEl.querySelectorAll<HTMLButtonElement>('[data-drawer-mode]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.drawerMode === this.drawerMode);
+    });
+
+    this.cardsSectionEl.style.display = isPostcards ? 'none' : '';
+    this.postcardsSectionEl.style.display = isPostcards ? '' : 'none';
+
+    if (isPostcards) {
+      this.renderPostcardList(save as SaveWithPostcards);
+    } else {
+      this.renderAlbumDrawer(save);
     }
   }
 
@@ -242,7 +477,9 @@ export class BottleGroveHud {
         if (!report) return '';
 
         const { card, state, canUpgradeStarNow, nextStarRequiredShards } = report;
-        const starsText = state.unlocked ? '★'.repeat(state.stars) + '☆'.repeat(3 - state.stars) : '未解鎖';
+        const starsText = state.unlocked
+          ? '★'.repeat(state.stars) + '☆'.repeat(3 - state.stars)
+          : '未解鎖';
         const bonusSummary =
           state.stars > 0
             ? card.starBonuses[state.stars as 1 | 2 | 3].summary
@@ -273,6 +510,38 @@ export class BottleGroveHud {
       .join('');
 
     this.cardListEl.innerHTML = cardsHtml;
+  }
+
+  private renderPostcardList(save: SaveWithPostcards): void {
+    const unlockedSet = new Set(save.unlockedPostcardIds ?? []);
+    const counts = save.postcardCounts ?? {};
+
+    const headerHtml = `
+      <div class="bg-album-reward-banner">
+        ✉️ 已收集明信片：${unlockedSet.size} / ${POSTCARD_CATALOG.length} 張
+      </div>
+    `;
+
+    const itemsHtml = POSTCARD_CATALOG.map((pc) => {
+      const owned = unlockedSet.has(pc.id);
+      const count = counts[pc.id] ?? 0;
+
+      return `
+        <article class="bg-card-item ${owned ? 'is-unlocked' : ''}">
+          <div class="bg-card-header">
+            <span class="bg-card-title">${pc.code} ${owned ? pc.title : '？？？'}</span>
+            <span class="bg-rarity-badge">${owned ? `×${count}` : '未收集'}</span>
+          </div>
+          <div class="bg-card-desc">${owned ? pc.caption : `線索：於「${pc.ambienceHint}」情境或訪客奇遇中尋獲`}</div>
+          <div class="bg-card-footer">
+            <span>永久加成：+${pc.bonusBePerMin.toFixed(2)} BE/分</span>
+            <span>${owned ? '已收錄' : '尚未獲得'}</span>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    this.postcardsSectionEl.innerHTML = headerHtml + itemsHtml;
   }
 
   public showOfflineModal(result: OfflineRewardResult): void {
