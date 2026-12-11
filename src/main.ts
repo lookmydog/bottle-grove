@@ -1,3 +1,4 @@
+import { recordObservations, type ObservationKind, type ObservationRecord } from '@/engine/observationJournal';
 import './ui/gameHud.css';
 import { Application } from 'pixi.js';
 import { TerrariumSoundEngine } from '@/audio/soundEngine';
@@ -84,6 +85,7 @@ async function bootstrap() {
   let hud!: BottleGroveHud;
   let workshop!: BottleWorkshop;
   let decorTool: DecorTool = null;
+  const pendingObservations = new Map<ObservationKind, ObservationRecord>();
 
   // Keep bottle swaps, wallet changes and IndexedDB writes from interleaving.
   const exclusive = <Args extends unknown[], Result>(action: (...args: Args) => Promise<Result>) =>
@@ -96,6 +98,22 @@ async function bootstrap() {
         saveBusy = false;
       }
     };
+
+  const savePendingObservations = async (lastActiveAt?: number) => {
+    const pending = [...pendingObservations];
+    if (!pending.length && lastActiveAt === undefined) return;
+    let observations = save.observations;
+    for (const [kind, sighting] of pending) {
+      observations = recordObservations(observations, [{ kind }], sighting.bottle, sighting.firstSeenAt);
+    }
+    try {
+      save = await saveGameToIndexedDB({ ...save, observations, lastActiveAt: lastActiveAt ?? save.lastActiveAt });
+      for (const [kind] of pending) pendingObservations.delete(kind);
+    } catch (err) {
+      // Keep first sightings queued if IndexedDB is temporarily unavailable.
+      console.warn('觀察手札未儲存，稍後重試', err);
+    }
+  };
 
   const resetBottleView = () => {
     pendingMoveSource = null;
@@ -292,6 +310,7 @@ async function bootstrap() {
       }),
       onImportSave: exclusive(async (code) => {
         save = await importSaveFromBase64(code);
+        pendingObservations.clear();
         resetBottleView();
         passiveBeAccumulator = 0;
         refreshAll();
@@ -439,7 +458,12 @@ async function bootstrap() {
       hud.showToast(`建造完成（-${res.costBe} BE）`);
       refreshAll();
     }),
-    onBubbleTap: collectBubble
+    onBubbleTap: collectBubble,
+    onObservation: (kind) => {
+      if (!save.observations?.[kind] && !pendingObservations.has(kind)) {
+        pendingObservations.set(kind, { bottle: activeBottleId(save), firstSeenAt: Date.now() });
+      }
+    }
   });
 
   workshop = new BottleWorkshop(container, {
@@ -513,6 +537,7 @@ async function bootstrap() {
       grid.setBubbles(activeBubbles);
     }
 
+    await savePendingObservations(tickCounter % 30 === 0 ? now : undefined);
     refreshWorkshop(false);
     hud.render({
       save,
@@ -523,9 +548,6 @@ async function bootstrap() {
       canUndo: undoStack.length > 0
     });
 
-    if (tickCounter % 30 === 0) {
-      save = await saveGameToIndexedDB({ ...save, lastActiveAt: now });
-    }
   }), 1000);
 
   window.addEventListener('resize', () => {
@@ -533,7 +555,7 @@ async function bootstrap() {
   });
 
   const persistOnHide = exclusive(async () => {
-    save = await saveGameToIndexedDB({ ...save, lastActiveAt: Date.now() });
+    await savePendingObservations(Date.now());
   });
   document.addEventListener('visibilitychange', () => {
     const hidden = document.visibilityState === 'hidden';

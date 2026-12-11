@@ -23,6 +23,14 @@ export class AfterRainLayer extends Container {
     this.eventMode = 'none';
   }
 
+  get reflectionVisible(): boolean {
+    return this.sprites.some(sprite => sprite.root.alpha > 0.55);
+  }
+
+  get deerVisible(): boolean {
+    return this.sprites.some(sprite => (sprite.deer?.alpha ?? 0) * sprite.root.alpha > 0.55);
+  }
+
   get hasPuddles(): boolean {
     return this.sprites.length > 0;
   }

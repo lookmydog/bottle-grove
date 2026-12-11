@@ -83,6 +83,10 @@ export class MossSnailLayer extends Container {
     this.advance(0);
   }
 
+  get snailVisible(): boolean {
+    return (this.model?.shell.alpha ?? 0) > 0.55;
+  }
+
   advance(deltaMs: number): void {
     if (!this.model) return;
     this.elapsed = (this.elapsed + Math.min(50, Math.max(0, deltaMs))) % CYCLE_MS;
