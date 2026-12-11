@@ -5,6 +5,7 @@ import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { recordCardInteraction, upgradeCardStar } from '@/engine/cardSystem';
 import { buySecondBottle, switchBottle } from '@/engine/bottleSystem';
 import { detectHabitats } from '@/engine/habitatSystem';
+import { planAfterRain } from '@/engine/afterRain';
 import { applyDailyLoginBonus } from '@/engine/dailyBonus';
 import {
   buildFacilityOnTile,
@@ -98,6 +99,7 @@ async function bootstrap() {
     activeBubbles = [];
     grid.setSelectedCoord(null);
     grid.setPreviewPlacement(null);
+    grid.clearAfterRain();
     hud.setInspectedTile(null);
   };
 
@@ -204,8 +206,12 @@ async function bootstrap() {
     container,
     {
       onChangeAmbience: exclusive(async (ambience) => {
+        const previous = save.ambience;
         save = await saveGameToIndexedDB({ ...save, ambience });
         refreshAll();
+        if (previous === 'rain_night' && ambience === 'day') {
+          grid.showAfterRain(planAfterRain(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
+        }
       }),
       onToggleSound: () => sound.toggleEnabled(),
       onPlayUiTap: () => sound.playSoftClick(),
