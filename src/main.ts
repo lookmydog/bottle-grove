@@ -113,9 +113,86 @@ async function bootstrap() {
       envStats,
       bePerMinute,
       selectedBuildFacility,
+      visitorCount: activeBubbles.length,
       canUndo: undoStack.length > 0
     });
   };
+
+  const collectBubble = exclusive(async (bubble: ActiveBubble) => {
+    if (bubble.expiresAt <= Date.now() || !activeBubbles.some((active) => active.id === bubble.id)) return;
+    activeBubbles = activeBubbles.filter((b) => b.id !== bubble.id);
+    sound.playBubblePop();
+    grid.spawnFloatingText(bubble.gridX, bubble.gridY, `+${bubble.beReward} BE`);
+
+    let nextSave: SaveWithPostcards = {
+      ...save,
+      resources: {
+        ...save.resources,
+        bioEssence: save.resources.bioEssence + bubble.beReward
+      }
+    };
+
+    const prevCardState = save.cards[bubble.cardId];
+    const outcome = recordCardInteraction(nextSave, bubble.cardId, 1);
+    nextSave = outcome.updatedSave;
+    const afterCardState = nextSave.cards[bubble.cardId];
+
+    const cardProgressed =
+      (!prevCardState?.unlocked && Boolean(afterCardState?.unlocked)) ||
+      (afterCardState?.shards ?? 0) > (prevCardState?.shards ?? 0) ||
+      (afterCardState?.clicksOrEvents ?? 0) !== (prevCardState?.clicksOrEvents ?? 0);
+
+    const pcRoll = rollBubblePostcard(nextSave, bubble.cardId);
+    if (pcRoll.dropped && pcRoll.postcard) {
+      nextSave = pcRoll.updatedSave;
+    }
+
+    save = await saveGameToIndexedDB(nextSave);
+
+    if (pcRoll.dropped && pcRoll.postcard && pcRoll.isFirstTime) {
+      sound.playUnlockFanfare();
+      hud.showUnlockModal({
+        title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
+        badge: pcRoll.postcard.code,
+        description: pcRoll.postcard.caption,
+        rewardText: `+${pcRoll.postcard.bonusBePerMin.toFixed(2)} BE/分`
+      });
+    } else if (outcome.newlyCompletedAlbums.length > 0) {
+      const completed = outcome.newlyCompletedAlbums[0];
+      sound.playUnlockFanfare();
+      hud.showUnlockModal({
+        title: `🎊 集滿卡冊《${completed.album.title}》`,
+        badge: '套組完成獎勵',
+        description: completed.album.completionReward.description,
+        rewardText: completed.album.completionReward.name
+      });
+    } else if (outcome.newlyUnlockedCards.length > 0) {
+      const card = outcome.newlyUnlockedCards[0];
+      const storyText = card.flavor
+        ? `${card.flavor.portraitTag} ${card.flavor.speaker}：「${card.flavor.quote.replace(/^「|」$/g, '')}」`
+        : card.trigger.description;
+      sound.playUnlockFanfare();
+      hud.showUnlockModal({
+        title: `🎉 解鎖記憶卡：${card.name}`,
+        badge: `${card.code} · ${card.rarity}`,
+        description: storyText,
+        rewardText: card.starBonuses[1].summary,
+        imageUrl: card.flavor?.imageUrl
+      });
+    } else if (pcRoll.dropped && pcRoll.postcard) {
+      sound.playUnlockFanfare();
+      hud.showToast(`✉️ 獲得明信片「${pcRoll.postcard.title}」（+${bubble.beReward} BE）`);
+    } else if (outcome.convertedShardsCards.length > 0) {
+      const item = outcome.convertedShardsCards[0];
+      hud.showToast(`✨ ${item.card.name} 碎片 +${item.shardsGained}（+${bubble.beReward} BE）`);
+    } else if (!cardProgressed) {
+      hud.showToast(`+${bubble.beReward} BE（${bubble.cardName} 條件尚未齊全，可至卡冊查看）`);
+    } else {
+      hud.showToast(`✨ 收集 +${bubble.beReward} BE（${bubble.cardName} 進度 +1）`);
+    }
+
+    refreshAll();
+  });
 
   hud = new BottleGroveHud(
     container,
@@ -126,6 +203,10 @@ async function bootstrap() {
       }),
       onToggleSound: () => sound.toggleEnabled(),
       onPlayUiTap: () => sound.playSoftClick(),
+      onCollectNextVisitor: () => {
+        const next = activeBubbles.find((bubble) => bubble.expiresAt > Date.now());
+        if (next) void collectBubble(next);
+      },
       onBuyBottle: exclusive(async () => {
         const next = buySecondBottle(save);
         if (!next) return;
@@ -301,81 +382,7 @@ async function bootstrap() {
       hud.showToast(`建造完成（-${res.costBe} BE）`);
       refreshAll();
     }),
-    onBubbleTap: exclusive(async (bubble) => {
-      if (!activeBubbles.some((active) => active.id === bubble.id)) return;
-      activeBubbles = activeBubbles.filter((b) => b.id !== bubble.id);
-      sound.playBubblePop();
-      grid.spawnFloatingText(bubble.gridX, bubble.gridY, `+${bubble.beReward} BE`);
-
-      let nextSave: SaveWithPostcards = {
-        ...save,
-        resources: {
-          ...save.resources,
-          bioEssence: save.resources.bioEssence + bubble.beReward
-        }
-      };
-
-      const prevCardState = save.cards[bubble.cardId];
-      const outcome = recordCardInteraction(nextSave, bubble.cardId, 1);
-      nextSave = outcome.updatedSave;
-      const afterCardState = nextSave.cards[bubble.cardId];
-
-      const cardProgressed =
-        (!prevCardState?.unlocked && Boolean(afterCardState?.unlocked)) ||
-        (afterCardState?.shards ?? 0) > (prevCardState?.shards ?? 0) ||
-        (afterCardState?.clicksOrEvents ?? 0) !== (prevCardState?.clicksOrEvents ?? 0);
-
-      const pcRoll = rollBubblePostcard(nextSave, bubble.cardId);
-      if (pcRoll.dropped && pcRoll.postcard) {
-        nextSave = pcRoll.updatedSave;
-      }
-
-      save = await saveGameToIndexedDB(nextSave);
-
-      if (pcRoll.dropped && pcRoll.postcard && pcRoll.isFirstTime) {
-        sound.playUnlockFanfare();
-        hud.showUnlockModal({
-          title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
-          badge: pcRoll.postcard.code,
-          description: pcRoll.postcard.caption,
-          rewardText: `+${pcRoll.postcard.bonusBePerMin.toFixed(2)} BE/分`
-        });
-      } else if (outcome.newlyCompletedAlbums.length > 0) {
-        const completed = outcome.newlyCompletedAlbums[0];
-        sound.playUnlockFanfare();
-        hud.showUnlockModal({
-          title: `🎊 集滿卡冊《${completed.album.title}》`,
-          badge: '套組完成獎勵',
-          description: completed.album.completionReward.description,
-          rewardText: completed.album.completionReward.name
-        });
-      } else if (outcome.newlyUnlockedCards.length > 0) {
-        const card = outcome.newlyUnlockedCards[0];
-        const storyText = card.flavor
-          ? `${card.flavor.portraitTag} ${card.flavor.speaker}：「${card.flavor.quote.replace(/^「|」$/g, '')}」`
-          : card.trigger.description;
-        sound.playUnlockFanfare();
-        hud.showUnlockModal({
-          title: `🎉 解鎖記憶卡：${card.name}`,
-          badge: `${card.code} · ${card.rarity}`,
-          description: storyText,
-          rewardText: card.starBonuses[1].summary,
-          imageUrl: card.flavor?.imageUrl
-        });
-      } else if (pcRoll.dropped && pcRoll.postcard) {
-        sound.playUnlockFanfare();
-        hud.showToast(`✉️ 獲得明信片「${pcRoll.postcard.title}」（+${bubble.beReward} BE）`);
-      } else if (outcome.convertedShardsCards.length > 0) {
-        const item = outcome.convertedShardsCards[0];
-        hud.showToast(`✨ ${item.card.name} 碎片 +${item.shardsGained}（+${bubble.beReward} BE）`);
-      } else if (!cardProgressed) {
-        hud.showToast(`+${bubble.beReward} BE（${bubble.cardName} 條件尚未齊全，可至卡冊查看）`);
-      } else {
-        hud.showToast(`✨ 收集 +${bubble.beReward} BE（${bubble.cardName} 進度 +1）`);
-      }
-
-      refreshAll();
-    })
+    onBubbleTap: collectBubble
   });
 
   const daily = applyDailyLoginBonus(save);
@@ -436,6 +443,7 @@ async function bootstrap() {
       envStats,
       bePerMinute,
       selectedBuildFacility,
+      visitorCount: activeBubbles.length,
       canUndo: undoStack.length > 0
     });
 

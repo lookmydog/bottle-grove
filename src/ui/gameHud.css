@@ -571,3 +571,11 @@
 .bg-empty-bottle-hint {
   font-size: 11px;
 }
+
+.bg-visitor-collect {
+  margin-inline-start: auto;
+  min-height: 44px;
+  padding-inline: 11px;
+  border-color: rgba(110, 231, 183, 0.52);
+  color: #bbf7d0;
+}

@@ -36,6 +36,7 @@ export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
   onPlayUiTap?: () => void;
+  onCollectNextVisitor: () => void;
   onBuyBottle: () => Promise<void>;
   onSwitchBottle: (target: BottleId) => Promise<void>;
   onUpgradeCard: (id: string) => Promise<void>;
@@ -112,6 +113,7 @@ export class BottleGroveHud {
   private secondBottleBtn!: HTMLButtonElement;
   private buyBottleBtn!: HTMLButtonElement;
   private emptyBottleHint!: HTMLElement;
+  private collectVisitorBtn!: HTMLButtonElement;
   private latestSave: GameSaveData | null = null;
   private latestEnvStats: EnvironmentStats = { verdure: 0, moisture: 0, aether: 0, harmony: 0 };
 
@@ -176,6 +178,7 @@ export class BottleGroveHud {
           <button type="button" class="bg-bottle-btn" data-ref="secondBottle" aria-pressed="false" hidden>第二瓶</button>
           <button type="button" class="bg-bottle-btn bg-bottle-buy" data-ref="buyBottle">＋ 買空瓶 · ${SECOND_BOTTLE_PRICE.toLocaleString()} BE</button>
           <span class="bg-empty-bottle-hint" data-ref="emptyBottleHint" hidden>選設施，點空格開始</span>
+          <button type="button" class="bg-bottle-btn bg-visitor-collect" data-ref="collectVisitor" hidden></button>
         </div>
       </header>
 
@@ -254,6 +257,7 @@ export class BottleGroveHud {
     this.secondBottleBtn = q<HTMLButtonElement>('secondBottle');
     this.buyBottleBtn = q<HTMLButtonElement>('buyBottle');
     this.emptyBottleHint = q('emptyBottleHint');
+    this.collectVisitorBtn = q<HTMLButtonElement>('collectVisitor');
     this.beValueEl = q('beValue');
     this.beRateEl = q('beRate');
     this.soundBtnEl = q<HTMLButtonElement>('soundBtn');
@@ -299,6 +303,7 @@ export class BottleGroveHud {
   }
 
   private bindEvents(): void {
+    this.collectVisitorBtn.addEventListener('click', () => this.callbacks.onCollectNextVisitor());
     this.originalBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('original'));
     this.secondBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('second'));
     this.buyBottleBtn.addEventListener('click', () => {
@@ -487,6 +492,7 @@ export class BottleGroveHud {
     bePerMinute: number;
     selectedBuildFacility?: FacilityId;
     canUndo?: boolean;
+    visitorCount: number;
   }): void {
     this.latestSave = params.save;
     this.latestEnvStats = params.envStats;
@@ -522,6 +528,9 @@ export class BottleGroveHud {
     this.statHarmonyEl.textContent = `${params.envStats.harmony} (+${harmonyBonusPct}%)`;
 
     this.undoBtnEl.disabled = !params.canUndo;
+    this.collectVisitorBtn.hidden = params.visitorCount === 0;
+    this.collectVisitorBtn.textContent = `✨ 收氣泡 ${params.visitorCount}`;
+    this.collectVisitorBtn.setAttribute('aria-label', `收集下一個訪客氣泡，還有 ${params.visitorCount} 個`);
 
     const availableFacilities = getAvailableBuildFacilities(params.save);
     this.buildBarEl.innerHTML = availableFacilities
