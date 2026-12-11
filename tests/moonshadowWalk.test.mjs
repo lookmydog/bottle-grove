@@ -61,3 +61,40 @@ test('does not leave the bottle or use a diagonal shortcut', () => {
   const layout = [tile('ancient_tree', 0, 0), tile('lantern', 2, 0), tile('sanctuary', 1, 0), tile('sanctuary', 0, 1)];
   assert.equal(planMoonshadowWalk(layout, 3), null);
 });
+
+test('the same lantern walk continues to an adjacent lodge or along a longer path', () => {
+  const lamp = tile('lantern', 4, 3);
+  const base = [tree, spring, lamp];
+  const shared = planMoonshadowWalk(base, 8);
+  const adjacent = planMoonshadowWalk([...base, tile('bp_hollow_oak_lodge', 3, 4)], 8);
+  const across = planMoonshadowWalk([...base, tile('bp_hollow_oak_lodge', 4, 5)], 8);
+
+  assert.deepEqual(adjacent.home, { lodge: at(3, 4), path: [at(3, 3)] });
+  assert.deepEqual(across.home, { lodge: at(4, 5), path: [at(3, 3), at(3, 4), at(4, 4)] });
+  const { home, ...outing } = across;
+  assert.ok(home);
+  assert.deepEqual(outing, shared);
+});
+
+test('the cat keeps its lantern walk when the lodge is enclosed or absent', () => {
+  const base = [tree, spring, tile('lantern', 4, 3)];
+  const enclosed = [...base, tile('bp_hollow_oak_lodge', 0, 0),
+    tile('sanctuary', 0, 1), tile('sanctuary', 1, 0)];
+  assert.deepEqual(planMoonshadowWalk(enclosed, 8), planMoonshadowWalk(base, 8));
+  assert.equal(planMoonshadowWalk([tree, tile('bp_hollow_oak_lodge', 3, 4)], 8), null);
+});
+
+test('chooses the nearest reachable lodge regardless of tile order and updates the scene on reroute', () => {
+  const base = [tree, spring, tile('lantern', 4, 3)];
+  const a = tile('bp_hollow_oak_lodge', 3, 4);
+  const b = tile('bp_hollow_oak_lodge', 4, 5);
+  const [near] = detectHabitats([...base, a, b], 'rain_night', 8);
+  const [far] = detectHabitats([...base, b], 'rain_night', 8);
+  const [blocked] = detectHabitats([...base, b, tile('sanctuary', 4, 4)], 'rain_night', 8);
+  assert.deepEqual(near.walk.home.lodge, at(3, 4));
+  assert.deepEqual(planMoonshadowWalk([b, a, ...base].reverse(), 8).home, near.walk.home);
+  assert.notEqual(near.id, far.id);
+  assert.notEqual(far.id, blocked.id);
+  assert.ok(!blocked.walk.home.path.some(p => p.x === 4 && p.y === 4));
+  assert.deepEqual(detectHabitats([...base, a], 'day', 8), []);
+});
