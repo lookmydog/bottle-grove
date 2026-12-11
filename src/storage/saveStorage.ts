@@ -1,0 +1,302 @@
+import {
+  AmbienceMode,
+  TERRARIUM_CONFIG
+} from '@/config/terrariumConfig';
+import {
+  calculateOfflineReward,
+  CardProgressState,
+  OfflineRewardResult,
+  PlacedTile
+} from '@/engine/terrariumCalculator';
+
+export interface GameSaveData {
+  schemaVersion: number;
+  savedAt: number;
+  lastActiveAt: number;
+  ambience: AmbienceMode;
+  resources: {
+    bioEssence: number;
+  };
+  tiles: PlacedTile[];
+  cards: Record<string, CardProgressState>;
+  unlockedBlueprintIds: string[];
+  unlockedSkinIds: string[];
+}
+
+interface ExportEnvelope {
+  app: 'bottle-grove';
+  v: number;
+  checksum: string;
+  payload: GameSaveData;
+}
+
+const DB_NAME = 'bottle_grove_db';
+const DB_VERSION = 1;
+const STORE_NAME = 'saves';
+const SAVE_KEY = 'current_save';
+const CURRENT_SCHEMA_VERSION = 1;
+
+export function createInitialSaveData(now = Date.now()): GameSaveData {
+  const initialCards: Record<string, CardProgressState> = {};
+  for (const card of TERRARIUM_CONFIG.cards) {
+    initialCards[card.id] = {
+      unlocked: false,
+      stars: 0,
+      shards: 0,
+      clicksOrEvents: 0
+    };
+  }
+
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    savedAt: now,
+    lastActiveAt: now,
+    ambience: 'day',
+    resources: {
+      bioEssence: 150
+    },
+    tiles: [
+      { x: 3, y: 3, facilityId: 'spring', level: 1 },
+      { x: 4, y: 3, facilityId: 'ancient_tree', level: 1 },
+      { x: 3, y: 4, facilityId: 'sanctuary', level: 1 }
+    ],
+    cards: initialCards,
+    unlockedBlueprintIds: [],
+    unlockedSkinIds: []
+  };
+}
+
+function computeChecksum(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSaveData {
+  const base = createInitialSaveData(now);
+  const mergedCards: Record<string, CardProgressState> = { ...base.cards };
+
+  if (raw.cards && typeof raw.cards === 'object') {
+    for (const [cardId, state] of Object.entries(raw.cards)) {
+      if (!mergedCards[cardId]) continue;
+      mergedCards[cardId] = {
+        unlocked: Boolean(state?.unlocked),
+        stars:
+          state?.stars === 1 || state?.stars === 2 || state?.stars === 3
+            ? state.stars
+            : 0,
+        shards: Math.max(0, Number(state?.shards ?? 0)),
+        clicksOrEvents: Math.max(0, Number(state?.clicksOrEvents ?? 0)),
+        firstMetAt: typeof state?.firstMetAt === 'number' ? state.firstMetAt : undefined
+      };
+    }
+  }
+
+  const validAmbiences: AmbienceMode[] = ['day', 'dusk', 'night', 'rain_night'];
+  const ambience =
+    raw.ambience && validAmbiences.includes(raw.ambience) ? raw.ambience : base.ambience;
+
+  const validTiles = Array.isArray(raw.tiles)
+    ? raw.tiles.filter(
+        (t): t is PlacedTile =>
+          typeof t?.x === 'number' &&
+          typeof t?.y === 'number' &&
+          t.x >= 0 &&
+          t.x < TERRARIUM_CONFIG.gridSize &&
+          t.y >= 0 &&
+          t.y < TERRARIUM_CONFIG.gridSize &&
+          Boolean(t?.facilityId && TERRARIUM_CONFIG.facilities[t.facilityId]) &&
+          (t?.level === 1 || t?.level === 2 || t?.level === 3)
+      )
+    : base.tiles;
+
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : now,
+    lastActiveAt: typeof raw.lastActiveAt === 'number' ? raw.lastActiveAt : now,
+    ambience,
+    resources: {
+      bioEssence: Math.max(0, Math.floor(Number(raw.resources?.bioEssence ?? base.resources.bioEssence)))
+    },
+    tiles: validTiles,
+    cards: mergedCards,
+    unlockedBlueprintIds: Array.isArray(raw.unlockedBlueprintIds)
+      ? raw.unlockedBlueprintIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    unlockedSkinIds: Array.isArray(raw.unlockedSkinIds)
+      ? raw.unlockedSkinIds.filter((id): id is string => typeof id === 'string')
+      : []
+  };
+}
+
+function openSaveDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('目前瀏覽器不支援 IndexedDB'));
+      return;
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('開啟 IndexedDB 失敗'));
+  });
+}
+
+export async function saveGameToIndexedDB(
+  data: Omit<GameSaveData, 'savedAt' | 'schemaVersion'>,
+  now = Date.now()
+): Promise<GameSaveData> {
+  const normalized = normalizeSaveData(
+    {
+      ...data,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      savedAt: now,
+      lastActiveAt: typeof data.lastActiveAt === 'number' ? data.lastActiveAt : now
+    },
+    now
+  );
+
+  const db = await openSaveDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.put(normalized, SAVE_KEY);
+
+    tx.oncomplete = () => {
+      db.close();
+      resolve(normalized);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error ?? new Error('寫入 IndexedDB 存檔失敗'));
+    };
+  });
+}
+
+export async function loadGameFromIndexedDB(now = Date.now()): Promise<GameSaveData> {
+  const db = await openSaveDatabase();
+
+  const rawData = await new Promise<GameSaveData | undefined>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.get(SAVE_KEY);
+
+    req.onsuccess = () => resolve(req.result as GameSaveData | undefined);
+    req.onerror = () => reject(req.error ?? new Error('讀取 IndexedDB 存檔失敗'));
+  });
+
+  db.close();
+
+  if (!rawData) {
+    return saveGameToIndexedDB(createInitialSaveData(now), now);
+  }
+
+  return normalizeSaveData(rawData, now);
+}
+
+export function previewOfflineReward(save: GameSaveData, now = Date.now()): OfflineRewardResult {
+  return calculateOfflineReward({
+    lastActiveAt: save.lastActiveAt,
+    now,
+    tiles: save.tiles,
+    cardsState: save.cards
+  });
+}
+
+export async function claimOfflineReward(
+  save: GameSaveData,
+  now = Date.now()
+): Promise<{ updatedSave: GameSaveData; offlineResult: OfflineRewardResult }> {
+  const offlineResult = previewOfflineReward(save, now);
+  const nextSave: GameSaveData = {
+    ...save,
+    lastActiveAt: now,
+    resources: {
+      ...save.resources,
+      bioEssence: save.resources.bioEssence + offlineResult.rewardBe
+    }
+  };
+
+  const updatedSave = await saveGameToIndexedDB(nextSave, now);
+  return { updatedSave, offlineResult };
+}
+
+export function exportSaveToBase64(save: GameSaveData): string {
+  const normalized = normalizeSaveData(save);
+  const jsonString = JSON.stringify(normalized);
+  const checksum = computeChecksum(jsonString);
+
+  const envelope: ExportEnvelope = {
+    app: 'bottle-grove',
+    v: CURRENT_SCHEMA_VERSION,
+    checksum,
+    payload: normalized
+  };
+
+  const bytes = new TextEncoder().encode(JSON.stringify(envelope));
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+export async function importSaveFromBase64(
+  base64Code: string,
+  now = Date.now()
+): Promise<GameSaveData> {
+  const cleaned = base64Code.trim();
+  if (!cleaned) {
+    throw new Error('存檔碼為空');
+  }
+
+  let decodedJson = '';
+  try {
+    const binary = atob(cleaned);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    decodedJson = new TextDecoder().decode(bytes);
+  } catch {
+    throw new Error('無效的 Base64 存檔碼格式');
+  }
+
+  let envelope: ExportEnvelope;
+  try {
+    envelope = JSON.parse(decodedJson) as ExportEnvelope;
+  } catch {
+    throw new Error('存檔內容不是合法的 JSON');
+  }
+
+  if (envelope?.app !== 'bottle-grove' || !envelope.payload || typeof envelope.checksum !== 'string') {
+    throw new Error('存檔標頭不符或缺少校驗資訊');
+  }
+
+  const normalizedPayload = normalizeSaveData(envelope.payload, now);
+  const expectedChecksum = computeChecksum(JSON.stringify(normalizedPayload));
+  const rawPayloadChecksum = computeChecksum(JSON.stringify(envelope.payload));
+
+  if (envelope.checksum !== expectedChecksum && envelope.checksum !== rawPayloadChecksum) {
+    throw new Error('存檔校驗碼不符，資料可能已損毀或遭到修改');
+  }
+
+  return saveGameToIndexedDB(
+    {
+      ...normalizedPayload,
+      lastActiveAt: now
+    },
+    now
+  );
+}
