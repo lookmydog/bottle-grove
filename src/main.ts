@@ -3,6 +3,7 @@ import { Application } from 'pixi.js';
 import { TerrariumSoundEngine } from '@/audio/soundEngine';
 import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { recordCardInteraction } from '@/engine/cardSystem';
+import { detectHabitats } from '@/engine/habitatSystem';
 import { applyDailyLoginBonus } from '@/engine/dailyBonus';
 import {
   buildFacilityOnTile,
@@ -80,6 +81,7 @@ async function bootstrap() {
     grid.setAmbience(save.ambience);
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
+    grid.setHabitats(detectHabitats(save.tiles, save.ambience));
     grid.setBubbles(activeBubbles);
 
     hud.render({
