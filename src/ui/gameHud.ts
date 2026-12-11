@@ -34,6 +34,9 @@ import {
 
 export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
+  onToggleSound: () => boolean;
+  onPlayUiTap?: () => void;
+  onCardStarUpgraded?: () => void;
   onClaimOfflineReward: () => Promise<void> | void;
   onSelectBuildFacility: (facilityId: FacilityId) => void;
   onUpgradeTile: (tile: PlacedTile) => Promise<void> | void;
@@ -67,6 +70,7 @@ export class BottleGroveHud {
 
   private beValueEl!: HTMLElement;
   private beRateEl!: HTMLElement;
+  private soundBtnEl!: HTMLButtonElement;
   private ambienceSelectEl!: HTMLSelectElement;
   private statVerdureEl!: HTMLElement;
   private statMoistureEl!: HTMLElement;
@@ -105,7 +109,7 @@ export class BottleGroveHud {
   private latestSave: GameSaveData | null = null;
   private latestEnvStats: EnvironmentStats = { verdure: 0, moisture: 0, aether: 0, harmony: 0 };
 
-  constructor(container: HTMLElement, callbacks: GameHudCallbacks) {
+  constructor(container: HTMLElement, callbacks: GameHudCallbacks, initialSoundEnabled = true) {
     this.callbacks = callbacks;
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'bg-hud-layer';
@@ -113,6 +117,7 @@ export class BottleGroveHud {
     container.appendChild(this.rootEl);
 
     this.bindElements();
+    this.updateSoundButtonState(initialSoundEnabled);
     this.bindEvents();
   }
 
@@ -135,9 +140,12 @@ export class BottleGroveHud {
             <span class="bg-be-value" data-ref="beValue">0</span>
             <span class="bg-be-rate" data-ref="beRate">+0.00 / 分</span>
           </div>
-          <select class="bg-ambience-select" data-ref="ambienceSelect" aria-label="氛圍模式">
-            ${ambienceOptions}
-          </select>
+          <div class="bg-top-controls">
+            <button type="button" class="bg-sound-btn" data-ref="soundBtn" aria-label="切換音樂音效">🔊</button>
+            <select class="bg-ambience-select" data-ref="ambienceSelect" aria-label="氛圍模式">
+              ${ambienceOptions}
+            </select>
+          </div>
         </div>
         <div class="bg-stats-grid">
           <div class="bg-stat-chip">
@@ -232,6 +240,7 @@ export class BottleGroveHud {
 
     this.beValueEl = q('beValue');
     this.beRateEl = q('beRate');
+    this.soundBtnEl = q<HTMLButtonElement>('soundBtn');
     this.ambienceSelectEl = q<HTMLSelectElement>('ambienceSelect');
     this.statVerdureEl = q('statVerdure');
     this.statMoistureEl = q('statMoisture');
@@ -268,7 +277,18 @@ export class BottleGroveHud {
     this.claimBtnEl = q<HTMLButtonElement>('claimOfflineBtn');
   }
 
+  public updateSoundButtonState(enabled: boolean): void {
+    this.soundBtnEl.textContent = enabled ? '🔊' : '🔇';
+    this.soundBtnEl.classList.toggle('is-muted', !enabled);
+  }
+
   private bindEvents(): void {
+    this.soundBtnEl.addEventListener('click', () => {
+      const enabled = this.callbacks.onToggleSound();
+      this.updateSoundButtonState(enabled);
+      this.showToast(enabled ? '🎵 療癒音效與環境音已開啟' : '🔇 已切換為靜音模式');
+    });
+
     this.ambienceSelectEl.addEventListener('change', async () => {
       const nextMode = this.ambienceSelectEl.value as AmbienceMode;
       if (this.latestSave) {
@@ -282,12 +302,14 @@ export class BottleGroveHud {
           return;
         }
       }
+      this.callbacks.onPlayUiTap?.();
       await this.callbacks.onChangeAmbience(nextMode);
     });
 
     this.buildBarEl.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-build-id]');
       if (!btn?.dataset.buildId) return;
+      this.callbacks.onPlayUiTap?.();
       this.callbacks.onSelectBuildFacility(btn.dataset.buildId as FacilityId);
     });
 
@@ -298,6 +320,7 @@ export class BottleGroveHud {
 
     this.moveTileBtnEl.addEventListener('click', () => {
       if (!this.inspectedTile) return;
+      this.callbacks.onPlayUiTap?.();
       this.callbacks.onStartMoveTile(this.inspectedTile);
     });
 
@@ -307,6 +330,7 @@ export class BottleGroveHud {
     });
 
     this.cancelInspectBtnEl.addEventListener('click', () => {
+      this.callbacks.onPlayUiTap?.();
       this.setInspectedTile(null);
     });
 
@@ -316,6 +340,7 @@ export class BottleGroveHud {
 
     const toggleBtn = this.rootEl.querySelector('[data-ref="drawerToggle"]') as HTMLButtonElement;
     toggleBtn.addEventListener('click', () => {
+      this.callbacks.onPlayUiTap?.();
       this.isDrawerCollapsed = !this.isDrawerCollapsed;
       this.drawerEl.classList.toggle('is-collapsed', this.isDrawerCollapsed);
       if (!this.isDrawerCollapsed && this.latestSave) {
@@ -326,6 +351,7 @@ export class BottleGroveHud {
     this.modeSwitchEl.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drawer-mode]');
       if (!btn?.dataset.drawerMode) return;
+      this.callbacks.onPlayUiTap?.();
       this.drawerMode = btn.dataset.drawerMode as DrawerViewMode;
       if (this.latestSave) {
         this.renderDrawerContent(this.latestSave);
@@ -335,6 +361,7 @@ export class BottleGroveHud {
     this.albumTabsEl.addEventListener('click', (e) => {
       const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-album-id]');
       if (!target?.dataset.albumId) return;
+      this.callbacks.onPlayUiTap?.();
       this.activeAlbumId = target.dataset.albumId as CardAlbumDefinition['id'];
       if (this.latestSave) {
         this.renderDrawerContent(this.latestSave);
@@ -346,6 +373,7 @@ export class BottleGroveHud {
       if (flavorBtn?.dataset.viewFlavor && this.latestSave) {
         const card = TERRARIUM_CONFIG.cards.find((c) => c.id === flavorBtn.dataset.viewFlavor);
         if (card?.flavor) {
+          this.callbacks.onPlayUiTap?.();
           const currentStars = (this.latestSave.cards[card.id]?.stars || 1) as 1 | 2 | 3;
           this.showUnlockModal({
             title: `${card.flavor.portraitTag} ${card.flavor.speaker}（${card.code}）`,
@@ -363,6 +391,7 @@ export class BottleGroveHud {
 
       const result = upgradeCardStar(this.latestSave, btn.dataset.upgradeCard);
       if (result.ok) {
+        this.callbacks.onCardStarUpgraded?.();
         await this.callbacks.onSaveChanged(result.updatedSave);
         this.showToast(`⭐ 記憶卡已升至 ${result.newStars} 星！`);
       }
@@ -371,6 +400,7 @@ export class BottleGroveHud {
     const exportBtn = this.rootEl.querySelector('[data-ref="exportSaveBtn"]') as HTMLButtonElement;
     exportBtn.addEventListener('click', async () => {
       if (!this.latestSave) return;
+      this.callbacks.onPlayUiTap?.();
       const code = exportSaveToBase64(this.latestSave);
       this.backupInputEl.value = code;
       try {
@@ -386,6 +416,7 @@ export class BottleGroveHud {
       try {
         const imported = await importSaveFromBase64(this.backupInputEl.value);
         this.backupInputEl.value = '';
+        this.callbacks.onCardStarUpgraded?.();
         await this.callbacks.onSaveChanged(imported);
         this.showToast('✅ 存檔碼匯入成功');
       } catch (err) {
@@ -394,6 +425,7 @@ export class BottleGroveHud {
     });
 
     this.claimBtnEl.addEventListener('click', async () => {
+      this.callbacks.onPlayUiTap?.();
       if (this.claimBtnEl.dataset.mode === 'unlock') {
         this.claimBtnEl.dataset.mode = 'offline';
         this.claimBtnEl.textContent = '收下精華';

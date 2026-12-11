@@ -32,6 +32,32 @@
   margin-bottom: 8px;
 }
 
+.bg-top-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bg-sound-btn {
+  min-width: 34px;
+  height: 31px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(167, 243, 208, 0.25);
+  background: rgba(24, 42, 33, 0.9);
+  color: #d1fae5;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bg-sound-btn.is-muted {
+  opacity: 0.55;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
 .bg-be-pill {
   display: inline-flex;
   align-items: baseline;
@@ -177,7 +203,8 @@
 .bg-build-btn:active,
 .bg-btn-primary:active,
 .bg-album-tab:active,
-.bg-undo-btn:active {
+.bg-undo-btn:active,
+.bg-sound-btn:active {
   transform: scale(0.97);
 }
 

@@ -1,5 +1,6 @@
 import './ui/gameHud.css';
 import { Application } from 'pixi.js';
+import { TerrariumSoundEngine } from '@/audio/soundEngine';
 import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { recordCardInteraction } from '@/engine/cardSystem';
 import { applyDailyLoginBonus } from '@/engine/dailyBonus';
@@ -52,6 +53,13 @@ async function bootstrap() {
 
   container.appendChild(app.canvas);
 
+  const sound = new TerrariumSoundEngine();
+  const unlockAudioOnce = () => {
+    sound.unlock();
+  };
+  window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+  window.addEventListener('keydown', unlockAudioOnce, { passive: true });
+
   let save: SaveWithPostcards = await loadGameFromIndexedDB();
   let selectedBuildFacility: FacilityId = 'spring';
   let pendingMoveSource: PlacedTile | null = null;
@@ -68,6 +76,7 @@ async function bootstrap() {
     const postcardBonus = getPostcardBonusBePerMin(save);
     const bePerMinute = calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus);
 
+    sound.setAmbience(save.ambience);
     grid.setAmbience(save.ambience);
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
@@ -82,89 +91,100 @@ async function bootstrap() {
     });
   };
 
-  hud = new BottleGroveHud(container, {
-    onChangeAmbience: async (ambience) => {
-      save = await saveGameToIndexedDB({ ...save, ambience });
-      refreshAll();
-    },
-    onClaimOfflineReward: async () => {
-      const postcardBonus = getPostcardBonusBePerMin(save);
-      const claimed = await claimOfflineReward(save, Date.now(), postcardBonus);
-      save = claimed.updatedSave;
+  hud = new BottleGroveHud(
+    container,
+    {
+      onChangeAmbience: async (ambience) => {
+        save = await saveGameToIndexedDB({ ...save, ambience });
+        refreshAll();
+      },
+      onToggleSound: () => sound.toggleEnabled(),
+      onPlayUiTap: () => sound.playSoftClick(),
+      onCardStarUpgraded: () => sound.playUnlockFanfare(),
+      onClaimOfflineReward: async () => {
+        const postcardBonus = getPostcardBonusBePerMin(save);
+        const claimed = await claimOfflineReward(save, Date.now(), postcardBonus);
+        save = claimed.updatedSave;
 
-      const pcRoll = rollOfflinePostcard(save, claimed.offlineResult);
-      if (pcRoll.dropped && pcRoll.postcard) {
-        save = await saveGameToIndexedDB(pcRoll.updatedSave);
-        if (pcRoll.isFirstTime) {
-          hud.showUnlockModal({
-            title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
-            badge: pcRoll.postcard.code,
-            description: pcRoll.postcard.caption,
-            rewardText: `+${pcRoll.postcard.bonusBePerMin.toFixed(2)} BE/分`
-          });
-        } else {
-          hud.showToast(
-            `+${claimed.offlineResult.rewardBe} BE · ✉️ 奇遇明信片「${pcRoll.postcard.title}」！`
-          );
+        const pcRoll = rollOfflinePostcard(save, claimed.offlineResult);
+        if (pcRoll.dropped && pcRoll.postcard) {
+          save = await saveGameToIndexedDB(pcRoll.updatedSave);
+          sound.playUnlockFanfare();
+          if (pcRoll.isFirstTime) {
+            hud.showUnlockModal({
+              title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
+              badge: pcRoll.postcard.code,
+              description: pcRoll.postcard.caption,
+              rewardText: `+${pcRoll.postcard.bonusBePerMin.toFixed(2)} BE/分`
+            });
+          } else {
+            hud.showToast(
+              `+${claimed.offlineResult.rewardBe} BE · ✉️ 奇遇明信片「${pcRoll.postcard.title}」！`
+            );
+          }
         }
-      }
 
-      refreshAll();
-    },
-    onSelectBuildFacility: (facilityId) => {
-      pendingMoveSource = null;
-      selectedBuildFacility = facilityId;
-      refreshAll();
-    },
-    onUpgradeTile: async (tile: PlacedTile) => {
-      const prev = save;
-      const res = upgradeFacilityOnTile(save, { x: tile.x, y: tile.y });
-      if (!res.ok) {
-        hud.showToast(res.reason ?? '無法升級');
-        return;
+        refreshAll();
+      },
+      onSelectBuildFacility: (facilityId) => {
+        pendingMoveSource = null;
+        selectedBuildFacility = facilityId;
+        refreshAll();
+      },
+      onUpgradeTile: async (tile: PlacedTile) => {
+        const prev = save;
+        const res = upgradeFacilityOnTile(save, { x: tile.x, y: tile.y });
+        if (!res.ok) {
+          hud.showToast(res.reason ?? '無法升級');
+          return;
+        }
+        undoStack = pushUndoSnapshot(undoStack, prev, 'upgrade', '升級設施');
+        save = await saveGameToIndexedDB(res.updatedSave);
+        sound.playBuildChime();
+        hud.showToast(`升級成功（-${res.costBe} BE）`);
+        refreshAll();
+      },
+      onStartMoveTile: (tile: PlacedTile) => {
+        pendingMoveSource = tile;
+        hud.setInspectedTile(null);
+        const name = TERRARIUM_CONFIG.facilities[tile.facilityId].levels[tile.level].name;
+        hud.showToast(`請點選空白格將「${name}」移過去`);
+      },
+      onRemoveTile: async (tile: PlacedTile) => {
+        const prev = save;
+        const res = removeFacilityOnTile(save, { x: tile.x, y: tile.y });
+        if (!res.ok) {
+          hud.showToast(res.reason ?? '無法拆除');
+          return;
+        }
+        undoStack = pushUndoSnapshot(undoStack, prev, 'remove', '拆除設施');
+        save = await saveGameToIndexedDB(res.updatedSave);
+        sound.playUndoReverse();
+        hud.setInspectedTile(null);
+        hud.showToast(`已拆除並回收 +${res.refundBe} BE`);
+        refreshAll();
+      },
+      onUndo: async () => {
+        const popped = popUndoSnapshot(undoStack, save);
+        if (!popped.undone) {
+          hud.showToast('目前沒有可撤回的設施操作');
+          return;
+        }
+        undoStack = popped.nextStack;
+        save = await saveGameToIndexedDB(popped.restoredSave);
+        pendingMoveSource = null;
+        sound.playUndoReverse();
+        hud.setInspectedTile(null);
+        hud.showToast(`↩️ 已撤回：${popped.label}`);
+        refreshAll();
+      },
+      onSaveChanged: async (updatedSave) => {
+        save = await saveGameToIndexedDB(updatedSave);
+        refreshAll();
       }
-      undoStack = pushUndoSnapshot(undoStack, prev, 'upgrade', '升級設施');
-      save = await saveGameToIndexedDB(res.updatedSave);
-      hud.showToast(`升級成功（-${res.costBe} BE）`);
-      refreshAll();
     },
-    onStartMoveTile: (tile: PlacedTile) => {
-      pendingMoveSource = tile;
-      hud.setInspectedTile(null);
-      const name = TERRARIUM_CONFIG.facilities[tile.facilityId].levels[tile.level].name;
-      hud.showToast(`請點選空白格將「${name}」移過去`);
-    },
-    onRemoveTile: async (tile: PlacedTile) => {
-      const prev = save;
-      const res = removeFacilityOnTile(save, { x: tile.x, y: tile.y });
-      if (!res.ok) {
-        hud.showToast(res.reason ?? '無法拆除');
-        return;
-      }
-      undoStack = pushUndoSnapshot(undoStack, prev, 'remove', '拆除設施');
-      save = await saveGameToIndexedDB(res.updatedSave);
-      hud.setInspectedTile(null);
-      hud.showToast(`已拆除並回收 +${res.refundBe} BE`);
-      refreshAll();
-    },
-    onUndo: async () => {
-      const popped = popUndoSnapshot(undoStack, save);
-      if (!popped.undone) {
-        hud.showToast('目前沒有可撤回的設施操作');
-        return;
-      }
-      undoStack = popped.nextStack;
-      save = await saveGameToIndexedDB(popped.restoredSave);
-      pendingMoveSource = null;
-      hud.setInspectedTile(null);
-      hud.showToast(`↩️ 已撤回：${popped.label}`);
-      refreshAll();
-    },
-    onSaveChanged: async (updatedSave) => {
-      save = await saveGameToIndexedDB(updatedSave);
-      refreshAll();
-    }
-  });
+    sound.isEnabled()
+  );
 
   grid = new IsoTerrariumGrid(app, {
     tileWidth: 64,
@@ -173,6 +193,7 @@ async function bootstrap() {
       if (existingTile) {
         pendingMoveSource = null;
         grid.setPreviewPlacement(null);
+        sound.playSoftClick();
         hud.setInspectedTile(existingTile);
         return;
       }
@@ -196,6 +217,7 @@ async function bootstrap() {
 
         undoStack = pushUndoSnapshot(undoStack, prev, 'move', '移動設施');
         save = await saveGameToIndexedDB(moveRes.updatedSave);
+        sound.playBuildChime();
         hud.showToast('設施移動完成');
         refreshAll();
         return;
@@ -211,11 +233,13 @@ async function bootstrap() {
       }
       undoStack = pushUndoSnapshot(undoStack, prev, 'build', '建造設施');
       save = await saveGameToIndexedDB(res.updatedSave);
+      sound.playBuildChime();
       hud.showToast(`建造完成（-${res.costBe} BE）`);
       refreshAll();
     },
     onBubbleTap: async (bubble) => {
       activeBubbles = activeBubbles.filter((b) => b.id !== bubble.id);
+      sound.playBubblePop();
       grid.spawnFloatingText(bubble.gridX, bubble.gridY, `+${bubble.beReward} BE`);
 
       let nextSave: SaveWithPostcards = {
@@ -244,6 +268,7 @@ async function bootstrap() {
       save = await saveGameToIndexedDB(nextSave);
 
       if (pcRoll.dropped && pcRoll.postcard && pcRoll.isFirstTime) {
+        sound.playUnlockFanfare();
         hud.showUnlockModal({
           title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
           badge: pcRoll.postcard.code,
@@ -252,6 +277,7 @@ async function bootstrap() {
         });
       } else if (outcome.newlyCompletedAlbums.length > 0) {
         const completed = outcome.newlyCompletedAlbums[0];
+        sound.playUnlockFanfare();
         hud.showUnlockModal({
           title: `🎊 集滿卡冊《${completed.album.title}》`,
           badge: '套組完成獎勵',
@@ -263,6 +289,7 @@ async function bootstrap() {
         const storyText = card.flavor
           ? `${card.flavor.portraitTag} ${card.flavor.speaker}：「${card.flavor.quote.replace(/^「|」$/g, '')}」`
           : card.trigger.description;
+        sound.playUnlockFanfare();
         hud.showUnlockModal({
           title: `🎉 解鎖記憶卡：${card.name}`,
           badge: `${card.code} · ${card.rarity}`,
@@ -271,6 +298,7 @@ async function bootstrap() {
           imageUrl: card.flavor?.imageUrl
         });
       } else if (pcRoll.dropped && pcRoll.postcard) {
+        sound.playUnlockFanfare();
         hud.showToast(`✉️ 獲得明信片「${pcRoll.postcard.title}」（+${bubble.beReward} BE）`);
       } else if (outcome.convertedShardsCards.length > 0) {
         const item = outcome.convertedShardsCards[0];
@@ -356,7 +384,9 @@ async function bootstrap() {
   });
 
   document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState === 'hidden') {
+    const hidden = document.visibilityState === 'hidden';
+    sound.setPageHidden(hidden);
+    if (hidden) {
       save = { ...save, lastActiveAt: Date.now() };
       await saveGameToIndexedDB(save);
     }
