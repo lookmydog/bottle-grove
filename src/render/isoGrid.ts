@@ -1,3 +1,4 @@
+import type { ObservationKind } from '@/engine/observationJournal';
 import { BottleDecorLayer } from '@/render/bottleDecorLayer';
 import { captureSceneJpeg } from '@/render/sceneCamera';
 import type { BottleStyling } from '@/engine/bottleDecor';
@@ -25,6 +26,7 @@ export interface IsoGridOptions {
   dragThresholdPx?: number;
   onTileTap?: (coord: GridCoord, existingTile?: PlacedTile) => void;
   onBubbleTap?: (bubble: ActiveBubble) => void;
+  onObservation?: (kind: ObservationKind) => void;
 }
 
 interface WeatherParticle {
@@ -102,6 +104,8 @@ export class IsoTerrariumGrid {
   private readonly dragThresholdPx: number;
   private readonly onTileTap?: (coord: GridCoord, existingTile?: PlacedTile) => void;
   private readonly onBubbleTap?: (bubble: ActiveBubble) => void;
+  private readonly onObservation?: (kind: ObservationKind) => void;
+  private readonly sceneReports = new Set<ObservationKind>();
 
   private tiles: PlacedTile[] = [];
   private bubbles: ActiveBubble[] = [];
@@ -130,6 +134,7 @@ export class IsoTerrariumGrid {
     this.dragThresholdPx = options.dragThresholdPx ?? 10;
     this.onTileTap = options.onTileTap;
     this.onBubbleTap = options.onBubbleTap;
+    this.onObservation = options.onObservation;
 
     this.stageContainer.addChild(this.boardContainer);
     this.stageContainer.addChild(this.weatherGraphics);
@@ -160,6 +165,11 @@ export class IsoTerrariumGrid {
       this.mossSnail.advance(ticker.deltaMS);
       this.skyVisitor.advance(ticker.deltaMS);
       this.updateHabitats(ticker.deltaMS);
+      if (this.afterRain.reflectionVisible) this.reportObservation('after_rain_reflection');
+      if (this.afterRain.deerVisible) this.reportObservation('dewdrop_deer');
+      if (this.mossSnail.snailVisible) this.reportObservation('moss_snail');
+      const sky = this.skyVisitor.visibleKind;
+      if (sky) this.reportObservation(sky);
     });
   }
 
@@ -261,7 +271,14 @@ export class IsoTerrariumGrid {
     }
   }
 
+  private reportObservation(kind: ObservationKind): void {
+    if (!this.onObservation || document.hidden || this.sceneReports.has(kind)) return;
+    this.sceneReports.add(kind);
+    this.onObservation(kind);
+  }
+
   public clearHabitats(): void {
+    this.sceneReports.clear();
     this.mossSnail.clearScene();
     this.skyVisitor.clearScene();
     for (const sprite of this.habitatSprites.values()) sprite.root.destroy({ children: true });
@@ -404,6 +421,7 @@ export class IsoTerrariumGrid {
       const atHome = beat - activeMs;
       // Light the window just after the cat has disappeared into the doorway.
       walk.home.glow.alpha = Math.max(0, Math.min(1, (atHome - 120) / 400, (windowMs - atHome) / 900));
+      if (walk.home.glow.alpha > 0.55) this.reportObservation('moonshadow_home');
       if (beat >= outingMs) {
         if (beat < activeMs) {
           const homeStep = (beat - outingMs) / stepMs;
@@ -434,6 +452,7 @@ export class IsoTerrariumGrid {
       }
       if (t < stepMs) {
         step(from, to, Math.max(0, t / stepMs));
+        if (t > 100 && cat.alpha > 0.55) this.reportObservation('moonshadow_walk');
         return;
       }
       t -= stepMs;

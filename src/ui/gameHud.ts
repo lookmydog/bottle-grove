@@ -9,7 +9,7 @@ import {
   getUnlockedAmbiences
 } from '@/engine/ambienceUnlock';
 import { getCardProgressReport } from '@/engine/cardSystem';
-import { detectHabitats } from '@/engine/habitatSystem';
+import { readyObservationHints } from '@/engine/observationHints';
 import { OBSERVATION_NOTES } from '@/engine/observationJournal';
 import { activeBottleId, BottleId, SECOND_BOTTLE_PRICE } from '@/engine/bottleSystem';
 import {
@@ -687,7 +687,7 @@ export class BottleGroveHud {
   }
 
   private renderObservations(save: GameSaveData): void {
-    const arranged = new Set(detectHabitats(save.tiles, 'rain_night', TERRARIUM_CONFIG.gridSize).map(({ kind }) => kind));
+    const readyHints = readyObservationHints(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
     const setText = (el: Element, value: string) => {
       if (el.textContent !== value) el.textContent = value;
     };
@@ -703,12 +703,10 @@ export class BottleGroveHud {
       meta.hidden = !entry;
       if (entry) {
         const date = new Date(entry.firstSeenAt).toLocaleDateString('zh-TW');
-        setText(meta, `${entry.bottle === 'original' ? '原始瓶' : '第二瓶'} · 雨夜微光 · ${date}`);
+        setText(meta, `${entry.bottle === 'original' ? '原始瓶' : '第二瓶'} · ${note.weather} · ${date}`);
       } else {
         setText(card.querySelector('[data-ref="observationHintText"]')!,
-          arranged.has(note.kind) && save.ambience !== 'rain_night'
-            ? '這瓶的位置對了，還差一場雨。試試「雨夜微光」。'
-            : note.hint);
+          readyHints[note.kind] ?? note.hint);
       }
     }
   }

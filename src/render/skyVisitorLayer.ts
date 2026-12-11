@@ -14,6 +14,12 @@ export class SkyVisitorLayer extends Container {
   private sceneId = '';
   private elapsed = 0;
   private animate?: (ms: number) => void;
+  private subject: Container | null = null;
+  private kind: SkyVisitor['kind'] | null = null;
+
+  get visibleKind(): SkyVisitor['kind'] | null {
+    return (this.subject?.alpha ?? 0) > 0.55 ? this.kind : null;
+  }
 
   constructor() {
     super();
@@ -25,6 +31,7 @@ export class SkyVisitorLayer extends Container {
     this.clearScene();
     if (!scene) return;
     this.sceneId = scene.id;
+    this.kind = scene.kind;
     this.animate = scene.kind === 'dusk_bird'
       ? this.addBird(scene, position)
       : this.addRay(scene, position);
@@ -36,6 +43,8 @@ export class SkyVisitorLayer extends Container {
     this.sceneId = '';
     this.elapsed = 0;
     this.animate = undefined;
+    this.subject = null;
+    this.kind = null;
   }
 
   advance(deltaMs: number): void {
@@ -71,6 +80,7 @@ export class SkyVisitorLayer extends Container {
       .fill(0xcd8068).stroke({ color: 0xf7c39a, width: 1.1 });
     bird.addChild(body, wing);
     this.addChild(bird);
+    this.subject = bird;
 
     const fly = (a: Point, b: Point, t: number, arc: number, ms: number) => {
       const p = lerp(a, b, t);
@@ -158,6 +168,7 @@ export class SkyVisitorLayer extends Container {
     fins.circle(-2, -5, 0.85).fill(0xcdb3fb);
     ray.addChild(outline, fins);
     this.addChild(ray);
+    this.subject = ray;
 
     return elapsed => {
       const t = (elapsed % (travelMs + 9250)) - 1350;
