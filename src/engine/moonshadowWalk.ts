@@ -8,6 +8,7 @@ export interface MoonshadowWalk {
   path: GridPoint[];
   springStop: number;
   spring?: GridPoint;
+  home?: MoonshadowHome;
 }
 
 const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
@@ -19,6 +20,7 @@ const neighbors = ({ x, y }: GridPoint) =>
 // Walk from a tree's edge to a lantern's edge without stepping onto facilities.
 export function planMoonshadowWalk(tiles: readonly PlacedTile[], size: number): MoonshadowWalk | null {
   if (!tiles.some(tile => tile.facilityId === 'lantern')) return null;
+  const hasLodge = tiles.some(tile => tile.facilityId === 'bp_hollow_oak_lodge');
   const occupied = new Map(tiles.map(tile => [key(tile), tile]));
   const isEmpty = (p: GridPoint) =>
     p.x >= 0 && p.y >= 0 && p.x < size && p.y < size && !occupied.has(key(p));
@@ -37,14 +39,17 @@ export function planMoonshadowWalk(tiles: readonly PlacedTile[], size: number): 
 
   for (let i = 0; i < queue.length; i += 1) {
     const { tree, path } = queue[i];
-    const nearby = neighbors(path[path.length - 1]);
+    const lastStep = path[path.length - 1];
+    const nearby = neighbors(lastStep);
     const lantern = nearby.find(p => occupied.get(key(p))?.facilityId === 'lantern');
     if (lantern) {
+      const home = hasLodge ? planMoonshadowHome(lastStep, occupied, isEmpty) : undefined;
+      const walk = { tree, lantern, path, ...(home ? { home } : {}) };
       for (const [springStop, step] of path.entries()) {
         const spring = neighbors(step).find(p => occupied.get(key(p))?.facilityId === 'spring');
-        if (spring) return { tree, lantern, path, springStop, spring };
+        if (spring) return { ...walk, springStop, spring };
       }
-      return { tree, lantern, path, springStop: -1 };
+      return { ...walk, springStop: -1 };
     }
     for (const next of nearby) {
       if (!isEmpty(next) || seen.has(key(next))) continue;
@@ -53,4 +58,33 @@ export function planMoonshadowWalk(tiles: readonly PlacedTile[], size: number): 
     }
   }
   return null;
+}
+
+export interface MoonshadowHome {
+  lodge: GridPoint;
+  path: GridPoint[];
+}
+
+// Start on the last dry step of the lantern walk. All later steps before the
+// doorway are empty; the original lantern outing does not depend on a lodge.
+function planMoonshadowHome(
+  start: GridPoint,
+  occupied: ReadonlyMap<string, PlacedTile>,
+  isEmpty: (p: GridPoint) => boolean
+): MoonshadowHome | undefined {
+  const queue = [[start]];
+  const seen = new Set([key(start)]);
+  for (let i = 0; i < queue.length; i += 1) {
+    const path = queue[i];
+    const nearby = neighbors(path[path.length - 1]);
+    const lodge = nearby.find(p => occupied.get(key(p))?.facilityId === 'bp_hollow_oak_lodge');
+    if (lodge) return { lodge, path };
+
+    for (const next of nearby) {
+      if (!isEmpty(next) || seen.has(key(next))) continue;
+      seen.add(key(next));
+      queue.push([...path, next]);
+    }
+  }
+  return undefined;
 }

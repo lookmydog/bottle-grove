@@ -43,8 +43,11 @@ export function detectHabitats(tiles: readonly PlacedTile[], ambience: AmbienceM
     addScene('frog', 'spring');
     if (walk && coordinateKey(walk.tree) === coordinateKey(tree)) {
       const routeId = walk.path.map(coordinateKey).join(';');
+      const homeId = walk.home
+        ? `:home:${coordinateKey(walk.home.lodge)}:${walk.home.path.map(coordinateKey).join(';')}`
+        : '';
       scenes.push({
-        id: `moonshadow_walk:${coordinateKey(tree)}:${coordinateKey(walk.lantern)}:${routeId}:${walk.springStop}:${walk.spring ? coordinateKey(walk.spring) : ''}`,
+        id: `moonshadow_walk:${coordinateKey(tree)}:${coordinateKey(walk.lantern)}:${routeId}:${walk.springStop}:${walk.spring ? coordinateKey(walk.spring) : ''}${homeId}`,
         kind: 'moonshadow_cat',
         tree,
         feature: walk.lantern,

@@ -56,6 +56,7 @@ interface WalkingCat {
   head: Graphics;
   paw: Graphics;
   ripple: Graphics;
+  home?: { stops: GridCoord[]; glow: Graphics };
 }
 
 interface HabitatSprite {
@@ -308,7 +309,22 @@ export class IsoTerrariumGrid {
     const paw = new Graphics();
     paw.moveTo(2, 2).quadraticCurveTo(7, 6, 10, 2)
       .stroke({ color: 0xc4b5fd, width: 1.3, cap: 'round' });
-    return { stops, springStop: plan.springStop + 1, waterSide, head: new Graphics(), paw, ripple };
+    let home: WalkingCat['home'];
+    if (plan.home) {
+      const house = toBoard(plan.home.lodge);
+      const doorstep = { x: house.x, y: house.y + 4 };
+      const glow = new Graphics();
+      glow.position.set(house.x + 10, house.y - 1);
+      glow.ellipse(0, 0, 15, 10).fill({ color: 0xf59e0b, alpha: 0.16 });
+      glow.ellipse(0, 0, 9, 6).fill({ color: 0xfbbf24, alpha: 0.32 });
+      glow.roundRect(-3.5, -4, 7, 8, 2).fill(0xffdf93);
+      glow.moveTo(0, -3).lineTo(0, 3).moveTo(-2.5, 0).lineTo(2.5, 0)
+        .stroke({ color: 0xae6635, width: 0.7 });
+      glow.alpha = 0;
+      root.addChild(glow);
+      home = { stops: [stops[stops.length - 1], ...plan.home.path.map(toBoard), doorstep], glow };
+    }
+    return { stops, springStop: plan.springStop + 1, waterSide, head: new Graphics(), paw, ripple, home };
   }
 
   private updateWalkingCat(cat: Graphics, walk: WalkingCat, age: number): void {
@@ -319,15 +335,40 @@ export class IsoTerrariumGrid {
     const gapMs = 4600;
     const hasWater = walk.springStop > 0;
     const last = walk.stops.length - 1;
-    const activeMs = waitMs + stepMs * last + (hasWater ? waterMs : 0) + groomMs;
-    const beat = age % (activeMs + gapMs);
-    cat.alpha = Math.min(1, (beat + 80) / 350, Math.max(0, (activeMs - beat) / 720));
+    const outingMs = waitMs + stepMs * last + (hasWater ? waterMs : 0) + groomMs;
+    const homeMs = (walk.home ? walk.home.stops.length - 1 : 0) * stepMs;
+    const windowMs = 4200;
+    const activeMs = outingMs + homeMs;
+    const beat = age % (activeMs + (walk.home ? windowMs : 0) + gapMs);
+    cat.alpha = Math.min(1, (beat + 80) / 350, Math.max(0, (activeMs - beat) / (walk.home ? 340 : 720)));
     walk.ripple.alpha = 0;
     walk.paw.alpha = 0;
     walk.head.y = 0;
 
-    let t = beat - waitMs;
     const face = (from: GridCoord, to: GridCoord) => Math.sign(to.x - from.x) || 1;
+    const step = (from: GridCoord, to: GridCoord, progress: number) => {
+      cat.position.set(
+        from.x + (to.x - from.x) * progress,
+        from.y + (to.y - from.y) * progress + 4 - Math.abs(Math.sin(progress * Math.PI * 2)) * 2
+      );
+      cat.scale.x = face(from, to);
+    };
+
+    if (walk.home) {
+      const atHome = beat - activeMs;
+      // Light the window just after the cat has disappeared into the doorway.
+      walk.home.glow.alpha = Math.max(0, Math.min(1, (atHome - 120) / 400, (windowMs - atHome) / 900));
+      if (beat >= outingMs) {
+        if (beat < activeMs) {
+          const homeStep = (beat - outingMs) / stepMs;
+          const i = Math.floor(homeStep);
+          step(walk.home.stops[i], walk.home.stops[i + 1], homeStep - i);
+        }
+        return;
+      }
+    }
+
+    let t = beat - waitMs;
     for (let i = 0; i < last; i += 1) {
       const from = walk.stops[i];
       const to = walk.stops[i + 1];
@@ -346,12 +387,7 @@ export class IsoTerrariumGrid {
         t -= waterMs;
       }
       if (t < stepMs) {
-        const progress = Math.max(0, t / stepMs);
-        cat.position.set(
-          from.x + (to.x - from.x) * progress,
-          from.y + (to.y - from.y) * progress + 4 - Math.abs(Math.sin(progress * Math.PI * 2)) * 2
-        );
-        cat.scale.x = face(from, to);
+        step(from, to, Math.max(0, t / stepMs));
         return;
       }
       t -= stepMs;
@@ -605,6 +641,10 @@ export class IsoTerrariumGrid {
           x + 10,
           topY - 4
         ]).fill({ color: 0xfde68a, alpha: 0.9 });
+        g.roundRect(x - 5, y - 5, 10, 15, 4).fill(0x211b26)
+          .stroke({ color: 0x986c45, width: 1 });
+        g.roundRect(x + 6.5, y - 5, 7, 8, 2).fill(0x384450)
+          .stroke({ color: 0x9f794f, width: 0.9 });
       }
 
       this.tilesContainer.addChild(g);
