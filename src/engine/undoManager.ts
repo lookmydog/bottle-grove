@@ -1,7 +1,7 @@
 import { PlacedTile } from '@/engine/terrariumCalculator';
 import { GameSaveData } from '@/storage/saveStorage';
 
-export type TerrainActionKind = 'build' | 'upgrade' | 'remove';
+export type TerrainActionKind = 'build' | 'upgrade' | 'remove' | 'move';
 
 export interface UndoSnapshot {
   id: string;

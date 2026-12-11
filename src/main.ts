@@ -1,10 +1,12 @@
 import './ui/gameHud.css';
 import { Application } from 'pixi.js';
+import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { recordCardInteraction } from '@/engine/cardSystem';
 import { applyDailyLoginBonus } from '@/engine/dailyBonus';
 import {
   buildFacilityOnTile,
   FacilityId,
+  moveFacilityOnTile,
   removeFacilityOnTile,
   upgradeFacilityOnTile
 } from '@/engine/facilityActions';
@@ -52,6 +54,7 @@ async function bootstrap() {
 
   let save: SaveWithPostcards = await loadGameFromIndexedDB();
   let selectedBuildFacility: FacilityId = 'spring';
+  let pendingMoveSource: PlacedTile | null = null;
   let activeBubbles: ActiveBubble[] = [];
   let undoStack: UndoSnapshot[] = [];
   let passiveBeAccumulator = 0;
@@ -100,6 +103,7 @@ async function bootstrap() {
       refreshAll();
     },
     onSelectBuildFacility: (facilityId) => {
+      pendingMoveSource = null;
       selectedBuildFacility = facilityId;
       refreshAll();
     },
@@ -114,6 +118,12 @@ async function bootstrap() {
       save = await saveGameToIndexedDB(res.updatedSave);
       hud.showToast(`升級成功（-${res.costBe} BE）`);
       refreshAll();
+    },
+    onStartMoveTile: (tile: PlacedTile) => {
+      pendingMoveSource = tile;
+      hud.setInspectedTile(null);
+      const name = TERRARIUM_CONFIG.facilities[tile.facilityId].levels[tile.level].name;
+      hud.showToast(`請點選空白格將「${name}」移過去`);
     },
     onRemoveTile: async (tile: PlacedTile) => {
       const prev = save;
@@ -136,6 +146,7 @@ async function bootstrap() {
       }
       undoStack = popped.nextStack;
       save = await saveGameToIndexedDB(popped.restoredSave);
+      pendingMoveSource = null;
       hud.setInspectedTile(null);
       hud.showToast(`↩️ 已撤回：${popped.label}`);
       refreshAll();
@@ -151,11 +162,36 @@ async function bootstrap() {
     tileHeight: 32,
     onTileTap: async (coord, existingTile) => {
       if (existingTile) {
+        pendingMoveSource = null;
         grid.setPreviewPlacement(null);
         hud.setInspectedTile(existingTile);
         return;
       }
+
       hud.setInspectedTile(null);
+
+      if (pendingMoveSource) {
+        const prev = save;
+        const moveRes = moveFacilityOnTile(
+          save,
+          { x: pendingMoveSource.x, y: pendingMoveSource.y },
+          coord
+        );
+        pendingMoveSource = null;
+        grid.setPreviewPlacement(null);
+
+        if (!moveRes.ok) {
+          hud.showToast(moveRes.reason ?? '無法移動');
+          return;
+        }
+
+        undoStack = pushUndoSnapshot(undoStack, prev, 'move', '移動設施');
+        save = await saveGameToIndexedDB(moveRes.updatedSave);
+        hud.showToast('設施移動完成');
+        refreshAll();
+        return;
+      }
+
       grid.setPreviewPlacement(coord, selectedBuildFacility);
 
       const prev = save;

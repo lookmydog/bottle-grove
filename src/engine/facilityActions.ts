@@ -150,6 +150,37 @@ export function upgradeFacilityOnTile(
   return { ok: true, costBe, updatedSave };
 }
 
+export function moveFacilityOnTile(
+  save: GameSaveData,
+  fromCoord: { x: number; y: number },
+  toCoord: { x: number; y: number }
+): { ok: boolean; reason?: string; updatedSave: GameSaveData } {
+  if (fromCoord.x === toCoord.x && fromCoord.y === toCoord.y) {
+    return { ok: false, reason: '目標位置與目前相同', updatedSave: save };
+  }
+
+  const targetOccupied = save.tiles.some((t) => t.x === toCoord.x && t.y === toCoord.y);
+  if (targetOccupied) {
+    return { ok: false, reason: '目標格子已有設施', updatedSave: save };
+  }
+
+  const index = save.tiles.findIndex((t) => t.x === fromCoord.x && t.y === fromCoord.y);
+  if (index === -1) {
+    return { ok: false, reason: '找不到要移動的設施', updatedSave: save };
+  }
+
+  const nextTiles = [...save.tiles];
+  nextTiles[index] = { ...nextTiles[index], x: toCoord.x, y: toCoord.y };
+
+  return {
+    ok: true,
+    updatedSave: {
+      ...save,
+      tiles: nextTiles
+    }
+  };
+}
+
 export function removeFacilityOnTile(
   save: GameSaveData,
   coord: { x: number; y: number }

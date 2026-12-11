@@ -275,6 +275,19 @@ export class IsoTerrariumGrid {
         y
       ]).fill({ color: 0x0f172a, alpha: 0.55 });
 
+      if (tile.facilityId === 'bp_glowshroom_cluster') {
+        g.circle(x, y - halfH - elevation - 4, 7).fill({ color: 0x67e8f9, alpha: 0.95 });
+      } else if (tile.facilityId === 'bp_hollow_oak_lodge') {
+        g.poly([
+          x - 10,
+          y - elevation - 4,
+          x,
+          y - halfH - elevation - 10,
+          x + 10,
+          y - elevation - 4
+        ]).fill({ color: 0xfde68a, alpha: 0.9 });
+      }
+
       this.tilesContainer.addChild(g);
     }
   }

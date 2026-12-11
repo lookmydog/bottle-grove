@@ -33,6 +33,7 @@ export interface GameHudCallbacks {
   onClaimOfflineReward: () => Promise<void> | void;
   onSelectBuildFacility: (facilityId: FacilityId) => void;
   onUpgradeTile: (tile: PlacedTile) => Promise<void> | void;
+  onStartMoveTile: (tile: PlacedTile) => void;
   onRemoveTile: (tile: PlacedTile) => Promise<void> | void;
   onUndo: () => Promise<void> | void;
   onSaveChanged: (updatedSave: GameSaveData) => Promise<void> | void;
@@ -70,6 +71,7 @@ export class BottleGroveHud {
   private inspectorTitleEl!: HTMLElement;
   private inspectorSubEl!: HTMLElement;
   private upgradeTileBtnEl!: HTMLButtonElement;
+  private moveTileBtnEl!: HTMLButtonElement;
   private removeTileBtnEl!: HTMLButtonElement;
   private buildBarEl!: HTMLElement;
   private undoBtnEl!: HTMLButtonElement;
@@ -155,6 +157,7 @@ export class BottleGroveHud {
           </div>
           <div class="bg-inspector-actions">
             <button type="button" class="bg-btn-primary" data-ref="upgradeTileBtn">升級</button>
+            <button type="button" class="bg-album-tab" data-ref="moveTileBtn">移動</button>
             <button type="button" class="bg-btn-danger" data-ref="removeTileBtn">拆除</button>
           </div>
         </div>
@@ -226,6 +229,7 @@ export class BottleGroveHud {
     this.inspectorTitleEl = q('inspectorTitle');
     this.inspectorSubEl = q('inspectorSub');
     this.upgradeTileBtnEl = q<HTMLButtonElement>('upgradeTileBtn');
+    this.moveTileBtnEl = q<HTMLButtonElement>('moveTileBtn');
     this.removeTileBtnEl = q<HTMLButtonElement>('removeTileBtn');
     this.buildBarEl = q('buildBar');
     this.undoBtnEl = q<HTMLButtonElement>('undoBtn');
@@ -260,6 +264,11 @@ export class BottleGroveHud {
     this.upgradeTileBtnEl.addEventListener('click', async () => {
       if (!this.inspectedTile) return;
       await this.callbacks.onUpgradeTile(this.inspectedTile);
+    });
+
+    this.moveTileBtnEl.addEventListener('click', () => {
+      if (!this.inspectedTile) return;
+      this.callbacks.onStartMoveTile(this.inspectedTile);
     });
 
     this.removeTileBtnEl.addEventListener('click', async () => {
