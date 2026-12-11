@@ -1,3 +1,4 @@
+import type { HabitatScene } from '@/engine/habitatSystem';
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
 import { AmbienceMode, TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { PlacedTile } from '@/engine/terrariumCalculator';
@@ -45,6 +46,16 @@ const AMBIENCE_PALETTE: Record<
   aurora_night: { bg: 0x0a1326, tileA: 0x152a45, tileB: 0x112138, stroke: 0x4fd1c5 }
 };
 
+interface HabitatSprite {
+  root: Container;
+  critter: Graphics;
+  accent: Graphics;
+  active: boolean;
+  age: number;
+  critterY: number;
+  kind: HabitatScene['kind'];
+}
+
 export class IsoTerrariumGrid {
   private readonly app: Application;
   private readonly stageContainer = new Container();
@@ -52,6 +63,8 @@ export class IsoTerrariumGrid {
   private readonly baseGridGraphics = new Graphics();
   private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
+  private readonly habitatContainer = new Container();
+  private readonly habitatSprites = new Map<string, HabitatSprite>();
   private readonly synergyGraphic = new Graphics();
   private readonly highlightGraphic = new Graphics();
   private readonly bubblesContainer = new Container();
@@ -95,6 +108,8 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.baseGridGraphics);
     this.boardContainer.addChild(this.frameGraphics);
     this.boardContainer.addChild(this.tilesContainer);
+    this.habitatContainer.eventMode = 'none';
+    this.boardContainer.addChild(this.habitatContainer);
     this.boardContainer.addChild(this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
     this.boardContainer.addChild(this.bubblesContainer);
@@ -108,6 +123,7 @@ export class IsoTerrariumGrid {
 
     this.app.ticker.add((ticker) => {
       this.updateWeather(ticker.deltaMS);
+      this.updateHabitats(ticker.deltaMS);
     });
   }
 
@@ -154,6 +170,88 @@ export class IsoTerrariumGrid {
     this.tiles = tiles;
     this.renderTiles();
     this.renderSynergyHints();
+  }
+
+  public setHabitats(habitats: readonly HabitatScene[]): void {
+    const activeIds = new Set(habitats.map(({ id }) => id));
+    for (const [id, sprite] of this.habitatSprites) {
+      sprite.active = activeIds.has(id);
+    }
+    for (const habitat of habitats) {
+      if (!this.habitatSprites.has(habitat.id)) {
+        this.habitatSprites.set(habitat.id, this.createHabitatSprite(habitat));
+      }
+    }
+  }
+
+  private createHabitatSprite(scene: HabitatScene): HabitatSprite {
+    const root = new Container();
+    root.alpha = 0;
+    const tree = this.gridToBoardLocal(scene.tree.x, scene.tree.y);
+    const feature = this.gridToBoardLocal(scene.feature.x, scene.feature.y);
+    const side = feature.x > tree.x ? 1 : -1;
+    const ground = new Graphics();
+    const critter = new Graphics();
+    const accent = new Graphics();
+    root.addChild(ground, accent, critter);
+    this.habitatContainer.addChild(root);
+
+    if (scene.kind === 'frog') {
+      // Moss sits at the tree's foot; the ripples sit on the nearby spring.
+      ground.ellipse(tree.x + side * 7, tree.y + 8, 14, 5)
+        .fill({ color: 0x4ade80, alpha: 0.45 });
+      for (let i = 0; i < 4; i += 1) {
+        ground.circle(tree.x + side * (3 + i * 4), tree.y + 6 + (i % 2) * 3, 2)
+          .fill({ color: 0x86efac, alpha: 0.8 });
+      }
+      accent.position.set(feature.x, feature.y - 6);
+      accent.ellipse(0, 0, 13, 5).stroke({ color: 0x7dd3fc, width: 1.4, alpha: 0.9 });
+      accent.ellipse(0, 0, 8, 3).stroke({ color: 0xe0f2fe, width: 1, alpha: 0.65 });
+      critter.position.set(feature.x - side * 10, feature.y + 5);
+      critter.ellipse(0, 0, 8, 5).fill(0x86efac).stroke({ color: 0x123a2d, width: 1.4 });
+      for (const x of [-4, 4]) {
+        critter.circle(x, -4, 3.2).fill(0x86efac).stroke({ color: 0x123a2d, width: 1 });
+        critter.circle(x, -4.5, 1.1).fill(0x0b2921);
+      }
+    } else {
+      ground.ellipse(tree.x + side * 9, tree.y + 5, 20, 9)
+        .fill({ color: 0xfbbf24, alpha: 0.19 });
+      accent.ellipse(tree.x + side * 9, tree.y + 5, 13, 5)
+        .fill({ color: 0xfcd34d, alpha: 0.22 });
+      critter.position.set(tree.x + side * 10, tree.y + 5);
+      critter.scale.x = side;
+      critter.moveTo(-6, -1).quadraticCurveTo(-17, 1, -14, -6)
+        .stroke({ color: 0xc4b5fd, width: 2, cap: 'round' });
+      critter.ellipse(-2, 0, 7, 4.5).fill(0x292442).stroke({ color: 0xc4b5fd, width: 1 });
+      critter.poly([2, -6, 3, -11, 6, -8, 9, -11, 10, -5, 8, -2, 3, -2])
+        .fill(0x292442).stroke({ color: 0xc4b5fd, width: 1 });
+      critter.circle(5, -5, 0.8).fill(0xfde68a);
+      critter.circle(8, -5, 0.8).fill(0xfde68a);
+    }
+
+    return { root, critter, accent, active: true, age: 0, critterY: critter.y, kind: scene.kind };
+  }
+
+  private updateHabitats(deltaMs: number): void {
+    const dt = Math.min(deltaMs, 50);
+    for (const [id, sprite] of this.habitatSprites) {
+      sprite.root.alpha = Math.max(0, Math.min(1, sprite.root.alpha + (sprite.active ? dt : -dt) / 260));
+      if (!sprite.active && sprite.root.alpha === 0) {
+        sprite.root.destroy({ children: true });
+        this.habitatSprites.delete(id);
+        continue;
+      }
+      sprite.age += dt;
+      if (sprite.kind === 'frog') {
+        const ripple = (sprite.age % 1500) / 1500;
+        sprite.accent.scale.set(0.55 + ripple * 0.65);
+        sprite.accent.alpha = (1 - ripple) * 0.9;
+        sprite.critter.y = sprite.critterY - Math.max(0, Math.sin(sprite.age / 520)) * 2;
+      } else {
+        sprite.accent.alpha = 0.72 + Math.sin(sprite.age / 650) * 0.23;
+        sprite.critter.scale.y = 1 + Math.max(0, Math.sin(sprite.age / 570)) * 0.12;
+      }
+    }
   }
 
   public setBubbles(bubbles: ActiveBubble[]): void {
