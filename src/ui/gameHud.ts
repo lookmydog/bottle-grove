@@ -11,6 +11,7 @@ import {
 import { getCardProgressReport } from '@/engine/cardSystem';
 import { readyObservationHints } from '@/engine/observationHints';
 import { OBSERVATION_NOTES } from '@/engine/observationJournal';
+import { plateClue, plateMarkup, plateTitle, renderPlate } from '@/ui/observationArt';
 import { activeBottleId, BottleId, SECOND_BOTTLE_PRICE } from '@/engine/bottleSystem';
 import {
   FacilityId,
@@ -148,7 +149,7 @@ export class BottleGroveHud {
     const observationEntries = OBSERVATION_NOTES.map((note) => `
       <article class="bg-observation-card" data-observation-kind="${note.kind}">
         <div class="bg-observation-heading">
-          <h3>${note.icon} ${note.title}</h3>
+          <h3>${plateClue(note.kind)}<span class="bg-observation-title" data-ref="observationTitle">${plateTitle(note.kind, note.icon + ' ' + note.title)}</span></h3>
           <span data-ref="observationStatus">尚未觀察</span>
         </div>
         <p>${note.clue}</p>
@@ -158,6 +159,7 @@ export class BottleGroveHud {
         </details>
         <p data-ref="observationSighting" hidden>${note.sighting}</p>
         <p class="bg-observation-meta" data-ref="observationMeta" hidden></p>
+        ${plateMarkup(note.kind)}
       </article>
     `).join('');
 
@@ -695,6 +697,7 @@ export class BottleGroveHud {
     for (const note of OBSERVATION_NOTES) {
       const card = this.observationSectionEl.querySelector<HTMLElement>(`[data-observation-kind="${note.kind}"]`)!;
       const entry = save.observations?.[note.kind];
+      renderPlate(card, note, Boolean(entry));
       setText(card.querySelector('[data-ref="observationStatus"]')!, entry ? '已觀察' : '尚未觀察');
       card.classList.toggle('is-observed', Boolean(entry));
       card.querySelector<HTMLElement>('[data-ref="observationHint"]')!.hidden = Boolean(entry);

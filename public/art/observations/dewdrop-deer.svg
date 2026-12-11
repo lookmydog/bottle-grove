@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="380" viewBox="0 0 640 380">
+<defs>
+<radialGradient id="wash"><stop stop-color="#a7bdc0" stop-opacity=".75"/><stop offset="1" stop-color="#adc8c7" stop-opacity="0"/></radialGradient>
+<linearGradient id="water" x2=".15" y2="1"><stop stop-color="#8da8ab"/><stop offset=".52" stop-color="#77a5ab"/><stop offset="1" stop-color="#8ab1ac"/></linearGradient>
+<pattern id="grain" width="37" height="28" patternUnits="userSpaceOnUse"><path d="M6 6h1m16 13h1m9-9h1m-22 14h1m14-22h1" stroke="#637d81" opacity=".2"/></pattern>
+<path id="pool" d="M50 209q57-49 158-52 47-16 129-7 91-17 150 3 70 8 106 52-4 37-58 55-25 31-92 38-119 42-233 20-77 6-111-32-50-11-65-46 1-18 16-31Z"/>
+<clipPath id="edge"><use href="#pool"/></clipPath>
+</defs>
+<rect width="640" height="380" fill="#f3ebd8"/><ellipse cx="310" cy="167" rx="278" ry="150" fill="url(#wash)"/>
+<path d="M42 166q28-54 57-44 29-21 65-12 54-30 96-17 57 12 100-10 63-18 110 14 77 0 124 61-144-23-251 6-160 6-301 2Z" fill="#a6ad92" opacity=".55"/>
+<path d="M112 149q36-21 90-21m239-10q41 9 76 21m-376-23q20-13 54-13" fill="none" stroke="#7c8980" stroke-width="1.6" opacity=".7"/>
+<use href="#pool" fill="#527980" opacity=".27" transform="translate(0 7)"/>
+<use href="#pool" fill="url(#water)" stroke="#648683" stroke-width="2.2"/>
+<g clip-path="url(#edge)">
+<path d="M89 180q20-17 83-16l-16 45-15 59-33-14-14-42-30 2z" fill="#597c82" opacity=".36"/>
+<path d="M146 163q-7 38 11 59m-17-25q-23 10-25 29m28-23q27 15 21 38" fill="none" stroke="#527989" stroke-width="3" opacity=".55"/>
+<ellipse cx="361" cy="228" rx="108" ry="58" fill="#e7cca1" opacity=".29"/>
+<!-- The only deer is an inverted silhouette, clipped completely to the water. -->
+<g transform="translate(0 440) scale(1 -1)" fill="#e7c58c" stroke="#9a825e" stroke-linecap="round" stroke-linejoin="round" opacity=".88">
+<path d="M251 205q4-17 17-23l27 4q13-11 38-6l29 6 18 23-18 11q-22 7-63 0-26 6-40-2z" stroke-width="2.7"/>
+<path d="M345 195q16-19 24-36l16-5 15 9 15 2q5 2 0 8l-16 5-14-3-16 32z" stroke-width="2.5"/>
+<path d="M270 214q7 23-6 42l2 12m20-48-3 31 9 9m29-41 4 29-5 10m15-38 13 25-3 16m-91-61-12-9-7 2" fill="none" stroke="#e8ce9b" stroke-width="3.8"/>
+<path d="M381 157q-6-13-5-24l-6-10m8 17-12-3m12 1 4-15 8-8m2 42q5-13 3-25l9-10m-9 10 8 1m-9 8-7-7" fill="none" stroke="#e8ce9b" stroke-width="2.9"/>
+<path d="M384 160l-8-3-5 8 12 1" stroke-width="1.8"/><circle cx="399" cy="168" r="1.6" fill="#795c5a" stroke="none"/>
+<path d="M271 195q18 4 31 1m-39 5 16 4m35-10 21 1" fill="none" stroke="#f3dcae" stroke-width="1.8"/>
+</g>
+<path d="M82 201q40 14 139-6m-102 27q33 6 67 4m230-29q51-5 116 7m-312 35q53-14 108-7t112 2m-178 26q91-12 188 5m-210 25q82 4 118-1" fill="none" stroke="#cce0d5" stroke-width="2.3" opacity=".75" stroke-linecap="round"/>
+<ellipse cx="358" cy="223" rx="131" ry="40" stroke="#e5ead3" stroke-width="1.4" opacity=".58" fill="none"/>
+</g>
+<g fill="#9aa78d" stroke="#748779" stroke-width="1.4"><path d="M72 271q14-15 40-5-18 10-40 5Z"/><path d="M101 279q20-8 38 5-16 3-38-5Z"/><path d="M524 274q11-12 28-7-7 11-28 7Z"/></g>
+<circle cx="542" cy="151" r="4" fill="#e2c689"/><circle cx="555" cy="159" r="2.5" fill="#e2c689"/>
+<rect width="640" height="380" fill="url(#grain)"/>
+</svg>

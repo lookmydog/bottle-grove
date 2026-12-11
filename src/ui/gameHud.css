@@ -638,3 +638,57 @@
   margin-top: 0;
   color: #cde8de;
 }
+
+.bg-observation-heading h3 {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+}
+.bg-observation-heading .bg-observation-title {
+  color: inherit;
+  font: inherit;
+  white-space: normal;
+}
+.bg-observation-motif {
+  width: 26px;
+  height: 24px;
+  flex: 0 0 26px;
+  color: #d7c9a2;
+  background: #574e36;
+  border: 1px solid #877756;
+  border-radius: 6px;
+}
+.bg-observation-motif.is-revealed, .bg-observation-plate[hidden] { display: none; }
+.bg-observation-card .bg-observation-plate > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 4px 8px 4px 0;
+  color: #e1efda;
+  list-style: none;
+}
+.bg-observation-plate summary::-webkit-details-marker { display: none; }
+.bg-observation-plate summary::after { content: '＋'; opacity: .72; }
+.bg-observation-plate[open] summary::after { content: '−'; }
+.bg-observation-plate summary img {
+  object-fit: cover;
+  border: 1px solid #c5b18f;
+  border-radius: 6px;
+}
+.bg-observation-plate figure {
+  margin: 4px 0 0;
+  padding: 5px;
+  background: #e3d6b9;
+  border-radius: 8px;
+  box-shadow: 0 3px 9px #0a1a1466;
+}
+.bg-observation-plate figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  background: #f0e7d5;
+}
