@@ -1,7 +1,7 @@
 import type { AmbienceMode } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 
-type GridPoint = Pick<PlacedTile, 'x' | 'y'>;
+import { planMoonshadowWalk, type GridPoint, type MoonshadowWalk } from './moonshadowWalk.ts';
 export type HabitatKind = 'frog' | 'moonshadow_cat';
 
 export interface HabitatScene {
@@ -9,16 +9,18 @@ export interface HabitatScene {
   kind: HabitatKind;
   tree: GridPoint;
   feature: GridPoint;
+  walk?: MoonshadowWalk;
 }
 
 // Clockwise priority makes a scene stable when multiple matching neighbors exist.
 const NEIGHBORS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 const coordinateKey = ({ x, y }: GridPoint) => `${x},${y}`;
 
-export function detectHabitats(tiles: readonly PlacedTile[], ambience: AmbienceMode): HabitatScene[] {
+export function detectHabitats(tiles: readonly PlacedTile[], ambience: AmbienceMode, gridSize: number): HabitatScene[] {
   if (ambience !== 'rain_night') return [];
 
   const byCoord = new Map(tiles.map((tile) => [coordinateKey(tile), tile]));
+  const walk = planMoonshadowWalk(tiles, gridSize);
   const scenes: HabitatScene[] = [];
   for (const tile of tiles) {
     if (tile.facilityId !== 'ancient_tree') continue;
@@ -39,7 +41,18 @@ export function detectHabitats(tiles: readonly PlacedTile[], ambience: AmbienceM
       });
     };
     addScene('frog', 'spring');
-    addScene('moonshadow_cat', 'lantern');
+    if (walk && coordinateKey(walk.tree) === coordinateKey(tree)) {
+      const routeId = walk.path.map(coordinateKey).join(';');
+      scenes.push({
+        id: `moonshadow_walk:${coordinateKey(tree)}:${coordinateKey(walk.lantern)}:${routeId}:${walk.springStop}:${walk.spring ? coordinateKey(walk.spring) : ''}`,
+        kind: 'moonshadow_cat',
+        tree,
+        feature: walk.lantern,
+        walk
+      });
+    } else {
+      addScene('moonshadow_cat', 'lantern');
+    }
   }
   return scenes;
 }

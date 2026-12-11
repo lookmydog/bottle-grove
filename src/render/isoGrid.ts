@@ -1,5 +1,6 @@
 import { eligiblePuddles, type ReflectionPuddle } from '@/engine/afterRain';
 import { AfterRainLayer } from '@/render/afterRainLayer';
+import type { MoonshadowWalk } from '@/engine/moonshadowWalk';
 import type { HabitatScene } from '@/engine/habitatSystem';
 import { Application, Container, FederatedPointerEvent, Graphics, Rectangle, Text } from 'pixi.js';
 import { AmbienceMode, TERRARIUM_CONFIG } from '@/config/terrariumConfig';
@@ -48,6 +49,15 @@ const AMBIENCE_PALETTE: Record<
   aurora_night: { bg: 0x0a1326, tileA: 0x152a45, tileB: 0x112138, stroke: 0x4fd1c5 }
 };
 
+interface WalkingCat {
+  stops: GridCoord[];
+  springStop: number;
+  waterSide: number;
+  head: Graphics;
+  paw: Graphics;
+  ripple: Graphics;
+}
+
 interface HabitatSprite {
   root: Container;
   critter: Graphics;
@@ -56,6 +66,7 @@ interface HabitatSprite {
   age: number;
   critterY: number;
   kind: HabitatScene['kind'];
+  walk?: WalkingCat;
 }
 
 export class IsoTerrariumGrid {
@@ -193,12 +204,21 @@ export class IsoTerrariumGrid {
     const activeIds = new Set(habitats.map(({ id }) => id));
     for (const [id, sprite] of this.habitatSprites) {
       sprite.active = activeIds.has(id);
+      if (!sprite.active && sprite.kind === 'moonshadow_cat') {
+        sprite.root.destroy({ children: true });
+        this.habitatSprites.delete(id);
+      }
     }
     for (const habitat of habitats) {
       if (!this.habitatSprites.has(habitat.id)) {
         this.habitatSprites.set(habitat.id, this.createHabitatSprite(habitat));
       }
     }
+  }
+
+  public clearHabitats(): void {
+    for (const sprite of this.habitatSprites.values()) sprite.root.destroy({ children: true });
+    this.habitatSprites.clear();
   }
 
   private createHabitatSprite(scene: HabitatScene): HabitatSprite {
@@ -213,6 +233,7 @@ export class IsoTerrariumGrid {
     root.addChild(ground, accent, critter);
     this.habitatContainer.addChild(root);
 
+    let walk: WalkingCat | undefined;
     if (scene.kind === 'frog') {
       // Moss sits at the tree's foot; the ripples sit on the nearby spring.
       ground.ellipse(tree.x + side * 7, tree.y + 8, 14, 5)
@@ -231,22 +252,117 @@ export class IsoTerrariumGrid {
         critter.circle(x, -4.5, 1.1).fill(0x0b2921);
       }
     } else {
-      ground.ellipse(tree.x + side * 9, tree.y + 5, 20, 9)
-        .fill({ color: 0xfbbf24, alpha: 0.19 });
-      accent.ellipse(tree.x + side * 9, tree.y + 5, 13, 5)
-        .fill({ color: 0xfcd34d, alpha: 0.22 });
+      if (scene.walk) {
+        walk = this.createWalkingCat(scene.walk, root);
+        const last = walk.stops[walk.stops.length - 1];
+        ground.ellipse(last.x, last.y, 17, 7)
+          .fill({ color: 0xfbbf24, alpha: 0.22 });
+      } else {
+        ground.ellipse(tree.x + side * 9, tree.y + 5, 20, 9)
+          .fill({ color: 0xfbbf24, alpha: 0.19 });
+        accent.ellipse(tree.x + side * 9, tree.y + 5, 13, 5)
+          .fill({ color: 0xfcd34d, alpha: 0.22 });
+      }
       critter.position.set(tree.x + side * 10, tree.y + 5);
       critter.scale.x = side;
       critter.moveTo(-6, -1).quadraticCurveTo(-17, 1, -14, -6)
         .stroke({ color: 0xc4b5fd, width: 2, cap: 'round' });
       critter.ellipse(-2, 0, 7, 4.5).fill(0x292442).stroke({ color: 0xc4b5fd, width: 1 });
-      critter.poly([2, -6, 3, -11, 6, -8, 9, -11, 10, -5, 8, -2, 3, -2])
+
+      const head = walk?.head ?? new Graphics();
+      head.poly([2, -6, 3, -11, 6, -8, 9, -11, 10, -5, 8, -2, 3, -2])
         .fill(0x292442).stroke({ color: 0xc4b5fd, width: 1 });
-      critter.circle(5, -5, 0.8).fill(0xfde68a);
-      critter.circle(8, -5, 0.8).fill(0xfde68a);
+      head.circle(5, -5, 0.8).fill(0xfde68a);
+      head.circle(8, -5, 0.8).fill(0xfde68a);
+      critter.addChild(head);
+      if (walk) {
+        critter.addChild(walk.paw);
+        this.updateWalkingCat(critter, walk, 0);
+      }
     }
 
-    return { root, critter, accent, active: true, age: 0, critterY: critter.y, kind: scene.kind };
+    return { root, critter, accent, active: true, age: 0, critterY: critter.y, kind: scene.kind, walk };
+  }
+
+  private createWalkingCat(plan: MoonshadowWalk, root: Container): WalkingCat {
+    const toBoard = ({ x, y }: GridCoord) => this.gridToBoardLocal(x, y);
+    const first = plan.path[0];
+    const origin = toBoard({ x: plan.tree.x * 0.55 + first.x * 0.45, y: plan.tree.y * 0.55 + first.y * 0.45 });
+    const stops = [origin, ...plan.path.map(toBoard)];
+    const last = stops[stops.length - 1];
+    const lamp = toBoard(plan.lantern);
+    stops.push({ x: last.x + (lamp.x - last.x) * 0.30, y: last.y + (lamp.y - last.y) * 0.30 });
+
+    const ripple = new Graphics();
+    let waterSide = 1;
+    if (plan.spring && plan.springStop >= 0) {
+      const dry = stops[plan.springStop + 1];
+      const water = toBoard(plan.spring);
+      waterSide = Math.sign(water.x - dry.x) || 1;
+      ripple.position.set(dry.x + (water.x - dry.x) * 0.40, dry.y + (water.y - dry.y) * 0.40);
+      ripple.ellipse(0, 0, 9, 3.5).stroke({ color: 0xbae6fd, width: 1.2 });
+    }
+    ripple.alpha = 0;
+    root.addChildAt(ripple, 1);
+
+    const paw = new Graphics();
+    paw.moveTo(2, 2).quadraticCurveTo(7, 6, 10, 2)
+      .stroke({ color: 0xc4b5fd, width: 1.3, cap: 'round' });
+    return { stops, springStop: plan.springStop + 1, waterSide, head: new Graphics(), paw, ripple };
+  }
+
+  private updateWalkingCat(cat: Graphics, walk: WalkingCat, age: number): void {
+    const stepMs = 630;
+    const waitMs = 800;
+    const waterMs = 1450;
+    const groomMs = 2700;
+    const gapMs = 4600;
+    const hasWater = walk.springStop > 0;
+    const last = walk.stops.length - 1;
+    const activeMs = waitMs + stepMs * last + (hasWater ? waterMs : 0) + groomMs;
+    const beat = age % (activeMs + gapMs);
+    cat.alpha = Math.min(1, (beat + 80) / 350, Math.max(0, (activeMs - beat) / 720));
+    walk.ripple.alpha = 0;
+    walk.paw.alpha = 0;
+    walk.head.y = 0;
+
+    let t = beat - waitMs;
+    const face = (from: GridCoord, to: GridCoord) => Math.sign(to.x - from.x) || 1;
+    for (let i = 0; i < last; i += 1) {
+      const from = walk.stops[i];
+      const to = walk.stops[i + 1];
+      if (hasWater && i === walk.springStop) {
+        if (t < waterMs) {
+          const motion = Math.max(0, Math.sin((t / waterMs) * Math.PI));
+          cat.position.set(from.x, from.y + 4);
+          cat.scale.x = walk.waterSide;
+          walk.head.y = motion * 2;
+          walk.paw.alpha = motion;
+          const ring = Math.max(0, (t - 430) / (waterMs - 430));
+          walk.ripple.scale.set(0.4 + ring * 1.1);
+          walk.ripple.alpha = t > 430 ? (1 - ring) * 0.9 : 0;
+          return;
+        }
+        t -= waterMs;
+      }
+      if (t < stepMs) {
+        const progress = Math.max(0, t / stepMs);
+        cat.position.set(
+          from.x + (to.x - from.x) * progress,
+          from.y + (to.y - from.y) * progress + 4 - Math.abs(Math.sin(progress * Math.PI * 2)) * 2
+        );
+        cat.scale.x = face(from, to);
+        return;
+      }
+      t -= stepMs;
+    }
+
+    const end = walk.stops[last];
+    cat.position.set(end.x, end.y + 4);
+    cat.scale.x = face(walk.stops[last - 1], end);
+    const groom = Math.max(0, Math.sin(t / 135)) * Math.min(1, t / 350);
+    walk.head.y = groom * 2.5;
+    walk.paw.alpha = groom;
   }
 
   private updateHabitats(deltaMs: number): void {
@@ -264,6 +380,8 @@ export class IsoTerrariumGrid {
         sprite.accent.scale.set(0.55 + ripple * 0.65);
         sprite.accent.alpha = (1 - ripple) * 0.9;
         sprite.critter.y = sprite.critterY - Math.max(0, Math.sin(sprite.age / 520)) * 2;
+      } else if (sprite.walk) {
+        this.updateWalkingCat(sprite.critter, sprite.walk, sprite.age);
       } else {
         sprite.accent.alpha = 0.72 + Math.sin(sprite.age / 650) * 0.23;
         sprite.critter.scale.y = 1 + Math.max(0, Math.sin(sprite.age / 570)) * 0.12;

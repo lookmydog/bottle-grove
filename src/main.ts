@@ -100,6 +100,7 @@ async function bootstrap() {
     grid.setSelectedCoord(null);
     grid.setPreviewPlacement(null);
     grid.clearAfterRain();
+    grid.clearHabitats();
     hud.setInspectedTile(null);
   };
 
@@ -113,7 +114,7 @@ async function bootstrap() {
     grid.setAmbience(save.ambience);
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
-    grid.setHabitats(detectHabitats(save.tiles, save.ambience));
+    grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize));
     grid.setBubbles(activeBubbles);
 
     hud.render({

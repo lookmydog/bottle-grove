@@ -4,13 +4,16 @@ import { detectHabitats } from '../src/engine/habitatSystem.ts';
 
 const tile = (facilityId, x, y, level = 1) => ({ facilityId, x, y, level });
 const kinds = (tiles, ambience = 'rain_night') =>
-  detectHabitats(tiles, ambience).map(({ kind }) => kind);
+  detectHabitats(tiles, ambience, 8).map(({ kind }) => kind);
 
-test('moving the same tree changes the visitor and reverting restores it', () => {
+test('moving the same tree changes the original adjacent visitors when there is no walk', () => {
   const spring = tile('spring', 3, 3);
   const lantern = tile('lantern', 6, 3);
-  const original = [spring, lantern, tile('ancient_tree', 4, 3)];
-  const moved = [spring, lantern, tile('ancient_tree', 5, 3)];
+  const openTiles = new Set(['3,3', '4,3', '5,3', '6,3']);
+  const fill = Array.from({ length: 64 }, (_, i) => tile('sanctuary', i % 8, Math.floor(i / 8)))
+    .filter(({ x, y }) => !openTiles.has(`${x},${y}`));
+  const original = [...fill, spring, lantern, tile('sanctuary', 5, 3), tile('ancient_tree', 4, 3)];
+  const moved = [...fill, spring, lantern, tile('sanctuary', 4, 3), tile('ancient_tree', 5, 3)];
   assert.deepEqual(kinds(original), ['frog']);
   assert.deepEqual(kinds(moved), ['moonshadow_cat']);
   assert.deepEqual(kinds(original), ['frog']);
@@ -36,16 +39,16 @@ test('same-kind neighbors are deduplicated with deterministic placement', () => 
   const tree = tile('ancient_tree', 4, 3);
   const north = tile('spring', 4, 2);
   const west = tile('spring', 3, 3);
-  const forward = detectHabitats([tree, north, west], 'rain_night');
+  const forward = detectHabitats([tree, north, west], 'rain_night', 8);
   assert.equal(forward.length, 1);
   assert.deepEqual(forward[0].feature, { x: 4, y: 2 });
-  assert.deepEqual(forward, detectHabitats([west, tree, north], 'rain_night'));
+  assert.deepEqual(forward, detectHabitats([west, tree, north], 'rain_night', 8));
 });
 
 test('facility level changes do not restart an unchanged habitat', () => {
   const tree = tile('ancient_tree', 4, 3);
   assert.deepEqual(
-    detectHabitats([tree, tile('spring', 3, 3, 1)], 'rain_night'),
-    detectHabitats([tree, tile('spring', 3, 3, 3)], 'rain_night')
+    detectHabitats([tree, tile('spring', 3, 3, 1)], 'rain_night', 8),
+    detectHabitats([tree, tile('spring', 3, 3, 3)], 'rain_night', 8)
   );
 });
