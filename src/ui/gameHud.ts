@@ -57,6 +57,7 @@ export class BottleGroveHud {
   private isDrawerCollapsed = true;
   private inspectedTile: PlacedTile | null = null;
   private toastTimer: number | null = null;
+  private lastRenderedDrawerSignature = '';
 
   private beValueEl!: HTMLElement;
   private beRateEl!: HTMLElement;
@@ -508,6 +509,20 @@ export class BottleGroveHud {
     this.inspectorEl.classList.remove('is-hidden');
   }
 
+  private buildAlbumSignature(save: GameSaveData, albumId: CardAlbumDefinition['id']): string {
+    const album =
+      TERRARIUM_CONFIG.albums.find((a) => a.id === albumId) ?? TERRARIUM_CONFIG.albums[0];
+    const cardPart = album.cardIds
+      .map((id) => {
+        const report = getCardProgressReport(id, save);
+        const st = save.cards[id];
+        return `${id}:${st?.unlocked ? 1 : 0}:${st?.stars ?? 0}:${st?.shards ?? 0}:${st?.clicksOrEvents ?? 0}:${report?.conditionsMet ? 1 : 0}`;
+      })
+      .join('|');
+    const donePart = album.cardIds.every((id) => save.cards[id]?.unlocked) ? '1' : '0';
+    return `cards:${album.id}:${donePart}:${cardPart}`;
+  }
+
   private renderDrawerContent(save: GameSaveData): void {
     const isPostcards = this.drawerMode === 'postcards';
 
@@ -517,6 +532,15 @@ export class BottleGroveHud {
 
     this.cardsSectionEl.style.display = isPostcards ? 'none' : '';
     this.postcardsSectionEl.style.display = isPostcards ? '' : 'none';
+
+    const nextSignature = isPostcards
+      ? `postcards:${JSON.stringify((save as SaveWithPostcards).unlockedPostcardIds ?? [])}:${JSON.stringify((save as SaveWithPostcards).postcardCounts ?? {})}`
+      : this.buildAlbumSignature(save, this.activeAlbumId);
+
+    if (nextSignature === this.lastRenderedDrawerSignature) {
+      return;
+    }
+    this.lastRenderedDrawerSignature = nextSignature;
 
     if (isPostcards) {
       this.renderPostcardList(save as SaveWithPostcards);
@@ -562,7 +586,7 @@ export class BottleGroveHud {
 
         const thumbHtml =
           state.unlocked && card.flavor?.imageUrl
-            ? `<img class="bg-card-thumb" src="${card.flavor.imageUrl}" alt="${card.name}" loading="lazy" />`
+            ? `<img class="bg-card-thumb" src="${card.flavor.imageUrl}" alt="${card.name}" />`
             : `<div class="bg-card-thumb-locked">${portraitBadge}</div>`;
 
         const conditionLine = state.unlocked
