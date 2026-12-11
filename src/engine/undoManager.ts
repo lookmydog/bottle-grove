@@ -1,5 +1,5 @@
-import { PlacedTile } from '@/engine/terrariumCalculator';
-import { GameSaveData } from '@/storage/saveStorage';
+import type { PlacedTile } from '@/engine/terrariumCalculator';
+import type { GameSaveData } from '@/storage/saveStorage';
 
 export type TerrainActionKind = 'build' | 'upgrade' | 'remove' | 'move';
 
@@ -8,7 +8,7 @@ export interface UndoSnapshot {
   kind: TerrainActionKind;
   label: string;
   recordedAt: number;
-  bioEssence: number;
+  walletChange: number;
   tiles: PlacedTile[];
 }
 
@@ -21,6 +21,7 @@ function cloneTiles(tiles: PlacedTile[]): PlacedTile[] {
 export function pushUndoSnapshot(
   stack: UndoSnapshot[],
   prevSave: GameSaveData,
+  updatedBalance: number,
   kind: TerrainActionKind,
   label: string,
   now = Date.now()
@@ -30,7 +31,7 @@ export function pushUndoSnapshot(
     kind,
     label,
     recordedAt: now,
-    bioEssence: prevSave.resources.bioEssence,
+    walletChange: updatedBalance - prevSave.resources.bioEssence,
     tiles: cloneTiles(prevSave.tiles)
   };
 
@@ -43,6 +44,7 @@ export function popUndoSnapshot(
 ): {
   undone: boolean;
   label?: string;
+  reason?: string;
   nextStack: UndoSnapshot[];
   restoredSave: GameSaveData;
 } {
@@ -51,11 +53,16 @@ export function popUndoSnapshot(
     return { undone: false, nextStack: stack, restoredSave: currentSave };
   }
 
+  // Undo only the terrain action. New earnings and unrelated workshop purchases stay intact.
+  const balance = currentSave.resources.bioEssence - last.walletChange;
+  if (balance < 0) {
+    return { undone: false, reason: 'BE 不足，無法退回拆除時獲得的 BE。', nextStack: stack, restoredSave: currentSave };
+  }
   const restoredSave: GameSaveData = {
     ...currentSave,
     resources: {
       ...currentSave.resources,
-      bioEssence: last.bioEssence
+      bioEssence: balance
     },
     tiles: cloneTiles(last.tiles)
   };

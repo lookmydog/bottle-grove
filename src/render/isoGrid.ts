@@ -1,3 +1,6 @@
+import { BottleDecorLayer } from '@/render/bottleDecorLayer';
+import { captureSceneJpeg } from '@/render/sceneCamera';
+import type { BottleStyling } from '@/engine/bottleDecor';
 import { eligiblePuddles, type ReflectionPuddle } from '@/engine/afterRain';
 import { AfterRainLayer } from '@/render/afterRainLayer';
 import { planMossSnail } from '@/engine/mossSnail';
@@ -78,6 +81,8 @@ export class IsoTerrariumGrid {
   private readonly app: Application;
   private readonly stageContainer = new Container();
   private readonly boardContainer = new Container();
+  private readonly bottleDecor = new BottleDecorLayer();
+  private decorating = false;
   private readonly baseGridGraphics = new Graphics();
   private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
@@ -128,8 +133,10 @@ export class IsoTerrariumGrid {
 
     this.stageContainer.addChild(this.boardContainer);
     this.stageContainer.addChild(this.weatherGraphics);
+    this.boardContainer.addChild(this.bottleDecor.base);
     this.boardContainer.addChild(this.baseGridGraphics);
     this.boardContainer.addChild(this.frameGraphics);
+    this.boardContainer.addChild(this.bottleDecor.frame, this.bottleDecor.ornaments);
     this.boardContainer.addChild(this.afterRain);
     this.boardContainer.addChild(this.tilesContainer);
     this.boardContainer.addChild(this.mossSnail);
@@ -189,6 +196,25 @@ export class IsoTerrariumGrid {
     this.drawBoardFrame();
     this.renderTiles();
     this.initParticles();
+  }
+
+  public setBottleDecor(style: BottleStyling | undefined): void {
+    const visible = style && {
+      ...style,
+      ornaments: style.ornaments.filter(piece => !this.tiles.some(tile => tile.x === piece.x && tile.y === piece.y))
+    };
+    this.bottleDecor.set(visible, this.gridSize, (x, y) => this.gridToBoardLocal(x, y));
+  }
+
+  public setDecorating(enabled: boolean): void {
+    this.decorating = enabled;
+    this.bubblesContainer.visible = !enabled;
+  }
+
+  public capturePhoto(): string {
+    return captureSceneJpeg(this.app, this.app.stage, { hide: [
+      this.bubblesContainer, this.synergyGraphic, this.highlightGraphic
+    ] });
   }
 
   public setStarlightFrame(enabled: boolean): void {
@@ -873,7 +899,7 @@ export class IsoTerrariumGrid {
     this.app.stage.on('pointerdown', (e: FederatedPointerEvent) => {
       if (this.activePointerId !== null) return;
       this.activePointerId = e.pointerId;
-      this.pressedBubbleId = this.bubbleAt(e.global)?.id ?? null;
+      this.pressedBubbleId = this.decorating ? null : this.bubbleAt(e.global)?.id ?? null;
       this.isDraggingBoard = false;
       this.pointerDownScreen = { x: e.global.x, y: e.global.y };
       this.boardStartScreen = { x: this.boardContainer.x, y: this.boardContainer.y };
@@ -913,7 +939,7 @@ export class IsoTerrariumGrid {
       if (wasDragging) return;
 
       // Resolve a tap once. Letting pointerup place a tile first would race pointertap.
-      const bubble = this.bubbleAt(e.global);
+      const bubble = this.decorating ? null : this.bubbleAt(e.global);
       if (startedOn || bubble) {
         if (bubble && bubble.id === startedOn) this.onBubbleTap?.(bubble);
         return;

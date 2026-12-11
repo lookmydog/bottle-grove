@@ -1,0 +1,148 @@
+export type DecorBottle = 'original' | 'second';
+type Slot = 'base' | 'frame';
+interface Item { id: string; label: string; cost: number }
+export interface SceneCard { id: string; bottle: DecorBottle; bottleName: string; takenAt: number; image: string }
+export interface BottleStyling { base: string; frame: string; ornaments: { id: string; x: number; y: number }[]; featuredCardId?: string }
+export interface BottleDecor {
+  owned: Record<Slot, string[]>;
+  bottles: Partial<Record<DecorBottle, BottleStyling>>;
+  cards: SceneCard[];
+}
+export const BASES: readonly Item[] = [
+  { id: 'none', label: '原始底座', cost: 0 }, { id: 'wood', label: '深色木座', cost: 1200 }, { id: 'stone', label: '青石底座', cost: 2000 }
+];
+export const FRAMES: readonly Item[] = [
+  { id: 'none', label: '原始瓶框', cost: 0 }, { id: 'mist', label: '霧面瓶框', cost: 1600 }, { id: 'moon', label: '月紋瓶框', cost: 2800 }
+];
+export const ORNAMENTS: readonly Item[] = [
+  { id: 'step', label: '踏石', cost: 90 }, { id: 'leaf', label: '落葉', cost: 50 }, { id: 'sign', label: '小木牌', cost: 160 }
+];
+export const POSTCARD_COST = 600;
+export const MAX_SCENE_CARDS = 6;
+
+export type DecorAction =
+  | { type: 'style'; slot: Slot; id: string }
+  | { type: 'place'; id: string; x: number; y: number }
+  | { type: 'remove'; x: number; y: number }
+  | { type: 'print'; card: SceneCard }
+  | { type: 'discard'; id: string }
+  | { type: 'feature'; id: string | null };
+
+const bottles = ['original', 'second'] as const;
+const catalog = { base: BASES, frame: FRAMES };
+const defaults = (): BottleStyling => ({ base: 'none', frame: 'none', ornaments: [] });
+const obj = (x: unknown): Record<string, unknown> => x && typeof x === 'object' ? x as Record<string, unknown> : {};
+const list = (x: unknown): unknown[] => Array.isArray(x) ? x : [];
+const validCell = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < 8;
+
+function cardFrom(raw: unknown): SceneCard | undefined {
+  const { id, bottle, bottleName, takenAt, image } = obj(raw);
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(id) ||
+      (bottle !== 'original' && bottle !== 'second') || typeof bottleName !== 'string' ||
+      typeof takenAt !== 'number' || !Number.isSafeInteger(takenAt) || takenAt < 0 || takenAt > 8.64e15 ||
+      typeof image !== 'string' || image.length > 68000 || !image.startsWith('data:image/jpeg;base64,')) return;
+  const encoded = image.slice('data:image/jpeg;base64,'.length);
+  if (encoded.length < 8 || encoded.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return;
+  try {
+    const head = atob(encoded.slice(0, 4)), foot = atob(encoded.slice(-8));
+    if (!head.startsWith(String.fromCharCode(255, 216, 255)) || !foot.endsWith(String.fromCharCode(255, 217))) return;
+  } catch { return; }
+  const name = [...bottleName.trim()].slice(0, 32).join('');
+  if (name) return { id, bottle, bottleName: name, takenAt, image };
+}
+
+export function normalizeDecor(raw: unknown): BottleDecor | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+  const src = obj(raw);
+  const owned: BottleDecor['owned'] = { base: [], frame: [] };
+  for (const slot of ['base', 'frame'] as const) {
+    const ids = new Set(list(obj(src.owned)[slot]));
+    owned[slot] = catalog[slot].filter(item => item.cost > 0 && ids.has(item.id)).map(item => item.id);
+  }
+  const cards: SceneCard[] = [];
+  for (const value of list(src.cards)) {
+    const card = cardFrom(value);
+    if (card && !cards.some(c => c.id === card.id)) cards.push(card);
+    if (cards.length === MAX_SCENE_CARDS) break;
+  }
+  const scenery: BottleDecor['bottles'] = {};
+  for (const bottle of bottles) {
+    const value = obj(src.bottles)[bottle];
+    if (!value || typeof value !== 'object') continue;
+    const rawStyle = obj(value), style = defaults();
+    for (const slot of ['base', 'frame'] as const) {
+      const id = rawStyle[slot];
+      if (typeof id === 'string' && owned[slot].includes(id)) style[slot] = id;
+    }
+    for (const rawOrnament of list(rawStyle.ornaments)) {
+      const { id, x, y } = obj(rawOrnament);
+      if (typeof id === 'string' && ORNAMENTS.some(item => item.id === id) && validCell(x) && validCell(y) &&
+          !style.ornaments.some(item => item.x === x && item.y === y)) style.ornaments.push({ id, x, y });
+      if (style.ornaments.length === 64) break;
+    }
+    if (cards.some(c => c.id === rawStyle.featuredCardId && c.bottle === bottle)) style.featuredCardId = rawStyle.featuredCardId as string;
+    scenery[bottle] = style;
+  }
+  return { owned, bottles: scenery, cards };
+}
+
+type Result = { ok: true; decor: BottleDecor; balance: number } | { ok: false; reason: string };
+const fail = (reason: string): Result => ({ ok: false, reason });
+
+export function applyDecorAction(current: BottleDecor | undefined, bottle: DecorBottle, balance: number, action: DecorAction): Result {
+  const decor: BottleDecor = normalizeDecor(current) ?? { owned: { base: [], frame: [] }, bottles: {}, cards: [] };
+  const style = decor.bottles[bottle] ?? defaults();
+  if (!Number.isFinite(balance) || balance < 0) return fail('BE 餘額無效。');
+  let cost = 0;
+  switch (action.type) {
+    case 'style': {
+      const item = catalog[action.slot].find(it => it.id === action.id);
+      if (!item) return fail('找不到這件瓶架外觀。');
+      if (item.cost > 0 && !decor.owned[action.slot].includes(item.id)) {
+        cost = item.cost;
+        decor.owned[action.slot].push(item.id);
+      }
+      style[action.slot] = item.id;
+      break;
+    }
+    case 'place': {
+      const item = ORNAMENTS.find(it => it.id === action.id);
+      if (!item || !validCell(action.x) || !validCell(action.y)) return fail('不能放在這裡。');
+      if (style.ornaments.some(p => p.x === action.x && p.y === action.y)) return fail('這格已經有小物。');
+      cost = item.cost;
+      style.ornaments.push({ id: item.id, x: action.x, y: action.y });
+      break;
+    }
+    case 'remove': {
+      const i = style.ornaments.findIndex(p => p.x === action.x && p.y === action.y);
+      if (i < 0) return fail('這格沒有小物。');
+      style.ornaments.splice(i, 1);
+      break;
+    }
+    case 'print': {
+      const card = cardFrom(action.card);
+      if (!card || card.bottle !== bottle) return fail('這張照片無法製成明信片。');
+      if (decor.cards.some(c => c.id === card.id)) return fail('這張照片已經印過。');
+      if (decor.cards.length >= MAX_SCENE_CARDS) return fail('瓶景明信片已滿。');
+      cost = POSTCARD_COST;
+      decor.cards.push(card);
+      break;
+    }
+    case 'discard': {
+      if (!decor.cards.some(c => c.id === action.id && c.bottle === bottle)) return fail('找不到這張明信片。');
+      decor.cards = decor.cards.filter(c => c.id !== action.id);
+      if (style.featuredCardId === action.id) delete style.featuredCardId;
+      break;
+    }
+    case 'feature':
+      if (action.id === null) delete style.featuredCardId;
+      else {
+        if (!decor.cards.some(c => c.id === action.id && c.bottle === bottle)) return fail('只能展示這個瓶子的明信片。');
+        style.featuredCardId = action.id;
+      }
+      break;
+  }
+  if (balance < cost) return fail('BE 不足。');
+  decor.bottles[bottle] = style;
+  return { ok: true, decor, balance: balance - cost };
+}
