@@ -175,7 +175,7 @@ export class IsoTerrariumGrid {
     const viewH = this.app.screen.height;
     const totalIsoHeight = this.gridSize * this.tileHeight;
     this.boardContainer.x = viewW / 2;
-    this.boardContainer.y = Math.max(96, (viewH - totalIsoHeight) / 2);
+    this.boardContainer.y = Math.max(116, (viewH - totalIsoHeight) / 2);
   }
 
   private drawBaseGrid(): void {
