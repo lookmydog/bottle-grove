@@ -339,12 +339,15 @@ export class BottleGroveHud {
     });
 
     const toggleBtn = this.rootEl.querySelector('[data-ref="drawerToggle"]') as HTMLButtonElement;
+    // 展開抽屜時捲動歸零
     toggleBtn.addEventListener('click', () => {
       this.callbacks.onPlayUiTap?.();
       this.isDrawerCollapsed = !this.isDrawerCollapsed;
       this.drawerEl.classList.toggle('is-collapsed', this.isDrawerCollapsed);
       if (!this.isDrawerCollapsed && this.latestSave) {
         this.renderDrawerContent(this.latestSave);
+        const bodyEl = this.rootEl.querySelector('.bg-drawer-body') as HTMLElement | null;
+        if (bodyEl) bodyEl.scrollTop = 0;
       }
     });
 
@@ -754,17 +757,21 @@ export class BottleGroveHud {
     this.modalBackdropEl.classList.remove('is-hidden');
   }
 
+  // showUnlockModal 支援 focusX / focusY
   public showUnlockModal(params: {
     title: string;
     badge: string;
     description: string;
     rewardText: string;
     imageUrl?: string;
+    focusX?: number;
+    focusY?: number;
   }): void {
     this.claimBtnEl.dataset.mode = 'unlock';
     this.claimBtnEl.textContent = '太棒了，繼續';
     if (params.imageUrl) {
       this.modalArtEl.src = params.imageUrl;
+      this.modalArtEl.style.objectPosition = `${params.focusX ?? 50}% ${params.focusY ?? 25}%`;
       this.modalArtEl.classList.remove('is-hidden');
     } else {
       this.modalArtEl.classList.add('is-hidden');
