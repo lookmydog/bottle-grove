@@ -95,9 +95,18 @@ async function bootstrap() {
       const pcRoll = rollOfflinePostcard(save, claimed.offlineResult);
       if (pcRoll.dropped && pcRoll.postcard) {
         save = await saveGameToIndexedDB(pcRoll.updatedSave);
-        hud.showToast(
-          `+${claimed.offlineResult.rewardBe} BE · ✉️ 奇遇明信片「${pcRoll.postcard.title}」！`
-        );
+        if (pcRoll.isFirstTime) {
+          hud.showUnlockModal({
+            title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
+            badge: pcRoll.postcard.code,
+            description: pcRoll.postcard.caption,
+            rewardText: `+${pcRoll.postcard.bonusBePerMin.toFixed(2)} BE/分`
+          });
+        } else {
+          hud.showToast(
+            `+${claimed.offlineResult.rewardBe} BE · ✉️ 奇遇明信片「${pcRoll.postcard.title}」！`
+          );
+        }
       }
 
       refreshAll();
@@ -207,6 +216,7 @@ async function bootstrap() {
     },
     onBubbleTap: async (bubble) => {
       activeBubbles = activeBubbles.filter((b) => b.id !== bubble.id);
+      grid.spawnFloatingText(bubble.gridX, bubble.gridY, `+${bubble.beReward} BE`);
 
       let nextSave: SaveWithPostcards = {
         ...save,
@@ -226,14 +236,31 @@ async function bootstrap() {
 
       save = await saveGameToIndexedDB(nextSave);
 
-      if (pcRoll.dropped && pcRoll.postcard) {
-        hud.showToast(`✉️ 獲得明信片「${pcRoll.postcard.title}」（+${bubble.beReward} BE）`);
+      if (pcRoll.dropped && pcRoll.postcard && pcRoll.isFirstTime) {
+        hud.showUnlockModal({
+          title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
+          badge: pcRoll.postcard.code,
+          description: pcRoll.postcard.caption,
+          rewardText: `+${pcRoll.postcard.bonusBePerMin.toFixed(2)} BE/分`
+        });
       } else if (outcome.newlyCompletedAlbums.length > 0) {
         const completed = outcome.newlyCompletedAlbums[0];
-        hud.showToast(`🎊 集滿《${completed.album.title}》解鎖「${completed.album.completionReward.name}」！`);
+        hud.showUnlockModal({
+          title: `🎊 集滿卡冊《${completed.album.title}》`,
+          badge: '套組完成獎勵',
+          description: completed.album.completionReward.description,
+          rewardText: completed.album.completionReward.name
+        });
       } else if (outcome.newlyUnlockedCards.length > 0) {
         const card = outcome.newlyUnlockedCards[0];
-        hud.showToast(`🎉 解鎖記憶卡 ${card.code} ${card.name}（+${bubble.beReward} BE）`);
+        hud.showUnlockModal({
+          title: `🎉 解鎖記憶卡：${card.name}`,
+          badge: `${card.code} · ${card.rarity}`,
+          description: card.trigger.description,
+          rewardText: card.starBonuses[1].summary
+        });
+      } else if (pcRoll.dropped && pcRoll.postcard) {
+        hud.showToast(`✉️ 獲得明信片「${pcRoll.postcard.title}」（+${bubble.beReward} BE）`);
       } else if (outcome.convertedShardsCards.length > 0) {
         const item = outcome.convertedShardsCards[0];
         hud.showToast(`✨ ${item.card.name} 碎片 +${item.shardsGained}（+${bubble.beReward} BE）`);

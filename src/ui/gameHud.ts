@@ -87,7 +87,9 @@ export class BottleGroveHud {
   private backupInputEl!: HTMLInputElement;
 
   private modalBackdropEl!: HTMLElement;
+  private modalTitleEl!: HTMLElement;
   private modalDetailEl!: HTMLElement;
+  private modalRewardLabelEl!: HTMLElement;
   private modalRewardEl!: HTMLElement;
   private claimBtnEl!: HTMLButtonElement;
 
@@ -195,13 +197,13 @@ export class BottleGroveHud {
 
       <div class="bg-modal-backdrop is-hidden" data-ref="offlineModal">
         <div class="bg-modal-card">
-          <h2 class="bg-modal-title">🌿 微森離線結算</h2>
+          <h2 class="bg-modal-title" data-ref="modalTitle">🌿 微森離線結算</h2>
           <p class="bg-modal-summary" data-ref="modalDetail"></p>
           <div class="bg-modal-reward-box">
-            <div class="bg-stat-label">獲得生態精華（BE）</div>
+            <div class="bg-stat-label" data-ref="modalRewardLabel">獲得生態精華（BE）</div>
             <div class="bg-modal-reward-num" data-ref="modalReward">+0 BE</div>
           </div>
-          <button type="button" class="bg-btn-primary" style="width:100%" data-ref="claimOfflineBtn">
+          <button type="button" class="bg-btn-primary" style="width:100%" data-ref="claimOfflineBtn" data-mode="offline">
             收下精華
           </button>
         </div>
@@ -245,7 +247,9 @@ export class BottleGroveHud {
     this.backupInputEl = q<HTMLInputElement>('backupInput');
 
     this.modalBackdropEl = q('offlineModal');
+    this.modalTitleEl = q('modalTitle');
     this.modalDetailEl = q('modalDetail');
+    this.modalRewardLabelEl = q('modalRewardLabel');
     this.modalRewardEl = q('modalReward');
     this.claimBtnEl = q<HTMLButtonElement>('claimOfflineBtn');
   }
@@ -344,6 +348,14 @@ export class BottleGroveHud {
     });
 
     this.claimBtnEl.addEventListener('click', async () => {
+      if (this.claimBtnEl.dataset.mode === 'unlock') {
+        this.claimBtnEl.dataset.mode = 'offline';
+        this.claimBtnEl.textContent = '收下精華';
+        this.modalTitleEl.textContent = '🌿 微森離線結算';
+        this.modalRewardLabelEl.textContent = '獲得生態精華（BE）';
+        this.hideOfflineModal();
+        return;
+      }
       this.hideOfflineModal();
       await this.callbacks.onClaimOfflineReward();
     });
@@ -554,10 +566,29 @@ export class BottleGroveHud {
   }
 
   public showOfflineModal(result: OfflineRewardResult): void {
+    this.claimBtnEl.dataset.mode = 'offline';
+    this.claimBtnEl.textContent = '收下精華';
+    this.modalTitleEl.textContent = '🌿 微森離線結算';
+    this.modalRewardLabelEl.textContent = '獲得生態精華（BE）';
     this.modalDetailEl.textContent =
       `離開 ${result.elapsedMinutes} 分鐘（有效結算 ${result.effectiveMinutes} 分鐘，上限 ${result.maxOfflineHours} 小時），` +
       `平均產出 ${result.bePerMinute.toFixed(2)} BE/分，離線效率 ${Math.round(result.offlineEfficiency * 100)}%。`;
     this.modalRewardEl.textContent = `+${result.rewardBe.toLocaleString()} BE`;
+    this.modalBackdropEl.classList.remove('is-hidden');
+  }
+
+  public showUnlockModal(params: {
+    title: string;
+    badge: string;
+    description: string;
+    rewardText: string;
+  }): void {
+    this.claimBtnEl.dataset.mode = 'unlock';
+    this.claimBtnEl.textContent = '太棒了，繼續';
+    this.modalTitleEl.textContent = params.title;
+    this.modalRewardLabelEl.textContent = '獲得生態加成';
+    this.modalDetailEl.textContent = `${params.badge} · ${params.description}`;
+    this.modalRewardEl.textContent = params.rewardText;
     this.modalBackdropEl.classList.remove('is-hidden');
   }
 

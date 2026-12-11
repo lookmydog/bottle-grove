@@ -170,6 +170,35 @@ export class IsoTerrariumGrid {
     this.renderSynergyHints();
   }
 
+  public spawnFloatingText(gx: number, gy: number, text: string, color = 0x6ee7b7): void {
+    const { x, y } = this.gridToBoardLocal(gx, gy);
+    const floatLabel = new Text({
+      text,
+      style: {
+        fontSize: 12,
+        fontWeight: 'bold',
+        fill: color
+      }
+    });
+    floatLabel.anchor.set(0.5);
+    floatLabel.x = x;
+    floatLabel.y = y - 34;
+    this.bubblesContainer.addChild(floatLabel);
+
+    let elapsed = 0;
+    const onTick = (ticker: { deltaMS: number }) => {
+      elapsed += ticker.deltaMS;
+      floatLabel.y -= 0.025 * ticker.deltaMS;
+      floatLabel.alpha = Math.max(0, 1 - elapsed / 850);
+      if (elapsed >= 850) {
+        this.app.ticker.remove(onTick);
+        floatLabel.destroy();
+      }
+    };
+
+    this.app.ticker.add(onTick);
+  }
+
   public centerBoard(): void {
     const viewW = this.app.screen.width;
     const viewH = this.app.screen.height;
