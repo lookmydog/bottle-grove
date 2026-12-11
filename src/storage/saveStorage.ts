@@ -1,3 +1,4 @@
+import { normalizeCardResonance, type CardResonance } from '@/engine/cardResonance';
 import { normalizeDecor, type BottleDecor } from '@/engine/bottleDecor';
 import { activeBottleId, type BottlePair } from '@/engine/bottleSystem';
 import { detectHabitats } from '@/engine/habitatSystem';
@@ -25,6 +26,7 @@ export interface GameSaveData {
   tiles: PlacedTile[];
   bottlePair?: BottlePair;
   decor?: BottleDecor;
+  cardResonance?: CardResonance;
   observations?: ObservationJournal;
   cards: Record<string, CardProgressState>;
   unlockedBlueprintIds: string[];
@@ -144,6 +146,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
         }
       : undefined;
 
+  const cardResonance = normalizeCardResonance(raw.cardResonance, mergedCards, Boolean(bottlePair));
   const observations = normalizeObservations(raw.observations);
   const decor = normalizeDecor(raw.decor);
   const normalizedPostcardCounts: Record<string, number> = {};
@@ -168,6 +171,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     tiles: validTiles,
     ...(bottlePair ? { bottlePair } : {}),
     ...(observations ? { observations } : {}),
+    ...(cardResonance ? { cardResonance } : {}),
     ...(decor ? { decor } : {}),
     cards: mergedCards,
     unlockedBlueprintIds: Array.isArray(raw.unlockedBlueprintIds)
