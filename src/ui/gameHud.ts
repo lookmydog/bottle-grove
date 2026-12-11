@@ -687,7 +687,7 @@ export class BottleGroveHud {
   }
 
   private renderObservations(save: GameSaveData): void {
-    const arranged = new Set(detectHabitats(save.tiles, 'rain_night').map(({ kind }) => kind));
+    const arranged = new Set(detectHabitats(save.tiles, 'rain_night', TERRARIUM_CONFIG.gridSize).map(({ kind }) => kind));
     const setText = (el: Element, value: string) => {
       if (el.textContent !== value) el.textContent = value;
     };

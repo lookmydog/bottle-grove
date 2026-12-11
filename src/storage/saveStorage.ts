@@ -201,7 +201,7 @@ function openSaveDatabase(): Promise<IDBDatabase> {
 }
 
 export function withVisibleObservations(save: GameSaveData, now = Date.now()): GameSaveData {
-  const habitats = detectHabitats(save.tiles, save.ambience);
+  const habitats = detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
   const observations = recordObservations(save.observations, habitats, activeBottleId(save), now);
   return observations === save.observations ? save : { ...save, observations };
 }
