@@ -253,11 +253,12 @@
   transform: translateZ(0);
 }
 
-.bg-drawer.is-collapsed .bg-drawer-body {
+.bg-drawer.is-collapsed :is(.bg-drawer-tabs, .bg-drawer-body) {
   display: none;
 }
 
 .bg-drawer-handle {
+  flex: 0 0 auto;
   width: 100%;
   min-height: 44px;
   padding: 10px 14px;
@@ -270,6 +271,20 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.bg-drawer-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 8px;
+}
+
+.bg-drawer-tabs .bg-album-tab {
+  gap: 3px;
+  min-height: 44px;
+  padding-inline: 6px;
 }
 
 .bg-drawer-body {
@@ -446,29 +461,57 @@
   cursor: not-allowed;
 }
 
+.bg-backup-panel {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 6px;
+}
+
+.bg-backup-panel[hidden],
+.bg-backup-output[hidden],
+.bg-backup-status:empty {
+  display: none;
+}
+
+.bg-backup-panel button {
+  min-height: 44px;
+}
+
+.bg-backup-status {
+  margin: 0;
+  color: #d1fae5;
+  font-size: 13px;
+}
+
 .bg-backup-row {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  padding-bottom: 4px;
+  align-items: stretch;
+  gap: 8px;
 }
 
 .bg-backup-row > button {
   flex: 0 0 auto;
-  white-space: nowrap;
 }
 
 .bg-backup-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 36px;
-  padding: 6px 8px;
+  min-height: 44px;
+  padding: 8px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(0, 0, 0, 0.25);
   color: #f3f7f4;
-  font-size: 11px;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.bg-backup-output {
+  width: 100%;
+  resize: none;
+  overflow-wrap: anywhere;
 }
 
 .bg-modal-backdrop {
