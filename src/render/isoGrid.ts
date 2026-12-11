@@ -1,5 +1,5 @@
 import type { HabitatScene } from '@/engine/habitatSystem';
-import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
+import { Application, Container, FederatedPointerEvent, Graphics, Rectangle, Text } from 'pixi.js';
 import { AmbienceMode, TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { PlacedTile } from '@/engine/terrariumCalculator';
 import { ActiveBubble } from '@/engine/visitorSystem';
@@ -89,7 +89,9 @@ export class IsoTerrariumGrid {
   private particles: WeatherParticle[] = [];
   private auroraTime = 0;
 
-  private isPointerDown = false;
+  private activePointerId: number | null = null;
+  private pressedBubbleId: string | null = null;
+  private readonly bubbleTargets: { bubble: ActiveBubble; pill: Container }[] = [];
   private pointerDownScreen = { x: 0, y: 0 };
   private boardStartScreen = { x: 0, y: 0 };
   private isDraggingBoard = false;
@@ -255,7 +257,8 @@ export class IsoTerrariumGrid {
   }
 
   public setBubbles(bubbles: ActiveBubble[]): void {
-    this.bubbles = bubbles;
+    if (bubbles.length === this.bubbles.length && bubbles.every((bubble, i) => bubble === this.bubbles[i])) return;
+    this.bubbles = [...bubbles];
     this.renderBubbles();
   }
 
@@ -513,6 +516,7 @@ export class IsoTerrariumGrid {
 
   private renderBubbles(): void {
     this.bubblesContainer.removeChildren();
+    this.bubbleTargets.length = 0;
 
     for (const bubble of this.bubbles) {
       const { x, y } = this.gridToBoardLocal(bubble.gridX, bubble.gridY);
@@ -521,31 +525,37 @@ export class IsoTerrariumGrid {
       pill.y = y - 28;
       pill.eventMode = 'static';
       pill.cursor = 'pointer';
+      pill.interactiveChildren = false;
+      pill.hitArea = new Rectangle(-48, -22, 96, 44);
 
       const bg = new Graphics();
-      bg.roundRect(-34, -14, 68, 24, 12)
+      bg.roundRect(-44, -16, 88, 32, 16)
         .fill({ color: 0x10b981, alpha: 0.95 })
         .stroke({ color: 0xecfdf5, width: 1.5 });
 
       const label = new Text({
         text: `✨${bubble.cardName}`,
         style: {
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: 'bold',
           fill: 0x052e16
         }
       });
       label.anchor.set(0.5);
-      label.y = -2;
-
       pill.addChild(bg, label);
-      pill.on('pointertap', (e: FederatedPointerEvent) => {
-        e.stopPropagation();
-        this.onBubbleTap?.(bubble);
-      });
-
       this.bubblesContainer.addChild(pill);
+      this.bubbleTargets.push({ bubble, pill });
     }
+  }
+
+  private bubbleAt(screenPoint: { x: number; y: number }): ActiveBubble | undefined {
+    // Topmost pill wins if touch areas overlap, just like the display order.
+    const { x, y } = this.bubblesContainer.toLocal(screenPoint);
+    for (let i = this.bubbleTargets.length - 1; i >= 0; i -= 1) {
+      const { bubble, pill } = this.bubbleTargets[i];
+      if (pill.hitArea?.contains(x - pill.x, y - pill.y)) return bubble;
+    }
+    return undefined;
   }
 
   private renderHighlight(): void {
@@ -668,14 +678,16 @@ export class IsoTerrariumGrid {
     this.app.stage.hitArea = this.app.screen;
 
     this.app.stage.on('pointerdown', (e: FederatedPointerEvent) => {
-      this.isPointerDown = true;
+      if (this.activePointerId !== null) return;
+      this.activePointerId = e.pointerId;
+      this.pressedBubbleId = this.bubbleAt(e.global)?.id ?? null;
       this.isDraggingBoard = false;
       this.pointerDownScreen = { x: e.global.x, y: e.global.y };
       this.boardStartScreen = { x: this.boardContainer.x, y: this.boardContainer.y };
     });
 
     this.app.stage.on('pointermove', (e: FederatedPointerEvent) => {
-      if (!this.isPointerDown) return;
+      if (e.pointerId !== this.activePointerId) return;
 
       const dx = e.global.x - this.pointerDownScreen.x;
       const dy = e.global.y - this.pointerDownScreen.y;
@@ -690,13 +702,29 @@ export class IsoTerrariumGrid {
       }
     });
 
-    const handleRelease = (e: FederatedPointerEvent) => {
-      if (!this.isPointerDown) return;
-      const wasDragging = this.isDraggingBoard;
-      this.isPointerDown = false;
+    const cancelGesture = (e: FederatedPointerEvent) => {
+      if (e.pointerId !== this.activePointerId) return;
+      this.activePointerId = null;
+      this.pressedBubbleId = null;
       this.isDraggingBoard = false;
+    };
 
+    const handleRelease = (e: FederatedPointerEvent) => {
+      if (e.pointerId !== this.activePointerId) return;
+      const wasDragging = this.isDraggingBoard || Math.hypot(
+        e.global.x - this.pointerDownScreen.x,
+        e.global.y - this.pointerDownScreen.y
+      ) > this.dragThresholdPx;
+      const startedOn = this.pressedBubbleId;
+      cancelGesture(e);
       if (wasDragging) return;
+
+      // Resolve a tap once. Letting pointerup place a tile first would race pointertap.
+      const bubble = this.bubbleAt(e.global);
+      if (startedOn || bubble) {
+        if (bubble && bubble.id === startedOn) this.onBubbleTap?.(bubble);
+        return;
+      }
 
       const coord = this.screenToGrid(e.global.x, e.global.y);
       if (!coord) return;
@@ -707,6 +735,7 @@ export class IsoTerrariumGrid {
     };
 
     this.app.stage.on('pointerup', handleRelease);
-    this.app.stage.on('pointerupoutside', handleRelease);
+    this.app.stage.on('pointerupoutside', cancelGesture);
+    this.app.stage.on('pointercancel', cancelGesture);
   }
 }
