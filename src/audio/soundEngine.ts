@@ -236,7 +236,6 @@ export class TerrariumSoundEngine {
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
 
-    // Pink-ish soft noise so rain and breeze sound warm rather than harsh
     let b0 = 0;
     let b1 = 0;
     let b2 = 0;
