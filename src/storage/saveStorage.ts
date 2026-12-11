@@ -1,4 +1,6 @@
-import type { BottlePair } from '@/engine/bottleSystem';
+import { activeBottleId, type BottlePair } from '@/engine/bottleSystem';
+import { detectHabitats } from '@/engine/habitatSystem';
+import { normalizeObservations, recordObservations, type ObservationJournal } from '@/engine/observationJournal';
 import {
   AmbienceMode,
   TERRARIUM_CONFIG
@@ -21,6 +23,7 @@ export interface GameSaveData {
   };
   tiles: PlacedTile[];
   bottlePair?: BottlePair;
+  observations?: ObservationJournal;
   cards: Record<string, CardProgressState>;
   unlockedBlueprintIds: string[];
   unlockedSkinIds: string[];
@@ -139,6 +142,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
         }
       : undefined;
 
+  const observations = normalizeObservations(raw.observations);
   const normalizedPostcardCounts: Record<string, number> = {};
   if (raw.postcardCounts && typeof raw.postcardCounts === 'object') {
     for (const [k, v] of Object.entries(raw.postcardCounts)) {
@@ -160,6 +164,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     },
     tiles: validTiles,
     ...(bottlePair ? { bottlePair } : {}),
+    ...(observations ? { observations } : {}),
     cards: mergedCards,
     unlockedBlueprintIds: Array.isArray(raw.unlockedBlueprintIds)
       ? raw.unlockedBlueprintIds.filter((id): id is string => typeof id === 'string')
@@ -195,11 +200,17 @@ function openSaveDatabase(): Promise<IDBDatabase> {
   });
 }
 
+export function withVisibleObservations(save: GameSaveData, now = Date.now()): GameSaveData {
+  const habitats = detectHabitats(save.tiles, save.ambience);
+  const observations = recordObservations(save.observations, habitats, activeBottleId(save), now);
+  return observations === save.observations ? save : { ...save, observations };
+}
+
 export async function saveGameToIndexedDB(
   data: Omit<GameSaveData, 'savedAt' | 'schemaVersion'>,
   now = Date.now()
 ): Promise<GameSaveData> {
-  const normalized = normalizeSaveData(
+  const normalized = withVisibleObservations(normalizeSaveData(
     {
       ...data,
       schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -207,7 +218,7 @@ export async function saveGameToIndexedDB(
       lastActiveAt: typeof data.lastActiveAt === 'number' ? data.lastActiveAt : now
     },
     now
-  );
+  ), now);
 
   const db = await openSaveDatabase();
   return new Promise((resolve, reject) => {

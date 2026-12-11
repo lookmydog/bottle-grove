@@ -37,7 +37,8 @@ import {
   importSaveFromBase64,
   loadGameFromIndexedDB,
   previewOfflineReward,
-  saveGameToIndexedDB
+  saveGameToIndexedDB,
+  withVisibleObservations
 } from '@/storage/saveStorage';
 import { BottleGroveHud } from '@/ui/gameHud';
 
@@ -64,6 +65,11 @@ async function bootstrap() {
   window.addEventListener('keydown', unlockAudioOnce, { passive: true });
 
   let save: SaveWithPostcards = await loadGameFromIndexedDB();
+  // An existing rain-night layout can be observed right as the game opens.
+  const startingObservation = withVisibleObservations(save);
+  if (startingObservation !== save) {
+    save = await saveGameToIndexedDB(startingObservation);
+  }
   let selectedBuildFacility: FacilityId = 'spring';
   let pendingMoveSource: PlacedTile | null = null;
   let activeBubbles: ActiveBubble[] = [];
