@@ -3,7 +3,7 @@ import { Application } from 'pixi.js';
 import { TerrariumSoundEngine } from '@/audio/soundEngine';
 import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { recordCardInteraction, upgradeCardStar } from '@/engine/cardSystem';
-import { buySecondBottle, switchBottle } from '@/engine/bottleSystem';
+import { activeBottleId, buySecondBottle, switchBottle } from '@/engine/bottleSystem';
 import { detectHabitats } from '@/engine/habitatSystem';
 import { planAfterRain } from '@/engine/afterRain';
 import { applyDailyLoginBonus } from '@/engine/dailyBonus';
@@ -42,6 +42,8 @@ import {
   withVisibleObservations
 } from '@/storage/saveStorage';
 import { BottleGroveHud } from '@/ui/gameHud';
+import { applyDecorAction, type DecorAction } from '@/engine/bottleDecor';
+import { BottleWorkshop, bottleNames, type DecorTool } from '@/ui/bottleWorkshop';
 
 async function bootstrap() {
   const container = document.getElementById('app');
@@ -80,6 +82,8 @@ async function bootstrap() {
 
   let grid!: IsoTerrariumGrid;
   let hud!: BottleGroveHud;
+  let workshop!: BottleWorkshop;
+  let decorTool: DecorTool = null;
 
   // Keep bottle swaps, wallet changes and IndexedDB writes from interleaving.
   const exclusive = <Args extends unknown[], Result>(action: (...args: Args) => Promise<Result>) =>
@@ -102,7 +106,12 @@ async function bootstrap() {
     grid.clearAfterRain();
     grid.clearHabitats();
     hud.setInspectedTile(null);
+    workshop.resetBottle();
   };
+
+  const refreshWorkshop = (render: boolean) => workshop.update({
+    bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor
+  }, render);
 
   const refreshAll = () => {
     const modifiers = aggregateCardAndAlbumModifiers(save.cards);
@@ -114,8 +123,10 @@ async function bootstrap() {
     grid.setAmbience(save.ambience);
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
+    grid.setBottleDecor(save.decor?.bottles[activeBottleId(save)]);
     grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize));
     grid.setBubbles(activeBubbles);
+    refreshWorkshop(true);
 
     hud.render({
       save,
@@ -125,6 +136,30 @@ async function bootstrap() {
       visitorCount: activeBubbles.length,
       canUndo: undoStack.length > 0
     });
+  };
+
+  const changeDecor = async (action: DecorAction) => {
+    if (action.type === 'place' && save.tiles.some(t => t.x === action.x && t.y === action.y)) {
+      hud.showToast('請選沒有設施的格子。');
+      return false;
+    }
+    const before = save.resources.bioEssence;
+    const result = applyDecorAction(save.decor, activeBottleId(save), before, action);
+    if (!result.ok) {
+      hud.showToast(result.reason);
+      return false;
+    }
+    try {
+      save = await saveGameToIndexedDB({
+        ...save, decor: result.decor, resources: { ...save.resources, bioEssence: result.balance }
+      });
+    } catch {
+      hud.showToast('存檔未完成，沒有扣 BE。');
+      return false;
+    }
+    if (result.balance < before) sound.playBuildChime();
+    refreshAll();
+    return true;
   };
 
   const collectBubble = exclusive(async (bubble: ActiveBubble) => {
@@ -289,6 +324,7 @@ async function bootstrap() {
         refreshAll();
       }),
       onSelectBuildFacility: (facilityId) => {
+        workshop.cancelTool();
         pendingMoveSource = null;
         selectedBuildFacility = facilityId;
         refreshAll();
@@ -300,13 +336,14 @@ async function bootstrap() {
           hud.showToast(res.reason ?? '無法升級');
           return;
         }
-        undoStack = pushUndoSnapshot(undoStack, prev, 'upgrade', '升級設施');
+        undoStack = pushUndoSnapshot(undoStack, prev, res.updatedSave.resources.bioEssence, 'upgrade', '升級設施');
         save = await saveGameToIndexedDB(res.updatedSave);
         sound.playBuildChime();
         hud.showToast(`升級成功（-${res.costBe} BE）`);
         refreshAll();
       }),
       onStartMoveTile: (tile: PlacedTile) => {
+        workshop.cancelTool();
         pendingMoveSource = tile;
         hud.setInspectedTile(null);
         const name = TERRARIUM_CONFIG.facilities[tile.facilityId].levels[tile.level].name;
@@ -319,7 +356,7 @@ async function bootstrap() {
           hud.showToast(res.reason ?? '無法拆除');
           return;
         }
-        undoStack = pushUndoSnapshot(undoStack, prev, 'remove', '拆除設施');
+        undoStack = pushUndoSnapshot(undoStack, prev, res.updatedSave.resources.bioEssence, 'remove', '拆除設施');
         save = await saveGameToIndexedDB(res.updatedSave);
         sound.playUndoReverse();
         hud.setInspectedTile(null);
@@ -329,7 +366,7 @@ async function bootstrap() {
       onUndo: exclusive(async () => {
         const popped = popUndoSnapshot(undoStack, save);
         if (!popped.undone) {
-          hud.showToast('目前沒有可撤回的設施操作');
+          hud.showToast(popped.reason ?? '目前沒有可撤回的設施操作');
           return;
         }
         undoStack = popped.nextStack;
@@ -348,6 +385,13 @@ async function bootstrap() {
     tileWidth: 64,
     tileHeight: 32,
     onTileTap: exclusive(async (coord, existingTile) => {
+      if (decorTool) {
+        const action: DecorAction = decorTool.type === 'place'
+          ? { type: 'place', id: decorTool.id, ...coord }
+          : { type: 'remove', ...coord };
+        if (await changeDecor(action)) hud.showToast(action.type === 'place' ? '庭園小物已放置。' : '庭園小物已收起。');
+        return;
+      }
       if (existingTile) {
         pendingMoveSource = null;
         grid.setPreviewPlacement(null);
@@ -373,7 +417,7 @@ async function bootstrap() {
           return;
         }
 
-        undoStack = pushUndoSnapshot(undoStack, prev, 'move', '移動設施');
+        undoStack = pushUndoSnapshot(undoStack, prev, moveRes.updatedSave.resources.bioEssence, 'move', '移動設施');
         save = await saveGameToIndexedDB(moveRes.updatedSave);
         sound.playBuildChime();
         hud.showToast('設施移動完成');
@@ -389,13 +433,31 @@ async function bootstrap() {
         hud.showToast(res.reason ?? '無法建造');
         return;
       }
-      undoStack = pushUndoSnapshot(undoStack, prev, 'build', '建造設施');
+      undoStack = pushUndoSnapshot(undoStack, prev, res.updatedSave.resources.bioEssence, 'build', '建造設施');
       save = await saveGameToIndexedDB(res.updatedSave);
       sound.playBuildChime();
       hud.showToast(`建造完成（-${res.costBe} BE）`);
       refreshAll();
     }),
     onBubbleTap: collectBubble
+  });
+
+  workshop = new BottleWorkshop(container, {
+    edit: exclusive(changeDecor),
+    setTool: tool => {
+      decorTool = tool;
+      grid.setDecorating(Boolean(tool));
+      if (tool) {
+        pendingMoveSource = null;
+        grid.setPreviewPlacement(null);
+        hud.setInspectedTile(null);
+      }
+    },
+    capture: () => {
+      const bottle = activeBottleId(save);
+      return { id: crypto.randomUUID(), bottle, bottleName: bottleNames[bottle], takenAt: Date.now(), image: grid.capturePhoto() };
+    },
+    toast: message => hud.showToast(message)
   });
 
   const daily = applyDailyLoginBonus(save);
@@ -451,6 +513,7 @@ async function bootstrap() {
       grid.setBubbles(activeBubbles);
     }
 
+    refreshWorkshop(false);
     hud.render({
       save,
       envStats,

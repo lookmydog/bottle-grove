@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { applyDecorAction, normalizeDecor, POSTCARD_COST, MAX_SCENE_CARDS } from '../src/engine/bottleDecor.ts';
+import { pushUndoSnapshot, popUndoSnapshot } from '../src/engine/undoManager.ts';
+
+const photo = (id, bottle = 'original') => ({
+  id, bottle, bottleName: '瓶景', takenAt: 320, image: 'data:image/jpeg;base64,/9j/2Q=='
+});
+const success = (d, bottle, be, a) => {
+  const out = applyDecorAction(d, bottle, be, a);
+  assert.equal(out.ok, true, out.reason);
+  return out;
+};
+
+test('old saves need no migration; styles are paid once and equipped independently', () => {
+  assert.equal(normalizeDecor(undefined), undefined);
+  assert.equal(normalizeDecor([]), undefined);
+  const wood = { type: 'style', slot: 'base', id: 'wood' };
+  assert.equal(applyDecorAction(undefined, 'original', 1199, wood).ok, false);
+  const a = success(undefined, 'original', 1250, wood);
+  const b = success(a.decor, 'second', a.balance, wood);
+  const reset = success(b.decor, 'original', b.balance, { ...wood, id: 'none' });
+  assert.equal(reset.balance, 50);
+  assert.equal(a.decor.bottles.second, undefined);
+  assert.equal(reset.decor.bottles.original.base, 'none');
+  assert.equal(reset.decor.bottles.second.base, 'wood');
+});
+
+test('ornaments charge per placement, never duplicate or spill across bottles, and do not refund', () => {
+  const step = { type: 'place', id: 'step', x: 0, y: 7 };
+  const a = success(undefined, 'original', 300, step);
+  assert.equal(a.balance, 210);
+  assert.equal(applyDecorAction(a.decor, 'original', a.balance, { ...step, id: 'leaf' }).ok, false);
+  assert.equal(applyDecorAction(a.decor, 'original', a.balance, { ...step, y: 8 }).ok, false);
+  assert.equal(applyDecorAction(a.decor, 'original', a.balance, { ...step, x: 0.5 }).ok, false);
+  const b = success(a.decor, 'second', a.balance, step);
+  const c = success(b.decor, 'original', b.balance, { type: 'remove', x: 0, y: 7 });
+  assert.equal(c.balance, 120);
+  assert.deepEqual(c.decor.bottles.original.ornaments, []);
+  assert.deepEqual(c.decor.bottles.second.ornaments, [{ id: 'step', x: 0, y: 7 }]);
+});
+
+test('prints charge once, can only be shown in their own bottle, and discarding unpins', () => {
+  const print = { type: 'print', card: photo('a') };
+  assert.equal(applyDecorAction(undefined, 'original', POSTCARD_COST - 1, print).ok, false);
+  assert.equal(applyDecorAction(undefined, 'second', POSTCARD_COST, print).ok, false);
+  const a = success(undefined, 'original', POSTCARD_COST, print);
+  assert.equal(a.balance, 0);
+  assert.equal(applyDecorAction(a.decor, 'original', 9999, print).ok, false);
+  const feature = { type: 'feature', id: 'a' };
+  assert.equal(applyDecorAction(a.decor, 'second', 0, feature).ok, false);
+  const b = success(a.decor, 'original', 0, feature);
+  const c = success(b.decor, 'original', 0, { type: 'discard', id: 'a' });
+  assert.equal(b.decor.bottles.original.featuredCardId, 'a');
+  assert.equal(c.decor.bottles.original.featuredCardId, undefined);
+  assert.deepEqual(c.decor.cards, []);
+});
+
+test('backup normalization rejects invalid images, unknown styles, duplicate tiles and gallery overflow', () => {
+  const cards = Array.from({ length: MAX_SCENE_CARDS + 1 }, (_, i) => photo(String(i)));
+  const invalid = { ...photo('bad'), image: 'data:image/jpeg;base64,' + 'A'.repeat(70000) };
+  const data = normalizeDecor({
+    owned: { base: ['wood', 'wood', 'wrong'] }, cards: [invalid, ...cards],
+    bottles: { original: { base: 'wood', frame: 'moon', ornaments: [
+      { id: 'leaf', x: 0, y: 4 }, { id: 'step', x: 0, y: 4 }, { id: 'leaf', x: 0, y: -1 }
+    ] }, second: { featuredCardId: '0' } }
+  });
+  assert.deepEqual(data.owned.base, ['wood']);
+  assert.equal(data.bottles.original.frame, 'none');
+  assert.deepEqual(data.bottles.original.ornaments, [{ id: 'leaf', x: 0, y: 4 }]);
+  assert.equal(data.bottles.second.featuredCardId, undefined);
+  assert.deepEqual(data.cards, cards.slice(0, MAX_SCENE_CARDS));
+  assert.equal(applyDecorAction(data, 'original', 9999, { type: 'print', card: photo('extra') }).ok, false);
+});
+
+test('terrain undo refunds only the terrain purchase and cannot recreate spent removal proceeds', () => {
+  const save = { tiles: [], resources: { bioEssence: 2000 } };
+  const draft = pushUndoSnapshot([], save, 1900, 'build', 'build');
+  const a = popUndoSnapshot(draft, { ...save, resources: { bioEssence: 700 } });
+  assert.equal(a.restoredSave.resources.bioEssence, 800);
+  const funded = pushUndoSnapshot([], save, 2100, 'remove', 'remove');
+  const b = popUndoSnapshot(funded, { ...save, resources: { bioEssence: 50 } });
+  assert.equal(b.undone, false);
+  assert.equal(b.restoredSave.resources.bioEssence, 50);
+});
