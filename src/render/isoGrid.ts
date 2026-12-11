@@ -1,3 +1,4 @@
+import type { MoonshadowResonance } from '@/engine/cardResonance';
 import type { ObservationKind } from '@/engine/observationJournal';
 import { BottleDecorLayer } from '@/render/bottleDecorLayer';
 import { captureSceneJpeg } from '@/render/sceneCamera';
@@ -27,6 +28,7 @@ export interface IsoGridOptions {
   onTileTap?: (coord: GridCoord, existingTile?: PlacedTile) => void;
   onBubbleTap?: (bubble: ActiveBubble) => void;
   onObservation?: (kind: ObservationKind) => void;
+  onMoonlitSpring?: () => boolean;
 }
 
 interface WeatherParticle {
@@ -65,6 +67,8 @@ interface WalkingCat {
   head: Graphics;
   paw: Graphics;
   ripple: Graphics;
+  warmth?: Graphics;
+  moon?: Graphics;
   home?: { stops: GridCoord[]; glow: Graphics };
 }
 
@@ -83,6 +87,8 @@ export class IsoTerrariumGrid {
   private readonly app: Application;
   private readonly stageContainer = new Container();
   private readonly boardContainer = new Container();
+  private readonly onMoonlitSpring?: () => boolean;
+  private reportedMoonlitSpring = false;
   private readonly bottleDecor = new BottleDecorLayer();
   private decorating = false;
   private readonly baseGridGraphics = new Graphics();
@@ -135,6 +141,7 @@ export class IsoTerrariumGrid {
     this.onTileTap = options.onTileTap;
     this.onBubbleTap = options.onBubbleTap;
     this.onObservation = options.onObservation;
+    this.onMoonlitSpring = options.onMoonlitSpring;
 
     this.stageContainer.addChild(this.boardContainer);
     this.stageContainer.addChild(this.weatherGraphics);
@@ -279,6 +286,7 @@ export class IsoTerrariumGrid {
 
   public clearHabitats(): void {
     this.sceneReports.clear();
+    this.reportedMoonlitSpring = false;
     this.mossSnail.clearScene();
     this.skyVisitor.clearScene();
     for (const sprite of this.habitatSprites.values()) sprite.root.destroy({ children: true });
@@ -317,7 +325,7 @@ export class IsoTerrariumGrid {
       }
     } else {
       if (scene.walk) {
-        walk = this.createWalkingCat(scene.walk, root);
+        walk = this.createWalkingCat(scene.walk, root, scene.resonance);
         const last = walk.stops[walk.stops.length - 1];
         ground.ellipse(last.x, last.y, 17, 7)
           .fill({ color: 0xfbbf24, alpha: 0.22 });
@@ -326,6 +334,14 @@ export class IsoTerrariumGrid {
           .fill({ color: 0xfbbf24, alpha: 0.19 });
         accent.ellipse(tree.x + side * 9, tree.y + 5, 13, 5)
           .fill({ color: 0xfcd34d, alpha: 0.22 });
+        if (scene.resonance) {
+          accent.ellipse(tree.x + side * 9, tree.y + 5, 18, 7)
+            .stroke({ color: 0xfde68a, alpha: 0.64, width: 1.2 });
+          for (let i = 0; i < 3; i++) {
+            accent.circle(tree.x + side * (4 + i * 6), tree.y - 10 - i % 2 * 4, 1.3)
+              .fill({ color: 0xffecae, alpha: 0.8 });
+          }
+        }
       }
       critter.position.set(tree.x + side * 10, tree.y + 5);
       critter.scale.x = side;
@@ -348,7 +364,7 @@ export class IsoTerrariumGrid {
     return { root, critter, accent, active: true, age: 0, critterY: critter.y, kind: scene.kind, walk };
   }
 
-  private createWalkingCat(plan: MoonshadowWalk, root: Container): WalkingCat {
+  private createWalkingCat(plan: MoonshadowWalk, root: Container, resonance?: MoonshadowResonance): WalkingCat {
     const toBoard = ({ x, y }: GridCoord) => this.gridToBoardLocal(x, y);
     const first = plan.path[0];
     const origin = toBoard({ x: plan.tree.x * 0.55 + first.x * 0.45, y: plan.tree.y * 0.55 + first.y * 0.45 });
@@ -359,12 +375,26 @@ export class IsoTerrariumGrid {
 
     const ripple = new Graphics();
     let waterSide = 1;
+    let moon: Graphics | undefined;
     if (plan.spring && plan.springStop >= 0) {
       const dry = stops[plan.springStop + 1];
       const water = toBoard(plan.spring);
       waterSide = Math.sign(water.x - dry.x) || 1;
       ripple.position.set(dry.x + (water.x - dry.x) * 0.40, dry.y + (water.y - dry.y) * 0.40);
       ripple.ellipse(0, 0, 9, 3.5).stroke({ color: 0xbae6fd, width: 1.2 });
+      if (resonance === 'moonlit_spring') {
+        ripple.position.set(water.x, water.y + 4);
+        ripple.ellipse(0, 0, 14, 5).stroke({ color: 0xc4b5fd, width: 1.3 });
+        moon = new Graphics();
+        moon.position.set(water.x, water.y + 3);
+        moon.ellipse(0, 0, 15, 6).fill({ color: 0xa5b4fc, alpha: 0.3 });
+        moon.moveTo(2, -5).quadraticCurveTo(-8, -4, -6, 2)
+          .quadraticCurveTo(-2, 6, 5, 1).quadraticCurveTo(-4, 2, 2, -5).fill(0xffedbc);
+        moon.circle(7, -2, 1.2).fill(0xf0f9ff);
+        moon.circle(-8, 4, 1).fill(0xc4b5fd);
+        moon.alpha = 0;
+        root.addChildAt(moon, 1);
+      }
     }
     ripple.alpha = 0;
     root.addChildAt(ripple, 1);
@@ -387,14 +417,26 @@ export class IsoTerrariumGrid {
       root.addChild(glow);
       home = { stops: [stops[stops.length - 1], ...plan.home.path.map(toBoard), doorstep], glow };
     }
-    return { stops, springStop: plan.springStop + 1, waterSide, head: new Graphics(), paw, ripple, home };
+    let warmth: Graphics | undefined;
+    if (resonance) {
+      warmth = new Graphics();
+      const resting = stops[stops.length - 1];
+      warmth.position.set(resting.x, resting.y);
+      warmth.ellipse(0, 4, 16, 6).stroke({ color: 0xfde68a, width: 1.3 });
+      for (let i = 0; i < 3; i++) {
+        warmth.circle((i - 1) * 6, -11 - i % 2 * 4, 1.4).fill(0xffe4a3);
+      }
+      warmth.alpha = 0;
+      root.addChildAt(warmth, 1);
+    }
+    return { stops, springStop: plan.springStop + 1, waterSide, head: new Graphics(), paw, ripple, home, warmth, moon };
   }
 
   private updateWalkingCat(cat: Graphics, walk: WalkingCat, age: number): void {
     const stepMs = 630;
     const waitMs = 800;
-    const waterMs = 1450;
-    const groomMs = 2700;
+    const waterMs = walk.moon ? 2400 : 1450;
+    const groomMs = walk.warmth ? 3500 : 2700;
     const gapMs = 4600;
     const hasWater = walk.springStop > 0;
     const last = walk.stops.length - 1;
@@ -405,6 +447,8 @@ export class IsoTerrariumGrid {
     const beat = age % (activeMs + (walk.home ? windowMs : 0) + gapMs);
     cat.alpha = Math.min(1, (beat + 80) / 350, Math.max(0, (activeMs - beat) / (walk.home ? 340 : 720)));
     walk.ripple.alpha = 0;
+    if (walk.moon) walk.moon.alpha = 0;
+    if (walk.warmth) walk.warmth.alpha = 0;
     walk.paw.alpha = 0;
     walk.head.y = 0;
 
@@ -446,6 +490,13 @@ export class IsoTerrariumGrid {
           const ring = Math.max(0, (t - 430) / (waterMs - 430));
           walk.ripple.scale.set(0.4 + ring * 1.1);
           walk.ripple.alpha = t > 430 ? (1 - ring) * 0.9 : 0;
+          if (walk.moon) {
+            walk.moon.alpha = Math.max(0, Math.min(1, (t - 160) / 340, (waterMs - t) / 560));
+            if (walk.moon.alpha > 0.75 && walk.ripple.alpha > 0.35 && !document.hidden
+                && !this.reportedMoonlitSpring) {
+              this.reportedMoonlitSpring = this.onMoonlitSpring?.() ?? false;
+            }
+          }
           return;
         }
         t -= waterMs;
@@ -464,6 +515,9 @@ export class IsoTerrariumGrid {
     const groom = Math.max(0, Math.sin(t / 135)) * Math.min(1, t / 350);
     walk.head.y = groom * 2.5;
     walk.paw.alpha = groom;
+    if (walk.warmth) {
+      walk.warmth.alpha = Math.max(0, Math.min(1, t / 320, (groomMs - t) / 450)) * (0.72 + Math.sin(t / 180) * 0.22);
+    }
   }
 
   private updateHabitats(deltaMs: number): void {
