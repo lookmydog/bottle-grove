@@ -1,3 +1,5 @@
+import { eligiblePuddles, type ReflectionPuddle } from '@/engine/afterRain';
+import { AfterRainLayer } from '@/render/afterRainLayer';
 import type { HabitatScene } from '@/engine/habitatSystem';
 import { Application, Container, FederatedPointerEvent, Graphics, Rectangle, Text } from 'pixi.js';
 import { AmbienceMode, TERRARIUM_CONFIG } from '@/config/terrariumConfig';
@@ -63,6 +65,7 @@ export class IsoTerrariumGrid {
   private readonly baseGridGraphics = new Graphics();
   private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
+  private readonly afterRain = new AfterRainLayer();
   private readonly habitatContainer = new Container();
   private readonly habitatSprites = new Map<string, HabitatSprite>();
   private readonly synergyGraphic = new Graphics();
@@ -109,6 +112,7 @@ export class IsoTerrariumGrid {
     this.stageContainer.addChild(this.weatherGraphics);
     this.boardContainer.addChild(this.baseGridGraphics);
     this.boardContainer.addChild(this.frameGraphics);
+    this.boardContainer.addChild(this.afterRain);
     this.boardContainer.addChild(this.tilesContainer);
     this.habitatContainer.eventMode = 'none';
     this.boardContainer.addChild(this.habitatContainer);
@@ -125,6 +129,7 @@ export class IsoTerrariumGrid {
 
     this.app.ticker.add((ticker) => {
       this.updateWeather(ticker.deltaMS);
+      this.afterRain.advance(ticker.deltaMS);
       this.updateHabitats(ticker.deltaMS);
     });
   }
@@ -155,6 +160,7 @@ export class IsoTerrariumGrid {
   public setAmbience(ambience: AmbienceMode): void {
     if (this.ambience === ambience) return;
     this.ambience = ambience;
+    this.clearAfterRain();
     this.app.renderer.background.color = AMBIENCE_PALETTE[ambience].bg;
     this.drawBaseGrid();
     this.drawBoardFrame();
@@ -170,8 +176,17 @@ export class IsoTerrariumGrid {
 
   public setTiles(tiles: PlacedTile[]): void {
     this.tiles = tiles;
+    if (this.afterRain.hasPuddles) this.afterRain.revalidate(eligiblePuddles(tiles, this.gridSize));
     this.renderTiles();
     this.renderSynergyHints();
+  }
+
+  public showAfterRain(puddles: readonly ReflectionPuddle[]): void {
+    this.afterRain.show(puddles, (x, y) => this.gridToBoardLocal(x, y));
+  }
+
+  public clearAfterRain(): void {
+    this.afterRain.clearReflections();
   }
 
   public setHabitats(habitats: readonly HabitatScene[]): void {
