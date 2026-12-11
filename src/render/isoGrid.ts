@@ -1,5 +1,7 @@
 import { eligiblePuddles, type ReflectionPuddle } from '@/engine/afterRain';
 import { AfterRainLayer } from '@/render/afterRainLayer';
+import { planMossSnail } from '@/engine/mossSnail';
+import { MossSnailLayer } from '@/render/mossSnailLayer';
 import type { MoonshadowWalk } from '@/engine/moonshadowWalk';
 import type { HabitatScene } from '@/engine/habitatSystem';
 import { Application, Container, FederatedPointerEvent, Graphics, Rectangle, Text } from 'pixi.js';
@@ -78,6 +80,7 @@ export class IsoTerrariumGrid {
   private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
   private readonly afterRain = new AfterRainLayer();
+  private readonly mossSnail = new MossSnailLayer();
   private readonly habitatContainer = new Container();
   private readonly habitatSprites = new Map<string, HabitatSprite>();
   private readonly synergyGraphic = new Graphics();
@@ -126,6 +129,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.frameGraphics);
     this.boardContainer.addChild(this.afterRain);
     this.boardContainer.addChild(this.tilesContainer);
+    this.boardContainer.addChild(this.mossSnail);
     this.habitatContainer.eventMode = 'none';
     this.boardContainer.addChild(this.habitatContainer);
     this.boardContainer.addChild(this.synergyGraphic);
@@ -142,6 +146,7 @@ export class IsoTerrariumGrid {
     this.app.ticker.add((ticker) => {
       this.updateWeather(ticker.deltaMS);
       this.afterRain.advance(ticker.deltaMS);
+      this.mossSnail.advance(ticker.deltaMS);
       this.updateHabitats(ticker.deltaMS);
     });
   }
@@ -173,6 +178,7 @@ export class IsoTerrariumGrid {
     if (this.ambience === ambience) return;
     this.ambience = ambience;
     this.clearAfterRain();
+    this.updateMossSnailScene();
     this.app.renderer.background.color = AMBIENCE_PALETTE[ambience].bg;
     this.drawBaseGrid();
     this.drawBoardFrame();
@@ -188,9 +194,17 @@ export class IsoTerrariumGrid {
 
   public setTiles(tiles: PlacedTile[]): void {
     this.tiles = tiles;
+    this.updateMossSnailScene();
     if (this.afterRain.hasPuddles) this.afterRain.revalidate(eligiblePuddles(tiles, this.gridSize));
     this.renderTiles();
     this.renderSynergyHints();
+  }
+
+  private updateMossSnailScene(): void {
+    this.mossSnail.setScene(
+      planMossSnail(this.tiles, this.ambience, this.gridSize),
+      (x, y) => this.gridToBoardLocal(x, y)
+    );
   }
 
   public showAfterRain(puddles: readonly ReflectionPuddle[]): void {
@@ -218,6 +232,7 @@ export class IsoTerrariumGrid {
   }
 
   public clearHabitats(): void {
+    this.mossSnail.clearScene();
     for (const sprite of this.habitatSprites.values()) sprite.root.destroy({ children: true });
     this.habitatSprites.clear();
   }
