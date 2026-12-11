@@ -53,7 +53,7 @@ export interface GameHudCallbacks {
   onUndo: () => Promise<void> | void;
 }
 
-type DrawerViewMode = 'cards' | 'postcards' | 'observations';
+type DrawerViewMode = 'cards' | 'postcards' | 'observations' | 'backup';
 
 const AMBIENCE_LABELS: Record<AmbienceMode, string> = {
   day: '☀️ 晨光日間',
@@ -96,6 +96,7 @@ export class BottleGroveHud {
   private undoBtnEl!: HTMLButtonElement;
 
   private drawerEl!: HTMLElement;
+  private drawerBodyEl!: HTMLElement;
   private drawerCountEl!: HTMLElement;
   private modeSwitchEl!: HTMLElement;
   private cardsSectionEl!: HTMLElement;
@@ -105,6 +106,7 @@ export class BottleGroveHud {
   private albumTabsEl!: HTMLElement;
   private albumRewardEl!: HTMLElement;
   private cardListEl!: HTMLElement;
+  private backupSectionEl!: HTMLElement;
   private backupInputEl!: HTMLInputElement;
 
   private modalBackdropEl!: HTMLElement;
@@ -231,14 +233,15 @@ export class BottleGroveHud {
             <span>📖 生態記憶卡冊與存檔</span>
             <span data-ref="drawerCount">0 / ${TERRARIUM_CONFIG.cards.length}</span>
           </button>
-          <div class="bg-drawer-body">
-            <div class="bg-album-tabs" data-ref="modeSwitch">
-              <button type="button" class="bg-album-tab is-active" data-drawer-mode="cards">記憶卡冊</button>
-              <button type="button" class="bg-album-tab" data-drawer-mode="postcards">奇遇明信片</button>
-              <button type="button" class="bg-album-tab" data-drawer-mode="observations">
-                觀察手札 <span data-ref="observationCount">0/${OBSERVATION_NOTES.length}</span>
-              </button>
-            </div>
+          <div class="bg-drawer-tabs" data-ref="modeSwitch" role="group" aria-label="卡冊與存檔">
+            <button type="button" class="bg-album-tab is-active" data-drawer-mode="cards" aria-pressed="true">記憶卡冊</button>
+            <button type="button" class="bg-album-tab" data-drawer-mode="postcards" aria-pressed="false">奇遇明信片</button>
+            <button type="button" class="bg-album-tab" data-drawer-mode="observations" aria-pressed="false">
+              觀察手札 <span data-ref="observationCount">0/${OBSERVATION_NOTES.length}</span>
+            </button>
+            <button type="button" class="bg-album-tab" data-drawer-mode="backup" aria-pressed="false">存檔備份</button>
+          </div>
+          <div class="bg-drawer-body" data-ref="drawerBody">
             <div data-ref="cardsSection">
               <div class="bg-album-tabs" data-ref="albumTabs">${albumOptions}</div>
               <div class="bg-album-reward-banner" data-ref="albumReward"></div>
@@ -250,11 +253,17 @@ export class BottleGroveHud {
               ${observationEntries}
             </section>
 
-            <div class="bg-backup-row">
-              <button type="button" class="bg-album-tab" data-ref="exportSaveBtn">匯出存檔碼</button>
-              <input type="text" class="bg-backup-input" data-ref="backupInput" placeholder="貼上 Base64 存檔碼匯入" />
-              <button type="button" class="bg-btn-primary" data-ref="importSaveBtn">匯入</button>
-            </div>
+            <section class="bg-backup-panel" data-ref="backupSection" aria-label="存檔備份" hidden>
+              <button type="button" class="bg-btn-primary" data-ref="exportSaveBtn">匯出存檔碼</button>
+              <p class="bg-backup-status" data-ref="exportStatus" role="status"></p>
+              <textarea class="bg-backup-input bg-backup-output" data-ref="backupOutput"
+                aria-label="已匯出的存檔碼" readonly rows="2" hidden></textarea>
+              <div class="bg-backup-row">
+                <input type="text" class="bg-backup-input" data-ref="backupInput" aria-label="要匯入的存檔碼"
+                  placeholder="貼上存檔碼" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                <button type="button" class="bg-album-tab" data-ref="importSaveBtn">匯入</button>
+              </div>
+            </section>
           </div>
         </section>
       </div>
@@ -309,6 +318,7 @@ export class BottleGroveHud {
     this.undoBtnEl = q<HTMLButtonElement>('undoBtn');
 
     this.drawerEl = q('drawer');
+    this.drawerBodyEl = q('drawerBody');
     this.drawerCountEl = q('drawerCount');
     this.modeSwitchEl = q('modeSwitch');
     this.cardsSectionEl = q('cardsSection');
@@ -318,6 +328,7 @@ export class BottleGroveHud {
     this.albumTabsEl = q('albumTabs');
     this.albumRewardEl = q('albumReward');
     this.cardListEl = q('cardList');
+    this.backupSectionEl = q('backupSection');
     this.backupInputEl = q<HTMLInputElement>('backupInput');
 
     this.modalBackdropEl = q('offlineModal');
@@ -411,18 +422,18 @@ export class BottleGroveHud {
       this.drawerEl.classList.toggle('is-collapsed', this.isDrawerCollapsed);
       if (!this.isDrawerCollapsed && this.latestSave) {
         this.renderDrawerContent(this.latestSave);
-        const bodyEl = this.rootEl.querySelector('.bg-drawer-body') as HTMLElement | null;
-        if (bodyEl) bodyEl.scrollTop = 0;
+        this.drawerBodyEl.scrollTop = 0;
       }
     });
 
     this.modeSwitchEl.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drawer-mode]');
-      if (!btn?.dataset.drawerMode) return;
+      if (!btn?.dataset.drawerMode || btn.dataset.drawerMode === this.drawerMode) return;
       this.callbacks.onPlayUiTap?.();
       this.drawerMode = btn.dataset.drawerMode as DrawerViewMode;
       if (this.latestSave) {
         this.renderDrawerContent(this.latestSave);
+        this.drawerBodyEl.scrollTop = 0;
       }
     });
 
@@ -459,16 +470,19 @@ export class BottleGroveHud {
     });
 
     const exportBtn = this.rootEl.querySelector('[data-ref="exportSaveBtn"]') as HTMLButtonElement;
+    const backupOutput = this.rootEl.querySelector<HTMLTextAreaElement>('[data-ref="backupOutput"]')!;
+    const exportStatus = this.rootEl.querySelector<HTMLElement>('[data-ref="exportStatus"]')!;
     exportBtn.addEventListener('click', async () => {
       if (!this.latestSave) return;
       this.callbacks.onPlayUiTap?.();
       const code = exportSaveToBase64(this.latestSave);
-      this.backupInputEl.value = code;
+      backupOutput.value = code;
+      backupOutput.hidden = false;
       try {
         await navigator.clipboard.writeText(code);
-        this.showToast('📋 已複製 Base64 存檔碼');
+        exportStatus.textContent = '已複製存檔碼，可以貼到備忘錄保存。';
       } catch {
-        this.showToast('已產生存檔碼於輸入框中');
+        exportStatus.textContent = '無法自動複製，請長按下方存檔碼並全選複製。';
       }
     });
 
@@ -657,17 +671,22 @@ export class BottleGroveHud {
   private renderDrawerContent(save: GameSaveData): void {
     const isPostcards = this.drawerMode === 'postcards';
     const isObservations = this.drawerMode === 'observations';
+    const isBackup = this.drawerMode === 'backup';
 
     this.modeSwitchEl.querySelectorAll<HTMLButtonElement>('[data-drawer-mode]').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.drawerMode === this.drawerMode);
+      const active = btn.dataset.drawerMode === this.drawerMode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
 
     this.cardsSectionEl.style.display = this.drawerMode === 'cards' ? '' : 'none';
     this.postcardsSectionEl.style.display = isPostcards ? '' : 'none';
     this.observationSectionEl.hidden = !isObservations;
+    this.backupSectionEl.hidden = !isBackup;
     const count = OBSERVATION_NOTES.filter(({ kind }) => Boolean(save.observations?.[kind])).length;
     const countText = `${count}/${OBSERVATION_NOTES.length}`;
     if (this.observationCountEl.textContent !== countText) this.observationCountEl.textContent = countText;
+    if (isBackup) return;
     if (isObservations) {
       this.renderObservations(save);
       return;
