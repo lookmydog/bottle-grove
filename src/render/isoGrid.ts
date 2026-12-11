@@ -23,6 +23,7 @@ interface WeatherParticle {
   vy: number;
   size: number;
   phase: number;
+  hue?: 'emerald' | 'violet';
 }
 
 const CATEGORY_COLORS: Record<string, number> = {
@@ -38,8 +39,10 @@ const AMBIENCE_PALETTE: Record<
 > = {
   day: { bg: 0x16261e, tileA: 0x264133, tileB: 0x1f362a, stroke: 0x527d65 },
   dusk: { bg: 0x241c24, tileA: 0x3b2c35, tileB: 0x31242c, stroke: 0x8b5e66 },
+  misty_dawn: { bg: 0x173132, tileA: 0x254b4d, tileB: 0x1e3f41, stroke: 0x67b3b0 },
   night: { bg: 0x0d1522, tileA: 0x18263b, tileB: 0x131f30, stroke: 0x3b587a },
-  rain_night: { bg: 0x0b161b, tileA: 0x152730, tileB: 0x112028, stroke: 0x366273 }
+  rain_night: { bg: 0x0b161b, tileA: 0x152730, tileB: 0x112028, stroke: 0x366273 },
+  aurora_night: { bg: 0x0a1326, tileA: 0x152a45, tileB: 0x112138, stroke: 0x4fd1c5 }
 };
 
 export class IsoTerrariumGrid {
@@ -71,6 +74,7 @@ export class IsoTerrariumGrid {
   private ambience: AmbienceMode = 'day';
   private hasStarlightFrame = false;
   private particles: WeatherParticle[] = [];
+  private auroraTime = 0;
 
   private isPointerDown = false;
   private pointerDownScreen = { x: 0, y: 0 };
@@ -237,12 +241,15 @@ export class IsoTerrariumGrid {
     const bottom = { x: 0, y: (2 * n - 1) * halfH };
     const left = { x: -n * halfW, y: (n - 1) * halfH };
 
+    const isAurora = this.ambience === 'aurora_night';
+    const frameColor = isAurora ? 0x5eead4 : this.hasStarlightFrame ? 0xfef08a : 0x6ee7b7;
+
     this.frameGraphics
       .poly([top.x, top.y, right.x, right.y, bottom.x, bottom.y, left.x, left.y])
       .stroke({
-        color: this.hasStarlightFrame ? 0xfef08a : 0x6ee7b7,
-        width: this.hasStarlightFrame ? 3 : 1.5,
-        alpha: this.hasStarlightFrame ? 0.95 : 0.45
+        color: frameColor,
+        width: isAurora || this.hasStarlightFrame ? 3 : 1.5,
+        alpha: isAurora || this.hasStarlightFrame ? 0.95 : 0.45
       });
   }
 
@@ -295,7 +302,10 @@ export class IsoTerrariumGrid {
     const sorted = [...this.tiles].sort((a, b) => a.x + a.y - (b.x + b.y));
     const halfW = this.tileWidth / 2;
     const halfH = this.tileHeight / 2;
-    const isDarkMode = this.ambience === 'night' || this.ambience === 'rain_night';
+    const isDarkMode =
+      this.ambience === 'night' ||
+      this.ambience === 'rain_night' ||
+      this.ambience === 'aurora_night';
 
     for (const tile of sorted) {
       const def = TERRARIUM_CONFIG.facilities[tile.facilityId];
@@ -459,29 +469,62 @@ export class IsoTerrariumGrid {
     const count =
       this.ambience === 'rain_night'
         ? 36
-        : this.ambience === 'night' || this.hasStarlightFrame
-          ? 20
-          : this.ambience === 'dusk'
-            ? 10
-            : 0;
+        : this.ambience === 'aurora_night'
+          ? 28
+          : this.ambience === 'misty_dawn'
+            ? 24
+            : this.ambience === 'night' || this.hasStarlightFrame
+              ? 20
+              : this.ambience === 'dusk'
+                ? 10
+                : 0;
 
-    this.particles = Array.from({ length: count }, () => ({
+    this.particles = Array.from({ length: count }, (_, idx) => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vx: this.ambience === 'rain_night' ? -1.4 : (Math.random() - 0.5) * 0.35,
-      vy: this.ambience === 'rain_night' ? 6.5 + Math.random() * 2.5 : -0.25 - Math.random() * 0.25,
-      size: this.ambience === 'rain_night' ? 9 : 2 + Math.random() * 1.8,
-      phase: Math.random() * Math.PI * 2
+      vx:
+        this.ambience === 'rain_night'
+          ? -1.4
+          : this.ambience === 'misty_dawn'
+            ? 0.25 + Math.random() * 0.2
+            : (Math.random() - 0.5) * 0.35,
+      vy:
+        this.ambience === 'rain_night'
+          ? 6.5 + Math.random() * 2.5
+          : this.ambience === 'misty_dawn'
+            ? -0.12 - Math.random() * 0.15
+            : -0.25 - Math.random() * 0.25,
+      size:
+        this.ambience === 'rain_night'
+          ? 9
+          : this.ambience === 'misty_dawn'
+            ? 4 + Math.random() * 5
+            : 2 + Math.random() * 1.8,
+      phase: Math.random() * Math.PI * 2,
+      hue: idx % 2 === 0 ? 'emerald' : 'violet'
     }));
   }
 
   private updateWeather(deltaMs: number): void {
     this.weatherGraphics.clear();
-    if (this.particles.length === 0) return;
-
-    const dt = deltaMs / 16.67;
     const w = this.app.screen.width;
     const h = this.app.screen.height;
+    const dt = deltaMs / 16.67;
+
+    if (this.ambience === 'aurora_night') {
+      this.auroraTime += 0.018 * dt;
+      const waveA = Math.sin(this.auroraTime) * 18;
+      const waveB = Math.cos(this.auroraTime * 0.8) * 16;
+
+      this.weatherGraphics
+        .ellipse(w * 0.38 + waveA, 155, w * 0.42, 34)
+        .fill({ color: 0x34d399, alpha: 0.11 });
+      this.weatherGraphics
+        .ellipse(w * 0.64 + waveB, 178, w * 0.38, 28)
+        .fill({ color: 0xa78bfa, alpha: 0.11 });
+    }
+
+    if (this.particles.length === 0) return;
 
     for (const p of this.particles) {
       p.x += p.vx * dt;
@@ -504,6 +547,15 @@ export class IsoTerrariumGrid {
           .moveTo(p.x, p.y)
           .lineTo(p.x - 2.2, p.y + p.size)
           .stroke({ color: 0x93c5fd, width: 1.2, alpha: 0.35 });
+      } else if (this.ambience === 'misty_dawn') {
+        const pulse = 0.12 + 0.16 * (0.5 + 0.5 * Math.sin(p.phase));
+        this.weatherGraphics
+          .circle(p.x, p.y, p.size)
+          .fill({ color: 0x99f6e4, alpha: pulse });
+      } else if (this.ambience === 'aurora_night') {
+        const pulse = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(p.phase));
+        const color = p.hue === 'emerald' ? 0x6ee7b7 : 0xc4b5fd;
+        this.weatherGraphics.circle(p.x, p.y, p.size).fill({ color, alpha: pulse });
       } else {
         const pulse = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(p.phase));
         this.weatherGraphics

@@ -100,7 +100,14 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     }
   }
 
-  const validAmbiences: AmbienceMode[] = ['day', 'dusk', 'night', 'rain_night'];
+  const validAmbiences: AmbienceMode[] = [
+    'day',
+    'dusk',
+    'misty_dawn',
+    'night',
+    'rain_night',
+    'aurora_night'
+  ];
   const ambience =
     raw.ambience && validAmbiences.includes(raw.ambience) ? raw.ambience : base.ambience;
 

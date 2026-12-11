@@ -43,6 +43,15 @@ export interface CardEventOutcome {
 
 const CARD_MAP = new Map(TERRARIUM_CONFIG.cards.map((c) => [c.id, c]));
 
+const AMBIENCE_NAME_MAP: Record<AmbienceMode, string> = {
+  day: '晨光日間',
+  dusk: '暮色黃昏',
+  misty_dawn: '霧靄晨曦',
+  night: '星夜靜謐',
+  rain_night: '雨夜微光',
+  aurora_night: '極光夜空'
+};
+
 export function countUnlockedCards(cardsState: Record<string, CardProgressState>): number {
   return TERRARIUM_CONFIG.cards.reduce((count, card) => {
     return count + (cardsState[card.id]?.unlocked ? 1 : 0);
@@ -86,7 +95,8 @@ export function checkCardConditions(
 
   if (trigger.requiredAmbience && trigger.requiredAmbience.length > 0) {
     if (!trigger.requiredAmbience.includes(ctx.ambience)) {
-      unmetReasons.push(`需處於指定氛圍：${trigger.requiredAmbience.join(' / ')}`);
+      const names = trigger.requiredAmbience.map((m) => AMBIENCE_NAME_MAP[m] ?? m);
+      unmetReasons.push(`需處於指定氛圍：${names.join(' / ')}`);
     }
   }
 

@@ -1,5 +1,11 @@
 export type Rarity = 'N' | 'R' | 'SR' | 'SSR';
-export type AmbienceMode = 'day' | 'dusk' | 'night' | 'rain_night';
+export type AmbienceMode =
+  | 'day'
+  | 'dusk'
+  | 'night'
+  | 'rain_night'
+  | 'misty_dawn'
+  | 'aurora_night';
 export type FacilityCategory = 'water' | 'flora' | 'light' | 'sanctuary';
 
 export interface EnvironmentStats {
@@ -159,7 +165,16 @@ export const TERRARIUM_CONFIG = {
     {
       id: 'album_tundra',
       title: '苔原微光',
-      cardIds: ['frog_rain', 'moss_stone', 'water_strider', 'dewdrop_sprite'],
+      cardIds: [
+        'frog_rain',
+        'moss_stone',
+        'water_strider',
+        'dewdrop_sprite',
+        'tundra_water_nymph',
+        'frost_crystal_fairy',
+        'mist_brook_singer',
+        'springheart_spirit'
+      ],
       completionReward: {
         type: 'blueprint',
         rewardId: 'bp_glowshroom_cluster',
@@ -172,7 +187,16 @@ export const TERRARIUM_CONFIG = {
     {
       id: 'album_forest',
       title: '林間絮語',
-      cardIds: ['red_bellied_squirrel', 'hedgehog', 'tit_bird', 'tree_spirit'],
+      cardIds: [
+        'red_bellied_squirrel',
+        'hedgehog',
+        'tit_bird',
+        'tree_spirit',
+        'leaf_flute_pixie',
+        'flower_crown_sylph',
+        'amber_sap_spirit',
+        'sylvan_flora_deity'
+      ],
       completionReward: {
         type: 'blueprint',
         rewardId: 'bp_hollow_oak_lodge',
@@ -185,7 +209,16 @@ export const TERRARIUM_CONFIG = {
     {
       id: 'album_starlight',
       title: '星夜精靈',
-      cardIds: ['firefly', 'lantern_wisp', 'stardust_moth', 'nightfall_guardian'],
+      cardIds: [
+        'firefly',
+        'lantern_wisp',
+        'stardust_moth',
+        'nightfall_guardian',
+        'stardust_witchlet',
+        'moonshadow_cat_spirit',
+        'aurora_dancer_spirit',
+        'astral_bottle_oracle'
+      ],
       completionReward: {
         type: 'skin',
         rewardId: 'skin_starlight_frame',
@@ -222,7 +255,7 @@ export const TERRARIUM_CONFIG = {
         imageUrl: '/cards/moss_stone.jpg',
         quote: '「靜靜地吸飽露水，時間就會在絨絨的青苔裡慢慢變柔軟。」'
       },
-      trigger: { description: '場上同時有苔原泉眼與草地/灌木，點擊收集 4 次', requiredClicksOrEvents: 4, requiredFacilityIds: ['spring'] },
+      trigger: { description: '場上有苔原泉眼，點擊收集 4 次', requiredClicksOrEvents: 4, requiredFacilityIds: ['spring'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '和諧度上限 +10', modifiers: { harmonyCapBonus: 10 } },
         2: { stars: 2, requiredShards: 2, summary: '和諧度上限 +20', modifiers: { harmonyCapBonus: 20 } },
@@ -238,7 +271,7 @@ export const TERRARIUM_CONFIG = {
         imageUrl: '/cards/water_strider.jpg',
         quote: '「踩在水面的波紋上滑行時，整座微森的天空都會跟著輕輕晃動喔！」'
       },
-      trigger: { description: '水氣 >= 18 且有湧泉石潭（Lv.2）以上，點擊收集 6 次', requiredClicksOrEvents: 6, minStats: { moisture: 18 }, requiredFacilityIds: ['spring'] },
+      trigger: { description: '水氣 >= 18 且有泉水設施，點擊收集 6 次', requiredClicksOrEvents: 6, minStats: { moisture: 18 }, requiredFacilityIds: ['spring'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '訪客刷新率 +8%', modifiers: { visitorSpawnBonus: 0.08 } },
         2: { stars: 2, requiredShards: 2, summary: '訪客刷新率 +16%', modifiers: { visitorSpawnBonus: 0.16 } },
@@ -254,7 +287,7 @@ export const TERRARIUM_CONFIG = {
         imageUrl: '/cards/dewdrop_sprite.jpg',
         quote: '「晨光剛穿過葉尖的時候，水珠最甜也最安靜……你今天也來聽聽草葉醒來的聲音了嗎？」'
       },
-      trigger: { description: '白天氛圍下，水氣 >= 22 且綠意 >= 15，觸發事件 3 次', requiredClicksOrEvents: 3, minStats: { moisture: 22, verdure: 15 }, requiredAmbience: ['day'] },
+      trigger: { description: '白天或霧靄晨曦下，水氣 >= 22 且綠意 >= 15，觸發事件 3 次', requiredClicksOrEvents: 3, minStats: { moisture: 22, verdure: 15 }, requiredAmbience: ['day', 'misty_dawn'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '離線效率 +3%', modifiers: { offlineEfficiencyBonus: 0.03 } },
         2: { stars: 2, requiredShards: 2, summary: '離線效率 +6%', modifiers: { offlineEfficiencyBonus: 0.06 } },
@@ -302,7 +335,7 @@ export const TERRARIUM_CONFIG = {
         imageUrl: '/cards/tit_bird.jpg',
         quote: '「啾啾！枝頭越茂盛，風吹過樹葉的旋律就越清脆呢！」'
       },
-      trigger: { description: '綠意 >= 20 且有枝繁大樹（Lv.2）以上，點擊收集 6 次', requiredClicksOrEvents: 6, minStats: { verdure: 20 }, requiredFacilityIds: ['ancient_tree'] },
+      trigger: { description: '綠意 >= 20 且有古樹設施，點擊收集 6 次', requiredClicksOrEvents: 6, minStats: { verdure: 20 }, requiredFacilityIds: ['ancient_tree'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '全場 BE 產出 +4%', modifiers: { globalBeRateBonus: 0.04 } },
         2: { stars: 2, requiredShards: 2, summary: '全場 BE 產出 +8%', modifiers: { globalBeRateBonus: 0.08 } },
@@ -334,7 +367,7 @@ export const TERRARIUM_CONFIG = {
         imageUrl: '/cards/firefly.jpg',
         quote: '「天色暗下來的時候別怕，我們會提著小小的光點在水邊等你。」'
       },
-      trigger: { description: '夜間或雨夜氛圍下，靈氣 >= 8 且水氣 >= 8，點擊收集 5 次', requiredClicksOrEvents: 5, minStats: { aether: 8, moisture: 8 }, requiredAmbience: ['night', 'rain_night'] },
+      trigger: { description: '夜間、雨夜或極光氛圍下，靈氣 >= 8 且水氣 >= 8，點擊收集 5 次', requiredClicksOrEvents: 5, minStats: { aether: 8, moisture: 8 }, requiredAmbience: ['night', 'rain_night', 'aurora_night'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '靈氣類物件產出 +5%', modifiers: { categoryBeBonus: { light: 0.05 } } },
         2: { stars: 2, requiredShards: 2, summary: '靈氣類物件產出 +10%', modifiers: { categoryBeBonus: { light: 0.10 } } },
@@ -366,7 +399,7 @@ export const TERRARIUM_CONFIG = {
         imageUrl: '/cards/stardust_moth.jpg',
         quote: '「翅膀上落下的不是灰塵，是昨夜星光凝結成的秘密信箋。」'
       },
-      trigger: { description: '夜間氛圍下靈氣 >= 24 且和諧度 >= 60，觸發星光事件 3 次', requiredClicksOrEvents: 3, minStats: { aether: 24, harmony: 60 }, requiredAmbience: ['night', 'rain_night'] },
+      trigger: { description: '夜間、雨夜或極光氛圍下靈氣 >= 24 且和諧度 >= 60，觸發星光事件 3 次', requiredClicksOrEvents: 3, minStats: { aether: 24, harmony: 60 }, requiredAmbience: ['night', 'rain_night', 'aurora_night'] },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '離線效率 +4%', modifiers: { offlineEfficiencyBonus: 0.04 } },
         2: { stars: 2, requiredShards: 2, summary: '離線效率 +8%', modifiers: { offlineEfficiencyBonus: 0.08 } },
@@ -382,11 +415,209 @@ export const TERRARIUM_CONFIG = {
         imageUrl: '/cards/nightfall_guardian.jpg',
         quote: '「這座玻璃瓶裡的小小宇宙，正因為你的每次凝望而閃閃發亮。」'
       },
-      trigger: { description: '至少解鎖 8 張卡片，且夜間靈氣 >= 30、綠意 >= 25、水氣 >= 25', requiredClicksOrEvents: 1, minStats: { aether: 30, verdure: 25, moisture: 25 }, requiredAmbience: ['night', 'rain_night'], minUnlockedCards: 8 },
+      trigger: { description: '至少解鎖 8 張卡片，且夜間/極光下靈氣 >= 30、綠意 >= 25、水氣 >= 25', requiredClicksOrEvents: 1, minStats: { aether: 30, verdure: 25, moisture: 25 }, requiredAmbience: ['night', 'rain_night', 'aurora_night'], minUnlockedCards: 8 },
       starBonuses: {
         1: { stars: 1, requiredShards: 0, summary: '全場 BE +8%，離線效率 +5%', modifiers: { globalBeRateBonus: 0.08, offlineEfficiencyBonus: 0.05 } },
         2: { stars: 2, requiredShards: 2, summary: '全場 BE +15%，離線效率 +8%', modifiers: { globalBeRateBonus: 0.15, offlineEfficiencyBonus: 0.08 } },
-        3: { stars: 3, requiredShards: 4, summary: '全場 BE +25%，離線效率 +12%，解鎖極光夜空氛圍', modifiers: { globalBeRateBonus: 0.25, offlineEfficiencyBonus: 0.12, unlocksAmbience: 'night' } }
+        3: { stars: 3, requiredShards: 4, summary: '全場 BE +25%，離線效率 +12%，解鎖極光夜空氛圍', modifiers: { globalBeRateBonus: 0.25, offlineEfficiencyBonus: 0.12, unlocksAmbience: 'aurora_night' } }
+      }
+    },
+
+    // === 苔原微光 新增 4 張精靈卡 (#13 ~ #16) ===
+    {
+      id: 'tundra_water_nymph', code: '#13', name: '苔原水精靈', albumId: 'album_tundra', rarity: 'R',
+      flavor: {
+        speaker: '苔原水精靈',
+        portraitTag: '💧🌿',
+        accentColor: '#2dd4bf',
+        imageUrl: '/cards/tundra_water_nymph.jpg',
+        quote: '「泉水與青苔呼吸的節奏很輕……只要閉上眼，就能聽見水流在說故事。」'
+      },
+      trigger: { description: '水氣 >= 15，累計點擊氣泡 5 次', requiredClicksOrEvents: 5, minStats: { moisture: 15 } },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '水氣類物件產出 +6%', modifiers: { categoryBeBonus: { water: 0.06 } } },
+        2: { stars: 2, requiredShards: 2, summary: '水氣類物件產出 +12%', modifiers: { categoryBeBonus: { water: 0.12 } } },
+        3: { stars: 3, requiredShards: 4, summary: '水氣類物件產出 +18%，訪客刷新率 +10%', modifiers: { categoryBeBonus: { water: 0.18 }, visitorSpawnBonus: 0.10 } }
+      }
+    },
+    {
+      id: 'frost_crystal_fairy', code: '#14', name: '冰晶小仙子', albumId: 'album_tundra', rarity: 'R',
+      flavor: {
+        speaker: '冰晶小仙子',
+        portraitTag: '❄️🧚',
+        accentColor: '#7dd3fc',
+        imageUrl: '/cards/frost_crystal_fairy.jpg',
+        quote: '「這顆不會融化的小水珠送給你，握在手心裡會涼涼的、很安心喔！」'
+      },
+      trigger: { description: '霧靄晨曦或雨夜氛圍下，水氣 >= 20，點擊收集 5 次', requiredClicksOrEvents: 5, minStats: { moisture: 20 }, requiredAmbience: ['misty_dawn', 'rain_night'] },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '離線效率 +4%', modifiers: { offlineEfficiencyBonus: 0.04 } },
+        2: { stars: 2, requiredShards: 2, summary: '離線效率 +8%', modifiers: { offlineEfficiencyBonus: 0.08 } },
+        3: { stars: 3, requiredShards: 4, summary: '離線效率 +12%，水氣類物件產出 +10%', modifiers: { offlineEfficiencyBonus: 0.12, categoryBeBonus: { water: 0.10 } } }
+      }
+    },
+    {
+      id: 'mist_brook_singer', code: '#15', name: '霧溪歌姬', albumId: 'album_tundra', rarity: 'SR',
+      flavor: {
+        speaker: '霧溪歌姬',
+        portraitTag: '🎶🌊',
+        accentColor: '#38bdf8',
+        imageUrl: '/cards/mist_brook_singer.jpg',
+        quote: '「晨霧還沒散去的時候，我的歌聲會順著溪流傳到整座玻璃瓶的每一個角落。」'
+      },
+      trigger: { description: '霧靄晨曦氛圍下，水氣 >= 26 且和諧度 >= 35，觸發事件 3 次', requiredClicksOrEvents: 3, minStats: { moisture: 26, harmony: 35 }, requiredAmbience: ['misty_dawn'] },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '和諧度上限 +15，明信片機率 +8%', modifiers: { harmonyCapBonus: 15, postcardChanceBonus: 0.08 } },
+        2: { stars: 2, requiredShards: 2, summary: '和諧度上限 +25，明信片機率 +15%', modifiers: { harmonyCapBonus: 25, postcardChanceBonus: 0.15 } },
+        3: { stars: 3, requiredShards: 4, summary: '和諧度上限 +40，明信片機率 +22%', modifiers: { harmonyCapBonus: 40, postcardChanceBonus: 0.22 } }
+      }
+    },
+    {
+      id: 'springheart_spirit', code: '#16', name: '泉心聖靈', albumId: 'album_tundra', rarity: 'SSR',
+      flavor: {
+        speaker: '泉心聖靈',
+        portraitTag: '💠👑',
+        accentColor: '#06b6d4',
+        imageUrl: '/cards/springheart_spirit.jpg',
+        quote: '「清澈的水源映照著你溫柔的目光……願這座微森永遠保有最初的純淨。」'
+      },
+      trigger: { description: '至少解鎖 10 張卡片，且水氣 >= 35、和諧度 >= 55', requiredClicksOrEvents: 1, minStats: { moisture: 35, harmony: 55 }, minUnlockedCards: 10 },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '水氣類 +15%，全場 BE +6%', modifiers: { categoryBeBonus: { water: 0.15 }, globalBeRateBonus: 0.06 } },
+        2: { stars: 2, requiredShards: 2, summary: '水氣類 +25%，全場 BE +12%', modifiers: { categoryBeBonus: { water: 0.25 }, globalBeRateBonus: 0.12 } },
+        3: { stars: 3, requiredShards: 4, summary: '水氣類 +35%，全場 BE +20%', modifiers: { categoryBeBonus: { water: 0.35 }, globalBeRateBonus: 0.20 } }
+      }
+    },
+
+    // === 林間絮語 新增 4 張精靈卡 (#17 ~ #20) ===
+    {
+      id: 'leaf_flute_pixie', code: '#17', name: '葉笛精靈', albumId: 'album_forest', rarity: 'R',
+      flavor: {
+        speaker: '葉笛精靈',
+        portraitTag: '🍃🎶',
+        accentColor: '#4ade80',
+        imageUrl: '/cards/leaf_flute_pixie.jpg',
+        quote: '「這片嫩葉吹出來的音符，連最害羞的林間小精靈都會忍不住探頭呢！」'
+      },
+      trigger: { description: '綠意 >= 16，累計點擊氣泡 5 次', requiredClicksOrEvents: 5, minStats: { verdure: 16 } },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '綠意類物件產出 +6%', modifiers: { categoryBeBonus: { flora: 0.06 } } },
+        2: { stars: 2, requiredShards: 2, summary: '綠意類物件產出 +12%', modifiers: { categoryBeBonus: { flora: 0.12 } } },
+        3: { stars: 3, requiredShards: 4, summary: '綠意類物件產出 +18%，全場 BE 產出 +5%', modifiers: { categoryBeBonus: { flora: 0.18 }, globalBeRateBonus: 0.05 } }
+      }
+    },
+    {
+      id: 'flower_crown_sylph', code: '#18', name: '花冠小妖精', albumId: 'album_forest', rarity: 'R',
+      flavor: {
+        speaker: '花冠小妖精',
+        portraitTag: '🌼🧚',
+        accentColor: '#a3e635',
+        imageUrl: '/cards/flower_crown_sylph.jpg',
+        quote: '「今天編的花環特別香，偷偷戴在古樹的樹枝上，應該不會被發現吧？」'
+      },
+      trigger: { description: '白天或霧靄晨曦氛圍下，綠意 >= 22，點擊收集 5 次', requiredClicksOrEvents: 5, minStats: { verdure: 22 }, requiredAmbience: ['day', 'misty_dawn'] },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '升級費用折扣 4%', modifiers: { upgradeCostDiscount: 0.04 } },
+        2: { stars: 2, requiredShards: 2, summary: '升級費用折扣 8%', modifiers: { upgradeCostDiscount: 0.08 } },
+        3: { stars: 3, requiredShards: 4, summary: '升級費用折扣 12%，綠意類產出 +10%', modifiers: { upgradeCostDiscount: 0.12, categoryBeBonus: { flora: 0.10 } } }
+      }
+    },
+    {
+      id: 'amber_sap_spirit', code: '#19', name: '琥珀樹脂使者', albumId: 'album_forest', rarity: 'SR',
+      flavor: {
+        speaker: '琥珀樹脂使者',
+        portraitTag: '🍯🌳',
+        accentColor: '#f59e0b',
+        imageUrl: '/cards/amber_sap_spirit.jpg',
+        quote: '「金黃色的樹汁把陽光都封存起來了，就算在黃昏裡也能散發暖意。」'
+      },
+      trigger: { description: '暮色黃昏氛圍下，綠意 >= 28 且和諧度 >= 40，觸發事件 3 次', requiredClicksOrEvents: 3, minStats: { verdure: 28, harmony: 40 }, requiredAmbience: ['dusk'] },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '離線收益上限 +3 小時', modifiers: { offlineCapBonusHours: 3 } },
+        2: { stars: 2, requiredShards: 2, summary: '離線收益上限 +6 小時', modifiers: { offlineCapBonusHours: 6 } },
+        3: { stars: 3, requiredShards: 4, summary: '離線收益上限 +10 小時，全場 BE +8%', modifiers: { offlineCapBonusHours: 10, globalBeRateBonus: 0.08 } }
+      }
+    },
+    {
+      id: 'sylvan_flora_deity', code: '#20', name: '森羅花神', albumId: 'album_forest', rarity: 'SSR',
+      flavor: {
+        speaker: '森羅花神',
+        portraitTag: '🌸👑',
+        accentColor: '#22c55e',
+        imageUrl: '/cards/sylvan_flora_deity.jpg',
+        quote: '「萬千花葉因你的耐心而綻放……整片森林的呼吸，此刻正與你同頻。」'
+      },
+      trigger: { description: '至少解鎖 10 張卡片，且綠意 >= 36、和諧度 >= 55', requiredClicksOrEvents: 1, minStats: { verdure: 36, harmony: 55 }, minUnlockedCards: 10 },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '綠意類 +15%，全場 BE +6%', modifiers: { categoryBeBonus: { flora: 0.15 }, globalBeRateBonus: 0.06 } },
+        2: { stars: 2, requiredShards: 2, summary: '綠意類 +25%，全場 BE +12%', modifiers: { categoryBeBonus: { flora: 0.25 }, globalBeRateBonus: 0.12 } },
+        3: { stars: 3, requiredShards: 4, summary: '綠意類 +35%，全場 BE +20%', modifiers: { categoryBeBonus: { flora: 0.35 }, globalBeRateBonus: 0.20 } }
+      }
+    },
+
+    // === 星夜精靈 新增 4 張精靈卡 (#21 ~ #24) ===
+    {
+      id: 'stardust_witchlet', code: '#21', name: '星屑小魔女', albumId: 'album_starlight', rarity: 'R',
+      flavor: {
+        speaker: '星屑小魔女',
+        portraitTag: '🧙‍♀️✨',
+        accentColor: '#818cf8',
+        imageUrl: '/cards/stardust_witchlet.jpg',
+        quote: '「咳咳、我才沒有迷路呢！只是順便來幫你的燈籠加一點點星塵魔法而已！」'
+      },
+      trigger: { description: '星夜或極光氛圍下，靈氣 >= 14，點擊收集 5 次', requiredClicksOrEvents: 5, minStats: { aether: 14 }, requiredAmbience: ['night', 'aurora_night'] },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '靈氣類物件產出 +6%', modifiers: { categoryBeBonus: { light: 0.06 } } },
+        2: { stars: 2, requiredShards: 2, summary: '靈氣類物件產出 +12%', modifiers: { categoryBeBonus: { light: 0.12 } } },
+        3: { stars: 3, requiredShards: 4, summary: '靈氣類物件產出 +18%，訪客刷新率 +10%', modifiers: { categoryBeBonus: { light: 0.18 }, visitorSpawnBonus: 0.10 } }
+      }
+    },
+    {
+      id: 'moonshadow_cat_spirit', code: '#22', name: '月影貓靈', albumId: 'album_starlight', rarity: 'R',
+      flavor: {
+        speaker: '月影貓靈',
+        portraitTag: '🐱🌙',
+        accentColor: '#a78bfa',
+        imageUrl: '/cards/moonshadow_cat_spirit.jpg',
+        quote: '「喵……月亮升起來之後，這座玻璃瓶裡最安靜的屋頂歸我巡邏喔。」'
+      },
+      trigger: { description: '星夜或極光氛圍下，靈氣 >= 18 且和諧度 >= 30，點擊收集 5 次', requiredClicksOrEvents: 5, minStats: { aether: 18, harmony: 30 }, requiredAmbience: ['night', 'aurora_night'] },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '明信片掉落機率 +10%', modifiers: { postcardChanceBonus: 0.10 } },
+        2: { stars: 2, requiredShards: 2, summary: '明信片掉落機率 +18%', modifiers: { postcardChanceBonus: 0.18 } },
+        3: { stars: 3, requiredShards: 4, summary: '明信片掉落機率 +28%，每日首登贈 200 BE', modifiers: { postcardChanceBonus: 0.28, dailyLoginBonusBe: 200 } }
+      }
+    },
+    {
+      id: 'aurora_dancer_spirit', code: '#23', name: '極光舞者', albumId: 'album_starlight', rarity: 'SR',
+      flavor: {
+        speaker: '極光舞者',
+        portraitTag: '🌌💃',
+        accentColor: '#34d399',
+        imageUrl: '/cards/aurora_dancer_spirit.jpg',
+        quote: '「當光帶在夜空劃出弧線時，整座瓶中森林都披上了星河的披風。」'
+      },
+      trigger: { description: '星夜或極光氛圍下靈氣 >= 22 且和諧度 >= 55，觸發事件 3 次', requiredClicksOrEvents: 3, minStats: { aether: 22, harmony: 55 }, requiredAmbience: ['night', 'aurora_night'] },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '全場 BE 產出 +6%，離線效率 +4%', modifiers: { globalBeRateBonus: 0.06, offlineEfficiencyBonus: 0.04 } },
+        2: { stars: 2, requiredShards: 2, summary: '全場 BE 產出 +11%，離線效率 +7%', modifiers: { globalBeRateBonus: 0.11, offlineEfficiencyBonus: 0.07 } },
+        3: { stars: 3, requiredShards: 4, summary: '全場 BE 產出 +16%，解鎖極光夜空氛圍', modifiers: { globalBeRateBonus: 0.16, unlocksAmbience: 'aurora_night' } }
+      }
+    },
+    {
+      id: 'astral_bottle_oracle', code: '#24', name: '瓶中星穹使徒', albumId: 'album_starlight', rarity: 'SSR',
+      flavor: {
+        speaker: '瓶中星穹使徒',
+        portraitTag: '🔮🌠',
+        accentColor: '#e879f9',
+        imageUrl: '/cards/astral_bottle_oracle.jpg',
+        quote: '「每一顆落進瓶中的微光，都是你與這座小小世界共同寫下的星象。」'
+      },
+      trigger: { description: '至少解鎖 14 張卡片，且極光夜空下靈氣 >= 32、和諧度 >= 65', requiredClicksOrEvents: 1, minStats: { aether: 32, harmony: 65 }, requiredAmbience: ['aurora_night'], minUnlockedCards: 14 },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '全場 BE +12%，靈氣類 +15%', modifiers: { globalBeRateBonus: 0.12, categoryBeBonus: { light: 0.15 } } },
+        2: { stars: 2, requiredShards: 2, summary: '全場 BE +20%，靈氣類 +25%', modifiers: { globalBeRateBonus: 0.20, categoryBeBonus: { light: 0.25 } } },
+        3: { stars: 3, requiredShards: 4, summary: '全場 BE +30%，靈氣類 +35%', modifiers: { globalBeRateBonus: 0.30, categoryBeBonus: { light: 0.35 } } }
       }
     }
   ] satisfies MemoryCardDefinition[]

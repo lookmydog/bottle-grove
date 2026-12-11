@@ -4,6 +4,10 @@ import {
   EnvironmentStats,
   TERRARIUM_CONFIG
 } from '@/config/terrariumConfig';
+import {
+  ALL_AMBIENCE_MODES,
+  getUnlockedAmbiences
+} from '@/engine/ambienceUnlock';
 import { getCardProgressReport, upgradeCardStar } from '@/engine/cardSystem';
 import {
   FacilityId,
@@ -44,8 +48,10 @@ type DrawerViewMode = 'cards' | 'postcards';
 const AMBIENCE_LABELS: Record<AmbienceMode, string> = {
   day: '☀️ 晨光日間',
   dusk: '🌅 暮色黃昏',
+  misty_dawn: '🌫️ 霧靄晨曦',
   night: '🌙 星夜靜謐',
-  rain_night: '🌧️ 雨夜微光'
+  rain_night: '🌧️ 雨夜微光',
+  aurora_night: '🌌 極光夜空'
 };
 
 export class BottleGroveHud {
@@ -97,6 +103,7 @@ export class BottleGroveHud {
   private claimBtnEl!: HTMLButtonElement;
 
   private latestSave: GameSaveData | null = null;
+  private latestEnvStats: EnvironmentStats = { verdure: 0, moisture: 0, aether: 0, harmony: 0 };
 
   constructor(container: HTMLElement, callbacks: GameHudCallbacks) {
     this.callbacks = callbacks;
@@ -117,9 +124,9 @@ export class BottleGroveHud {
       )
       .join('');
 
-    const ambienceOptions = (Object.keys(AMBIENCE_LABELS) as AmbienceMode[])
-      .map((mode) => `<option value="${mode}">${AMBIENCE_LABELS[mode]}</option>`)
-      .join('');
+    const ambienceOptions = ALL_AMBIENCE_MODES.map(
+      (mode) => `<option value="${mode}">${AMBIENCE_LABELS[mode]}</option>`
+    ).join('');
 
     return `
       <header class="bg-top-bar">
@@ -263,7 +270,19 @@ export class BottleGroveHud {
 
   private bindEvents(): void {
     this.ambienceSelectEl.addEventListener('change', async () => {
-      await this.callbacks.onChangeAmbience(this.ambienceSelectEl.value as AmbienceMode);
+      const nextMode = this.ambienceSelectEl.value as AmbienceMode;
+      if (this.latestSave) {
+        const { unlocked, lockedHints } = getUnlockedAmbiences(
+          this.latestSave.cards,
+          this.latestEnvStats
+        );
+        if (!unlocked.includes(nextMode)) {
+          this.ambienceSelectEl.value = this.latestSave.ambience;
+          this.showToast(`🔒 尚未解鎖：${lockedHints[nextMode] ?? '達成更多生態條件後開放'}`);
+          return;
+        }
+      }
+      await this.callbacks.onChangeAmbience(nextMode);
     });
 
     this.buildBarEl.addEventListener('click', (e) => {
@@ -397,7 +416,7 @@ export class BottleGroveHud {
     }
     this.toastTimer = window.setTimeout(() => {
       this.toastEl.classList.add('is-hidden');
-    }, 2400);
+    }, 2600);
   }
 
   public setInspectedTile(tile: PlacedTile | null): void {
@@ -415,11 +434,19 @@ export class BottleGroveHud {
     canUndo?: boolean;
   }): void {
     this.latestSave = params.save;
+    this.latestEnvStats = params.envStats;
 
     const modifiers = aggregateCardAndAlbumModifiers(params.save.cards);
+    const { unlocked } = getUnlockedAmbiences(params.save.cards, params.envStats);
 
     this.beValueEl.textContent = params.save.resources.bioEssence.toLocaleString();
     this.beRateEl.textContent = `+${params.bePerMinute.toFixed(2)} / 分`;
+
+    for (const opt of Array.from(this.ambienceSelectEl.options)) {
+      const mode = opt.value as AmbienceMode;
+      const isOpen = unlocked.includes(mode);
+      opt.textContent = isOpen ? AMBIENCE_LABELS[mode] : `🔒 ${AMBIENCE_LABELS[mode]}`;
+    }
     this.ambienceSelectEl.value = params.save.ambience;
 
     this.statVerdureEl.textContent = String(params.envStats.verdure);
@@ -558,8 +585,11 @@ export class BottleGroveHud {
       tab.classList.toggle('is-active', tab.dataset.albumId === album.id);
     });
 
-    const isAlbumDone = album.cardIds.every((id) => save.cards[id]?.unlocked);
-    this.albumRewardEl.textContent = `${isAlbumDone ? '✅ 已集滿' : '🎁 套組獎勵'}：${album.completionReward.name} — ${album.completionReward.description}`;
+    const unlockedInAlbum = album.cardIds.filter((id) => save.cards[id]?.unlocked).length;
+    const isAlbumDone = unlockedInAlbum === album.cardIds.length;
+    this.albumRewardEl.textContent = `${
+      isAlbumDone ? '✅ 已集滿' : `🎁 套組進度 (${unlockedInAlbum}/${album.cardIds.length})`
+    }：${album.completionReward.name} — ${album.completionReward.description}`;
 
     const cardsHtml = album.cardIds
       .map((cardId) => {
@@ -659,6 +689,7 @@ export class BottleGroveHud {
     const itemsHtml = POSTCARD_CATALOG.map((pc) => {
       const owned = unlockedSet.has(pc.id);
       const count = counts[pc.id] ?? 0;
+      const hintLabel = pc.ambienceHint === 'any' ? '任意氛圍' : AMBIENCE_LABELS[pc.ambienceHint];
 
       return `
         <article class="bg-card-item ${owned ? 'is-unlocked' : ''}">
@@ -666,7 +697,7 @@ export class BottleGroveHud {
             <span class="bg-card-title">${pc.code} ${owned ? pc.title : '？？？'}</span>
             <span class="bg-rarity-badge">${owned ? `×${count}` : '未收集'}</span>
           </div>
-          <div class="bg-card-desc">${owned ? pc.caption : `線索：於「${pc.ambienceHint}」情境或訪客奇遇中尋獲`}</div>
+          <div class="bg-card-desc">${owned ? pc.caption : `線索：於「${hintLabel}」或訪客奇遇中尋獲`}</div>
           <div class="bg-card-footer">
             <span>永久加成：+${pc.bonusBePerMin.toFixed(2)} BE/分</span>
             <span>${owned ? '已收錄' : '尚未獲得'}</span>
