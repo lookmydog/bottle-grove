@@ -30,6 +30,7 @@
 .bg-workshop-swatch[data-style=stone] { background:#6b7d79; border:2px solid #b4bbb1; }
 .bg-workshop-swatch[data-style=mist] { background:#86bcb2; border:2px solid #d0ece7; }
 .bg-workshop-swatch[data-style=moon] { background:#45446d; border:2px solid #e5c5a8; }
+.bg-workshop-swatch[data-style=amber] { background:#965736; border:2px solid #ffd19b; }
 .bg-workshop-card { margin:10px 0; padding:9px; background:#e5d5b0; color:#29372d; border-radius:12px; }
 .bg-workshop-card img { display:block; width:100%; max-height:220px; object-fit:contain; background:#152c24; border-radius:6px; }
 .bg-workshop-card figcaption { font-size:12px; padding:8px 2px 5px; }

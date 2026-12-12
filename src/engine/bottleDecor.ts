@@ -1,6 +1,7 @@
 export type DecorBottle = 'original' | 'second';
 type Slot = 'base' | 'frame';
 interface Item { id: string; label: string; cost: number }
+interface Ornament extends Item { icon: string; seasonal?: true }
 export interface SceneCard { id: string; bottle: DecorBottle; bottleName: string; takenAt: number; image: string }
 export interface BottleStyling { base: string; frame: string; ornaments: { id: string; x: number; y: number }[]; featuredCardId?: string }
 export interface BottleDecor {
@@ -12,10 +13,16 @@ export const BASES: readonly Item[] = [
   { id: 'none', label: '原始底座', cost: 0 }, { id: 'wood', label: '深色木座', cost: 1200 }, { id: 'stone', label: '青石底座', cost: 2000 }
 ];
 export const FRAMES: readonly Item[] = [
-  { id: 'none', label: '原始瓶框', cost: 0 }, { id: 'mist', label: '霧面瓶框', cost: 1600 }, { id: 'moon', label: '月紋瓶框', cost: 2800 }
+  { id: 'none', label: '原始瓶框', cost: 0 }, { id: 'mist', label: '霧面瓶框', cost: 1600 }, { id: 'moon', label: '月紋瓶框', cost: 2800 },
+  { id: 'amber', label: '琥珀瓶框', cost: 2400 }
 ];
-export const ORNAMENTS: readonly Item[] = [
-  { id: 'step', label: '踏石', cost: 90 }, { id: 'leaf', label: '落葉', cost: 50 }, { id: 'sign', label: '小木牌', cost: 160 }
+export const ORNAMENTS: readonly Ornament[] = [
+  { id: 'step', label: '踏石', cost: 90, icon: '🪨' },
+  { id: 'leaf', label: '落葉', cost: 50, icon: '🍂' },
+  { id: 'sign', label: '小木牌', cost: 160, icon: '🪧' },
+  { id: 'lily_bowl', label: '夏・睡蓮缸', cost: 180, icon: '🪷', seasonal: true },
+  { id: 'persimmon_basket', label: '秋・柿籃', cost: 240, icon: '🧺', seasonal: true },
+  { id: 'frost_twigs', label: '冬・霜枝', cost: 320, icon: '❄️', seasonal: true }
 ];
 export const POSTCARD_COST = 600;
 export const MAX_SCENE_CARDS = 6;
