@@ -21,6 +21,15 @@ export class SkyVisitorLayer extends Container {
     return (this.subject?.alpha ?? 0) > 0.55 ? this.kind : null;
   }
 
+  get globalBirdPoint(): Point | undefined {
+    return this.kind === 'dusk_bird' ? this.subject?.getGlobalPosition() : undefined;
+  }
+
+  get birdHasLanded(): boolean {
+    const t = this.elapsed % 13500;
+    return this.kind === 'dusk_bird' && t >= 2500 && t < 3200 && this.visibleKind === 'dusk_bird';
+  }
+
   constructor() {
     super();
     this.eventMode = 'none';

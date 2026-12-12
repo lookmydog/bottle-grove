@@ -1,3 +1,4 @@
+import { birdRoutineText, planResidentBird } from '@/engine/duskBirdResident';
 import {
   CAT_CARD, isResonanceCard, MOONLIT_SPRING_VOICE, readyResonanceRecipe, RESONANCE_RECIPES,
   RESONANCE_SLOT_LIMIT, type ResonanceCard
@@ -44,6 +45,7 @@ import { getMaxStarArt, type MaxStarArtState } from '@/ui/maxStarArt';
 export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
+  onFindBird: () => void;
   onPlayUiTap?: () => void;
   onCollectNextVisitor: () => void;
   onBuyBottle: () => Promise<void>;
@@ -296,6 +298,12 @@ export class BottleGroveHud {
             <div class="bg-card-list" data-ref="postcardsSection" style="display:none"></div>
             <section class="bg-observations" data-ref="observationSection" aria-label="觀察手札" hidden>
               <p class="bg-observation-intro">小景在瓶裡出現時，手札會自動記下。這不會改變記憶卡的收集進度。</p>
+              <article class="bg-homecoming bg-resident-note" data-ref="residentBirdNote" hidden>
+                <div class="bg-homecoming-kicker">瓶中住戶</div>
+                <h3>🐦 拾光雀的小日子</h3>
+                <p data-ref="residentBirdText"></p>
+                <button type="button" class="bg-album-tab" data-ref="findResidentBird">回瓶景找牠</button>
+              </article>
               ${HOMECOMING_MARKUP}
               ${observationEntries}
             </section>
@@ -420,6 +428,17 @@ export class BottleGroveHud {
   }
 
   private bindEvents(): void {
+    this.rootEl.querySelector('[data-ref="findResidentBird"]')?.addEventListener('click', () => {
+      const save = this.latestSave;
+      if (!save?.duskBirdResident) return;
+      const target = save.duskBirdResident.bottle;
+      if (activeBottleId(save) !== target) {
+        void this.callbacks.onSwitchBottle(target);
+      } else {
+        this.closeDrawerForScene();
+        this.callbacks.onFindBird();
+      }
+    });
     this.collectVisitorBtn.addEventListener('click', () => this.callbacks.onCollectNextVisitor());
     this.originalBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('original'));
     this.secondBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('second'));
@@ -835,6 +854,17 @@ export class BottleGroveHud {
     const setText = (el: Element, value: string) => {
       if (el.textContent !== value) el.textContent = value;
     };
+
+    const residence = save.duskBirdResident;
+    const residentNote = this.observationSectionEl.querySelector<HTMLElement>('[data-ref="residentBirdNote"]')!;
+    residentNote.hidden = !residence;
+    if (residence) {
+      const routine = planResidentBird(residence, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
+      const home = residence.bottle === 'original' ? '原始瓶' : '第二瓶';
+      setText(residentNote.querySelector('[data-ref="residentBirdText"]')!,
+        `住在${home}。` + (routine ? birdRoutineText(routine) : '牠沒有跟過來，回原本那瓶就能看牠。'));
+      setText(residentNote.querySelector('[data-ref="findResidentBird"]')!, routine ? '回瓶景找牠' : '切到' + home);
+    }
 
     for (const note of OBSERVATION_NOTES) {
       const card = this.observationSectionEl.querySelector<HTMLElement>(`[data-observation-kind="${note.kind}"]`)!;
