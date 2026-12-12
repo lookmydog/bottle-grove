@@ -48,6 +48,26 @@ const plates: Record<ObservationKind, Plate> = {
     alt: '拾光雀落在黃昏的古樹旁，嘴裡叼著一片金色落葉。',
     clue: '<path d="M4 19q11-4 20-15m-12 9q-6-2-8 2m11-5q4 1 8-2m-7 5q1 4-1 7" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>'
   },
+  borrowed_glow: {
+    slug: 'borrowed-glow', lockedTitle: '水裡借來的一盞燈',
+    alt: '左右兩瓶各有暮光與晨霧，一點金色燈影出現在晨霧中的泉面。',
+    clue: '<path d="M5 17h18m-15 4h12m-10-9h8V6h-8Zm1-6 3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+  },
+  moonshadow_keepsake: {
+    slug: 'moonshadow-keepsake', lockedTitle: '樹洞門邊的小東西',
+    alt: '日光照著月影貓的樹洞，門邊藏著圓石與一片落葉。',
+    clue: '<path d="M5 19q0-4 4-4t4 4Zm10 0q0-8 9-10-2 9-9 10Zm0 0 6-6" fill="none" stroke="currentColor" stroke-width="1.6"/>'
+  },
+  full_garden_light: {
+    slug: 'full-garden-light', lockedTitle: '從格子之間過去的光',
+    alt: '滿格的微型森林上，水藍與暖金微光沿著相鄰設施流動。',
+    clue: '<path d="m3 16 6 3 6-3-6-3Zm6-7 6 3 6-3-6-3Zm6 9 6 3 6-3-6-3Z" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+  },
+  lantern_fairy: {
+    slug: 'lantern-fairy', lockedTitle: '光裡的薄翅',
+    alt: '穿著小花萼的燈蕊仙子展開半透明翅膀，停在暖金色微光裡。',
+    clue: '<path d="M14 20v-9m0 3q-11-1-10-8 8 0 10 8Zm0 0q11-1 10-8-8 0-10 8Z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14" cy="6" r="1.7" fill="currentColor"/>'
+  },
   aurora_ray: {
     slug: 'aurora-ray', lockedTitle: '兩座泉眼間的星光',
     alt: '透明的星尾鰩游過兩座泉眼，青紫色的尾光灑在水面上。',

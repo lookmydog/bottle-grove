@@ -36,6 +36,7 @@ test('read-only verification handles both bottles and six large photos without I
     takenAt: now, image: 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([255, 216, 255]), Buffer.alloc(50_960), Buffer.from([255, 217])]).toString('base64')
   }));
   const save = { ...initial,
+    moonshadowKeepsakes: { original: { kind: 'leaf', lodge: { x: 2, y: 1 } }, second: { kind: 'stone', lodge: { x: 3, y: 2 } } },
     firstDiscoveryDismissed: true, tiles: [], resources: { bioEssence: 843205 },
     bottlePair: { active: 'second', parked: { tiles: initial.tiles, ambience: 'day' } },
     decor: { cards: photos }, unlockedPostcardIds: ['encounter'],
@@ -45,6 +46,7 @@ test('read-only verification handles both bottles and six large photos without I
   assert.ok(code.length > 500_000);
   const verified = backup.verifySaveBackup(code, now);
   assert.equal(verified.firstDiscoveryDismissed, true);
+  assert.deepEqual(verified.moonshadowKeepsakes, save.moonshadowKeepsakes);
   assert.deepEqual(verified.decor.cards, photos);
   assert.deepEqual(backup.summarizeSaveBackup(verified), {
     savedAt: now, balance: 843205, originalTiles: 3, secondTiles: 0, cards: 1, postcards: 1, photos: 6

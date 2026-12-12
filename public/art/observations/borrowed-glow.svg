@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#1d3854"/><stop offset="1" stop-color="#385c65"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#fff6c1" stop-opacity=".9"/><stop offset="1" stop-color="#ffc77a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="640" height="380" rx="24" fill="url(#sky)"/>
+
+<path d="M0 267Q101 210 198 260T398 251Q524 210 640 259V380H0" fill="#152e38"/>
+<path d="M68 244V121q0-40 47-52V48h72v21q45 13 45 52v123q0 24-24 24H91q-23 0-23-24Z" fill="#403c56" stroke="#ad94ae" stroke-width="3"/>
+<path d="M377 243V130q0-47 47-62V51h75v17q48 15 48 62v114q0 25-25 25H400q-23 0-23-26Z" fill="#4c737b" stroke="#bee4d9" stroke-width="3"/>
+<path d="M86 211q65-38 128 0v36H86Z" fill="#2d4444"/><ellipse cx="465" cy="224" rx="68" ry="22" fill="#223e55"/>
+<g fill="#ebd5a0"><circle cx="123" cy="109" r="2"/><circle cx="202" cy="106" r="2"/><circle cx="195" cy="132" r="2"/></g>
+<ellipse cx="151" cy="177" rx="61" ry="61" fill="url(#light)"/>
+<path d="M151 219V181m-12-26 12-10 12 10v29h-24Z" fill="#f6c887" stroke="#9b633d" stroke-width="3"/>
+<path d="M307 177q33 19 69 0M273 191q46 18 94 1" fill="none" stroke="#f1dfb8" stroke-opacity=".42" stroke-width="2" stroke-dasharray="4 7"/>
+<ellipse cx="464" cy="227" rx="48" ry="24" fill="url(#light)"/>
+<path d="M451 210h25l-3 14-8 7-10-7Z" fill="#f7d49c" opacity=".8"/>
+<path d="M410 224q54 16 108-1m-85 17q26 6 58 0M397 175q51 13 126-6" fill="none" stroke="#bae6da" stroke-width="2" stroke-opacity=".65"/>
+
+<rect x="12" y="12" width="616" height="356" rx="18" fill="none" stroke="#eee3bc" stroke-opacity=".35"/>
+</svg>

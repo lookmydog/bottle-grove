@@ -24,6 +24,7 @@ import {
   getDiscountedCost,
   getFacilityCategoryLabel,
   getFacilitySpec,
+  isFullFacilityLayout,
   isBlueprintFacility
 } from '@/engine/facilityActions';
 import {
@@ -715,6 +716,7 @@ export class BottleGroveHud {
     const statsText = statsEntries.length > 0 ? ` · ${statsEntries.join(' ')}` : '';
     this.inspectorSubEl.textContent = `(${this.inspectedTile.x},${this.inspectedTile.y}) · ${spec.baseBePerMin} BE/分${statsText}`;
 
+    this.moveTileBtnEl.textContent = isFullFacilityLayout(save.tiles, TERRARIUM_CONFIG.gridSize) ? '交換' : '移動';
     if (isBlueprintFacility(this.inspectedTile.facilityId)) {
       this.upgradeTileBtnEl.textContent = '特殊藍圖';
       this.upgradeTileBtnEl.disabled = true;
