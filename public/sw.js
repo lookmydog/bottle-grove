@@ -1,10 +1,13 @@
-const CACHE_VERSION = 'bottle-grove-v0.5.1';
+const CACHE_VERSION = 'bottle-grove-v0.5.1-icon2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/icons/icon-192.png',
-  '/icons/icon-512.png'
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon-180.png',
+  '/icons/grove-icon.svg'
 ];
 
 self.addEventListener('install', (event) => {

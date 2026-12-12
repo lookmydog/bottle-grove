@@ -594,11 +594,14 @@ async function bootstrap() {
   });
 
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    window.addEventListener('load', () => {
+    const registerWorker = () => {
       navigator.serviceWorker.register('/sw.js').catch((err) => {
         console.warn('Service Worker 註冊失敗:', err);
       });
-    });
+    };
+    // Pixi and save initialization can finish after the page's load event.
+    if (document.readyState === 'complete') registerWorker();
+    else window.addEventListener('load', registerWorker, { once: true });
   }
 }
 
