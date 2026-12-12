@@ -39,6 +39,8 @@ import {
   GameSaveData
 } from '@/storage/saveStorage';
 
+import { getMaxStarArt, type MaxStarArtState } from '@/ui/maxStarArt';
+
 export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
@@ -116,6 +118,14 @@ export class BottleGroveHud {
 
   private modalBackdropEl!: HTMLElement;
   private modalArtEl!: HTMLImageElement;
+  private starArtToggleEl!: HTMLButtonElement;
+  private starArtCaptionEl!: HTMLElement;
+  private starArtHintEl!: HTMLElement;
+  private modalStarArt?: {
+    art: Extract<MaxStarArtState, { status: 'ready' }>;
+    original: string;
+    showingAlternate: boolean;
+  };
   private modalTitleEl!: HTMLElement;
   private modalDetailEl!: HTMLElement;
   private modalRewardLabelEl!: HTMLElement;
@@ -300,7 +310,11 @@ export class BottleGroveHud {
 
       <div class="bg-modal-backdrop is-hidden" data-ref="offlineModal">
         <div class="bg-modal-card">
-          <img class="bg-modal-art is-hidden" data-ref="modalArt" alt="記憶卡插畫" />
+          <button type="button" class="bg-album-tab bg-star-art-toggle" data-ref="starArtToggle"
+            aria-controls="bg-modal-card-art" hidden>翻看隱藏立繪</button>
+          <img id="bg-modal-card-art" class="bg-modal-art is-hidden" data-ref="modalArt" alt="記憶卡插畫" />
+          <p class="bg-star-art-caption" data-ref="starArtCaption" hidden></p>
+          <p class="bg-star-art-hint" data-ref="starArtHint" hidden>升到 3 星後可翻看隱藏立繪</p>
           <h2 class="bg-modal-title" data-ref="modalTitle">🌿 微森離線結算</h2>
           <p class="bg-modal-summary" data-ref="modalDetail"></p>
           <div class="bg-modal-reward-box">
@@ -364,6 +378,9 @@ export class BottleGroveHud {
 
     this.modalBackdropEl = q('offlineModal');
     this.modalArtEl = q<HTMLImageElement>('modalArt');
+    this.starArtToggleEl = q<HTMLButtonElement>('starArtToggle');
+    this.starArtCaptionEl = q('starArtCaption');
+    this.starArtHintEl = q('starArtHint');
     this.modalTitleEl = q('modalTitle');
     this.modalDetailEl = q('modalDetail');
     this.modalRewardLabelEl = q('modalRewardLabel');
@@ -503,7 +520,8 @@ export class BottleGroveHud {
             description: card.id === CAT_CARD && this.latestSave.cardResonance?.sawMoonlitSpring
               ? card.flavor.quote + '\n\n泉邊心聲：' + MOONLIT_SPRING_VOICE : card.flavor.quote,
             rewardText: card.starBonuses[currentStars].summary,
-            imageUrl: card.flavor.imageUrl
+            imageUrl: card.flavor.imageUrl,
+            maxStarArt: getMaxStarArt(card.id, this.latestSave.cards[card.id])
           });
         }
         return;
@@ -540,6 +558,18 @@ export class BottleGroveHud {
       } catch (err) {
         this.showToast(err instanceof Error ? err.message : '匯入失敗');
       }
+    });
+
+    this.starArtToggleEl.addEventListener('click', () => {
+      const view = this.modalStarArt;
+      if (!view) return;
+      this.callbacks.onPlayUiTap?.();
+      view.showingAlternate = !view.showingAlternate;
+      this.modalArtEl.src = view.showingAlternate ? view.art.imageUrl : view.original;
+      this.modalArtEl.classList.toggle('is-max-star-art', view.showingAlternate);
+      this.modalArtEl.alt = view.showingAlternate ? view.art.alt : '記憶卡原立繪';
+      this.starArtCaptionEl.hidden = !view.showingAlternate;
+      this.starArtToggleEl.textContent = view.showingAlternate ? '翻回原立繪' : '翻看隱藏立繪';
     });
 
     this.claimBtnEl.addEventListener('click', async () => {
@@ -861,10 +891,16 @@ export class BottleGroveHud {
               </div>`
             : '';
 
+        const maxStarArt = getMaxStarArt(card.id, state);
         const viewFlavorBtnHtml =
           state.unlocked && card.flavor
             ? `<button type="button" class="bg-album-tab" style="flex:0;padding:4px 8px;min-height:28px;font-size:11px" data-view-flavor="${card.id}">心聲卡</button>`
             : '';
+
+        const starArtHint = maxStarArt
+          ? '<div class="bg-card-desc bg-star-art-card-note">' +
+            (maxStarArt.status === 'ready' ? '✦ 心聲卡可翻看隱藏立繪' : '◇ 3 星解鎖隱藏立繪') + '</div>'
+          : '';
 
         const actionHtml = !state.unlocked
           ? `<span>進度 ${state.clicksOrEvents}/${card.trigger.requiredClicksOrEvents}</span>`
@@ -886,6 +922,7 @@ export class BottleGroveHud {
                 <div class="bg-card-desc">${card.trigger.description}</div>
                 ${conditionLine}
                 ${flavorQuoteHtml}
+                ${starArtHint}
                 <div class="bg-card-footer">
                   <span>加成：${bonusSummary}</span>
                   <div style="display:flex;gap:6px;align-items:center">
@@ -942,7 +979,17 @@ export class BottleGroveHud {
     bindPostcardArt(this.postcardsSectionEl);
   }
 
+  private resetMaxStarArt(): void {
+    this.modalStarArt = undefined;
+    this.starArtToggleEl.hidden = true;
+    this.starArtCaptionEl.hidden = true;
+    this.starArtHintEl.hidden = true;
+    this.modalArtEl.classList.remove('is-max-star-art');
+    this.modalArtEl.alt = '記憶卡插畫';
+  }
+
   public showOfflineModal(result: OfflineRewardResult): void {
+    this.resetMaxStarArt();
     this.claimBtnEl.dataset.mode = 'offline';
     this.claimBtnEl.textContent = '收下精華';
     this.modalArtEl.classList.add('is-hidden');
@@ -964,7 +1011,9 @@ export class BottleGroveHud {
     imageUrl?: string;
     focusX?: number;
     focusY?: number;
+    maxStarArt?: MaxStarArtState;
   }): void {
+    this.resetMaxStarArt();
     this.claimBtnEl.dataset.mode = 'unlock';
     this.claimBtnEl.textContent = '太棒了，繼續';
     if (params.imageUrl) {
@@ -973,6 +1022,14 @@ export class BottleGroveHud {
       this.modalArtEl.classList.remove('is-hidden');
     } else {
       this.modalArtEl.classList.add('is-hidden');
+    }
+    if (params.maxStarArt?.status === 'locked') {
+      this.starArtHintEl.hidden = false;
+    } else if (params.maxStarArt?.status === 'ready' && params.imageUrl) {
+      this.modalStarArt = { art: params.maxStarArt, original: params.imageUrl, showingAlternate: false };
+      this.starArtToggleEl.textContent = '翻看隱藏立繪';
+      this.starArtToggleEl.hidden = false;
+      this.starArtCaptionEl.textContent = params.maxStarArt.title;
     }
     this.modalTitleEl.textContent = params.title;
     this.modalRewardLabelEl.textContent = '獲得生態加成';
@@ -983,5 +1040,6 @@ export class BottleGroveHud {
 
   public hideOfflineModal(): void {
     this.modalBackdropEl.classList.add('is-hidden');
+    this.resetMaxStarArt();
   }
 }
