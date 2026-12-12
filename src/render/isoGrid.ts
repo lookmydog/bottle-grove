@@ -1,3 +1,5 @@
+import type { FestivalPlan } from '@/engine/mistFestival';
+import { MistFestivalLayer } from '@/render/mistFestivalLayer';
 import type { BorrowedGlowPlan } from '@/engine/borrowedGlow';
 import { planFullGardenLight, type FullGardenLightPlan } from '@/engine/fullGardenLight';
 import { planMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
@@ -99,6 +101,7 @@ export class IsoTerrariumGrid {
   private readonly onMoonlitSpring?: () => boolean;
   private readonly onMoonshadowArrival?: (gift: MoonshadowKeepsake) => boolean;
   private readonly isWatchingSecrets?: () => boolean;
+  private readonly mistFestival = new MistFestivalLayer();
   private readonly borrowedGlow = new BorrowedGlowLayer();
   private readonly fullGardenLight = new FullGardenLightLayer();
   private readonly moonshadowKeepsake = new MoonshadowKeepsakeLayer();
@@ -173,6 +176,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.skyVisitor);
     this.habitatContainer.eventMode = 'none';
     this.boardContainer.addChild(this.habitatContainer);
+    this.boardContainer.addChild(this.mistFestival);
     this.boardContainer.addChild(this.pairResonance);
     this.boardContainer.addChild(this.borrowedGlow, this.fullGardenLight, this.moonshadowKeepsake);
     this.boardContainer.addChild(this.synergyGraphic);
@@ -193,6 +197,8 @@ export class IsoTerrariumGrid {
       this.skyVisitor.advance(ticker.deltaMS);
       this.pairResonance.advance(ticker.deltaMS);
       this.updateHabitats(ticker.deltaMS);
+      this.mistFestival.update(ticker.deltaMS);
+      this.syncBubbleVisibility();
       this.borrowedGlow.update(ticker.deltaMS);
       this.fullGardenLight.update(ticker.deltaMS);
       this.moonshadowKeepsake.update(ticker.deltaMS);
@@ -256,7 +262,7 @@ export class IsoTerrariumGrid {
 
   public setDecorating(enabled: boolean): void {
     this.decorating = enabled;
-    this.bubblesContainer.visible = !enabled;
+    this.syncBubbleVisibility();
   }
 
   public isMoonshadowHomeLit(): boolean {
@@ -316,6 +322,36 @@ export class IsoTerrariumGrid {
     const position = (x: number, y: number) => this.gridToBoardLocal(x, y);
     this.mossSnail.setScene(planMossSnail(this.tiles, this.ambience, this.gridSize), position);
     this.skyVisitor.setScene(planSkyVisitor(this.tiles, this.ambience, this.gridSize), position);
+  }
+
+  private syncBubbleVisibility(): void {
+    const shouldShow = !this.decorating && !this.mistFestival.visible;
+    if (this.bubblesContainer.visible !== shouldShow) this.bubblesContainer.visible = shouldShow;
+  }
+
+  public getBoardCamera(): GridCoord {
+    return { x: this.boardContainer.x, y: this.boardContainer.y };
+  }
+
+  public setBoardCamera(camera: GridCoord): void {
+    this.boardContainer.position.set(camera.x, camera.y);
+  }
+
+  public playMistFestival(plan: FestivalPlan, frame = false): void {
+    if (frame) {
+      this.centerBoard();
+      const p = this.boardContainer.toGlobal(this.placeScene(plan.focus.x, plan.focus.y));
+      const { width, height } = this.app.screen;
+      this.boardContainer.x += Math.max(45, Math.min(width - 45, p.x)) - p.x;
+      this.boardContainer.y += Math.max(height * 0.36, Math.min(height * 0.73, p.y)) - p.y;
+    }
+    this.mistFestival.play(plan, this.placeScene, this.gridSize);
+    this.syncBubbleVisibility();
+  }
+
+  public clearMistFestival(): void {
+    this.mistFestival.clear();
+    this.syncBubbleVisibility();
   }
 
   public setBorrowedGlow(plan?: BorrowedGlowPlan): void {
@@ -934,6 +970,7 @@ export class IsoTerrariumGrid {
   }
 
   private bubbleAt(screenPoint: { x: number; y: number }): ActiveBubble | undefined {
+    if (!this.bubblesContainer.visible) return;
     // Topmost pill wins if touch areas overlap, just like the display order.
     const { x, y } = this.bubblesContainer.toLocal(screenPoint);
     for (let i = this.bubbleTargets.length - 1; i >= 0; i -= 1) {

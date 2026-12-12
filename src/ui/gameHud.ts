@@ -173,6 +173,10 @@ export class BottleGroveHud {
     this.bindEvents();
   }
 
+  public closeDrawerForScene(): void {
+    this.setDrawerCollapsed(true);
+  }
+
   public isWatchingBottle(): boolean {
     return this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden');
   }

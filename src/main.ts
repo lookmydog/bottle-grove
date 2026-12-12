@@ -1,3 +1,4 @@
+import { applyFestivalAction, planMistFestival, type FestivalAction, type FestivalPlan, type FestivalPoint } from '@/engine/mistFestival';
 import { planBorrowedGlow } from '@/engine/borrowedGlow';
 import { sameMoonshadowKeepsake, visibleMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
 import { planFullGardenLight } from '@/engine/fullGardenLight';
@@ -93,6 +94,8 @@ async function bootstrap() {
   let decorTool: DecorTool = null;
   let pendingMoonlitSpring = false;
   let homecomingArmed = false;
+  let festivalPreview: FestivalPlan | undefined;
+  let preFestivalCamera: { x: number; y: number } | undefined;
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
   const pendingKeepsakes = new Map<BottleId, MoonshadowKeepsake>();
 
@@ -148,7 +151,21 @@ async function bootstrap() {
     }
   };
 
+  const stopFestival = () => {
+    festivalPreview = undefined;
+    grid.clearMistFestival();
+    if (preFestivalCamera) grid.setBoardCamera(preFestivalCamera);
+    preFestivalCamera = undefined;
+    workshop.setFestivalPreview();
+  };
+
+  const playInstalledFestival = (frame = false) => {
+    const setting = save.mistFestival?.bottles[activeBottleId(save)];
+    if (setting?.enabled) grid.playMistFestival(planMistFestival(save.tiles, TERRARIUM_CONFIG.gridSize, setting.anchor), frame);
+  };
+
   const resetBottleView = (restoring = false) => {
+    stopFestival();
     setHomecomingArmed(false);
     pendingMoveSource = null;
     undoStack = [];
@@ -164,10 +181,12 @@ async function bootstrap() {
   };
 
   const refreshWorkshop = (render: boolean) => workshop.update({
-    bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor
+    bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
+    festival: save.mistFestival, tiles: save.tiles, hasSecond: Boolean(save.bottlePair)
   }, render);
 
   const refreshAll = () => {
+    if (festivalPreview && planMistFestival(save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
     if (homecomingArmed && homecomingStage(save, TERRARIUM_CONFIG.gridSize) !== 'ready') {
       setHomecomingArmed(false);
     }
@@ -200,6 +219,43 @@ async function bootstrap() {
       visitorCount: activeBubbles.length,
       canUndo: undoStack.length > 0
     });
+  };
+
+  const switchActiveBottle = exclusive(async (target: BottleId) => {
+    const next = switchBottle(save, target);
+    if (!next) return false;
+    try {
+      save = await saveGameToIndexedDB({ ...next, lastActiveAt: Date.now() });
+    } catch {
+      hud.showToast('切換未完成，請再試一次');
+      return false;
+    }
+    resetBottleView();
+    refreshAll();
+    if (save.ambience === 'dusk') playInstalledFestival();
+    sound.playSoftClick();
+    return true;
+  });
+
+  const editFestival = exclusive(async (action: FestivalAction) => {
+    const result = applyFestivalAction(save.mistFestival, save.resources.bioEssence, activeBottleId(save), save.tiles, action);
+    if (!result) return false;
+    save = await saveGameToIndexedDB({
+      ...backupSnapshot(), mistFestival: result.festival, resources: { ...save.resources, bioEssence: result.balance }
+    });
+    stopFestival();
+    refreshAll();
+    if (action.type === 'buy') sound.playUnlockFanfare();
+    return true;
+  });
+
+  const previewFestival = (anchor?: FestivalPoint) => {
+    hud.closeDrawerForScene();
+    const plan = planMistFestival(save.tiles, TERRARIUM_CONFIG.gridSize, anchor);
+    preFestivalCamera ??= grid.getBoardCamera();
+    festivalPreview = plan;
+    grid.playMistFestival(plan, true);
+    workshop.setFestivalPreview(plan);
   };
 
   const changeDecor = async (action: DecorAction) => {
@@ -308,7 +364,9 @@ async function bootstrap() {
       onChangeAmbience: exclusive(async (ambience) => {
         const previous = save.ambience;
         save = await saveGameToIndexedDB({ ...save, ambience });
+        if (previous !== ambience) stopFestival();
         refreshAll();
+        if (previous !== 'dusk' && ambience === 'dusk') playInstalledFestival();
         if (previous === 'rain_night' && ambience === 'day') {
           grid.showAfterRain(planAfterRain(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
         }
@@ -336,19 +394,7 @@ async function bootstrap() {
         hud.showToast('第二瓶已開啟，原始瓶已保留');
         sound.playUnlockFanfare();
       }),
-      onSwitchBottle: exclusive(async (target) => {
-        const next = switchBottle(save, target);
-        if (!next) return;
-        try {
-          save = await saveGameToIndexedDB({ ...next, lastActiveAt: Date.now() });
-        } catch {
-          hud.showToast('切換未完成，請再試一次');
-          return;
-        }
-        resetBottleView();
-        refreshAll();
-        sound.playSoftClick();
-      }),
+      onSwitchBottle: async (target) => { await switchActiveBottle(target); },
       onUpgradeCard: exclusive(async (cardId) => {
         const result = upgradeCardStar(save, cardId);
         if (!result.ok) return;
@@ -582,6 +628,14 @@ async function bootstrap() {
 
   workshop = new BottleWorkshop(container, {
     edit: exclusive(changeDecor),
+    switchBottle: switchActiveBottle,
+    festivalEdit: editFestival,
+    previewFestival,
+    stopFestivalPreview: stopFestival,
+    replayFestival: () => {
+      hud.closeDrawerForScene();
+      playInstalledFestival(true);
+    },
     setTool: tool => {
       decorTool = tool;
       grid.setDecorating(Boolean(tool));
