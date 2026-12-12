@@ -1,3 +1,4 @@
+import { planResidentBird, type DuskBirdResident } from '@/engine/duskBirdResident';
 import { applyFestivalAction, planMistFestival, type FestivalAction, type FestivalPlan, type FestivalPoint } from '@/engine/mistFestival';
 import { planBorrowedGlow } from '@/engine/borrowedGlow';
 import { sameMoonshadowKeepsake, visibleMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
@@ -93,6 +94,7 @@ async function bootstrap() {
   let workshop!: BottleWorkshop;
   let decorTool: DecorTool = null;
   let pendingMoonlitSpring = false;
+  let pendingBird: DuskBirdResident | undefined;
   let homecomingArmed = false;
   let festivalPreview: FestivalPlan | undefined;
   let preFestivalCamera: { x: number; y: number } | undefined;
@@ -127,19 +129,24 @@ async function bootstrap() {
     const moonshadowKeepsakes = pendingKeepsakes.size > 0
       ? { ...save.moonshadowKeepsakes, ...Object.fromEntries(pendingKeepsakes) }
       : save.moonshadowKeepsakes;
-    return { ...save, observations, cardResonance, moonshadowKeepsakes };
+    return { ...save, observations, cardResonance, moonshadowKeepsakes, duskBirdResident: pendingBird ?? save.duskBirdResident };
   };
 
   const savePendingObservations = async (lastActiveAt?: number) => {
     const pending = [...pendingObservations];
     const keepsakes = [...pendingKeepsakes];
     const heardMoonlitSpring = pendingMoonlitSpring;
-    if (!pending.length && !keepsakes.length && !heardMoonlitSpring && lastActiveAt === undefined) return;
+    const newBird = pendingBird;
+    if (!pending.length && !keepsakes.length && !heardMoonlitSpring && !newBird && lastActiveAt === undefined) return;
     try {
       save = await saveGameToIndexedDB({ ...backupSnapshot(), lastActiveAt: lastActiveAt ?? save.lastActiveAt });
       if (heardMoonlitSpring) {
         pendingMoonlitSpring = false;
         hud.showToast('🌙 月影貓靈留下了一段新心聲');
+      }
+      if (newBird && pendingBird === newBird) {
+        pendingBird = undefined;
+        hud.showToast('🐦 拾光雀住下來了。到觀察手札就能找到牠。');
       }
       for (const [kind] of pending) pendingObservations.delete(kind);
       for (const [bottle, gift] of keepsakes) {
@@ -174,6 +181,7 @@ async function bootstrap() {
     grid.setPreviewPlacement(null);
     grid.clearAfterRain();
     grid.clearBottleSecrets();
+    grid.clearResidentBird();
     grid.clearHabitats();
     grid.setPairResonance();
     hud.setInspectedTile(null);
@@ -184,6 +192,12 @@ async function bootstrap() {
     bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
     festival: save.mistFestival, tiles: save.tiles, hasSecond: Boolean(save.bottlePair)
   }, render);
+
+  const updateResidentBird = () => {
+    const resident = pendingBird ?? save.duskBirdResident;
+    grid.setResidentBird(Boolean(resident),
+      planResidentBird(resident, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize));
+  };
 
   const refreshAll = () => {
     if (festivalPreview && planMistFestival(save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
@@ -199,6 +213,7 @@ async function bootstrap() {
     grid.setAmbience(save.ambience);
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
+    updateResidentBird();
     grid.setBorrowedGlow(planBorrowedGlow(save, TERRARIUM_CONFIG.gridSize));
     const bottle = activeBottleId(save);
     grid.setMoonshadowKeepsake(visibleMoonshadowKeepsake(
@@ -375,6 +390,7 @@ async function bootstrap() {
         }
       }),
       onToggleSound: () => sound.toggleEnabled(),
+      onFindBird: () => grid.findResidentBird(),
       onPlayUiTap: () => sound.playSoftClick(),
       onCollectNextVisitor: () => {
         const next = activeBubbles.find((bubble) => bubble.expiresAt > Date.now());
@@ -450,6 +466,7 @@ async function bootstrap() {
       onRestoreSave: exclusive(async (verified) => {
         save = await restoreVerifiedSave(verified);
         pendingObservations.clear();
+        pendingBird = undefined;
         pendingKeepsakes.clear();
         pendingMoonlitSpring = false;
         resetBottleView(true);
@@ -612,6 +629,11 @@ async function bootstrap() {
       return true;
     },
     isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen(),
+    onDuskBirdSettles: (home) => {
+      if (save.ambience !== 'dusk' || save.duskBirdResident || pendingBird) return;
+      pendingBird = { bottle: activeBottleId(save), home };
+      updateResidentBird();
+    },
     onMoonshadowArrival: (gift) => {
       if (save.ambience !== 'rain_night') return false;
       const bottle = activeBottleId(save);

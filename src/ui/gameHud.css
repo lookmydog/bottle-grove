@@ -965,3 +965,6 @@
 .bg-homecoming h3 { margin: 2px 0; font-size: 15px; }
 .bg-homecoming p { margin: 3px 0; color: #e0ebdf; }
 .bg-homecoming button { margin-top: 5px; min-height: 38px; }
+
+.bg-resident-note[hidden] { display: none; }
+.bg-resident-note { border-color: #86a479; background: linear-gradient(135deg, #2b4738, #283a30); }

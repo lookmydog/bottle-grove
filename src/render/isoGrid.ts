@@ -1,3 +1,5 @@
+import { duskBirdBranch, type BirdPoint, type BirdRoutine } from '@/engine/duskBirdResident';
+import { ResidentBirdLayer } from '@/render/residentBirdLayer';
 import type { FestivalPlan } from '@/engine/mistFestival';
 import { MistFestivalLayer } from '@/render/mistFestivalLayer';
 import type { BorrowedGlowPlan } from '@/engine/borrowedGlow';
@@ -40,6 +42,7 @@ export interface IsoGridOptions {
   onMoonlitSpring?: () => boolean;
   onMoonshadowArrival?: (gift: MoonshadowKeepsake) => boolean;
   isWatchingSecrets?: () => boolean;
+  onDuskBirdSettles?: (tree: BirdPoint) => void;
 }
 
 interface WeatherParticle {
@@ -115,6 +118,11 @@ export class IsoTerrariumGrid {
   private readonly afterRain = new AfterRainLayer();
   private readonly mossSnail = new MossSnailLayer();
   private readonly skyVisitor = new SkyVisitorLayer();
+  private readonly residentBird = new ResidentBirdLayer();
+  private readonly branchBird = new ResidentBirdLayer();
+  private readonly onDuskBirdSettles?: (tree: BirdPoint) => void;
+  private hasResidentBird = false;
+  private birdIntro?: { tree: BirdPoint; branch: boolean; ms: number };
   private readonly pairResonance = new PairResonanceLayer();
   private readonly habitatContainer = new Container();
   private readonly habitatSprites = new Map<string, HabitatSprite>();
@@ -163,6 +171,7 @@ export class IsoTerrariumGrid {
     this.onMoonlitSpring = options.onMoonlitSpring;
     this.onMoonshadowArrival = options.onMoonshadowArrival;
     this.isWatchingSecrets = options.isWatchingSecrets;
+    this.onDuskBirdSettles = options.onDuskBirdSettles;
 
     this.stageContainer.addChild(this.boardContainer);
     this.stageContainer.addChild(this.weatherGraphics);
@@ -181,7 +190,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.borrowedGlow, this.fullGardenLight, this.moonshadowKeepsake);
     this.boardContainer.addChild(this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
-    this.boardContainer.addChild(this.bubblesContainer);
+    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird);
     this.app.stage.addChild(this.stageContainer);
 
     this.drawBaseGrid();
@@ -195,6 +204,9 @@ export class IsoTerrariumGrid {
       this.afterRain.advance(ticker.deltaMS);
       this.mossSnail.advance(ticker.deltaMS);
       this.skyVisitor.advance(ticker.deltaMS);
+      this.residentBird.advance(ticker.deltaMS);
+      this.branchBird.advance(ticker.deltaMS);
+      this.advanceBirdArrival(ticker.deltaMS);
       this.pairResonance.advance(ticker.deltaMS);
       this.updateHabitats(ticker.deltaMS);
       this.mistFestival.update(ticker.deltaMS);
@@ -318,10 +330,62 @@ export class IsoTerrariumGrid {
     this.renderSynergyHints();
   }
 
+  public setResidentBird(hasResident: boolean, routine?: BirdRoutine): void {
+    this.residentBird.setScene(routine, this.placeScene);
+    if (this.hasResidentBird !== hasResident) {
+      this.hasResidentBird = hasResident;
+      this.updateWeatherVisitors();
+    }
+  }
+
+  public clearResidentBird(): void {
+    this.residentBird.clear();
+    this.branchBird.clear();
+    this.birdIntro = undefined;
+  }
+
+  public findResidentBird(): void {
+    const mark = this.residentBird.mark();
+    if (!mark) return;
+    const { x, y } = this.boardContainer.toGlobal(mark);
+    const { width, height } = this.app.screen;
+    this.boardContainer.x += Math.max(35, Math.min(width - 35, x)) - x;
+    this.boardContainer.y += Math.max(height * 0.39, Math.min(height * 0.73, y)) - y;
+  }
+
+  private advanceBirdArrival(delta: number): void {
+    const intro = this.birdIntro;
+    if (!intro || document.hidden) return;
+    if (intro.branch) intro.ms += Math.max(0, Math.min(delta, 50));
+    if (!this.isWatchingSecrets?.()) return;
+    if (intro.branch ? intro.ms > 950 : this.skyVisitor.birdHasLanded) {
+      const p = intro.branch ? this.branchBird.globalBirdPoint : this.skyVisitor.globalBirdPoint;
+      const { width, height } = this.app.screen;
+      if (!p || p.x < 8 || p.x > width - 8 || p.y < 8 || p.y > height - 8) return;
+      this.reportObservation('dusk_bird');
+      this.onDuskBirdSettles?.(intro.tree);
+    }
+  }
+
   private updateWeatherVisitors(): void {
     const position = (x: number, y: number) => this.gridToBoardLocal(x, y);
     this.mossSnail.setScene(planMossSnail(this.tiles, this.ambience, this.gridSize), position);
-    this.skyVisitor.setScene(planSkyVisitor(this.tiles, this.ambience, this.gridSize), position);
+    const scene = planSkyVisitor(this.tiles, this.ambience, this.gridSize);
+    const sky = this.hasResidentBird && scene?.kind === 'dusk_bird' ? null : scene;
+    this.skyVisitor.setScene(sky, position);
+    const classic = sky?.kind === 'dusk_bird' ? sky.tree : undefined;
+    const branch = !this.hasResidentBird && !classic && this.ambience === 'dusk'
+      ? duskBirdBranch(this.tiles, this.gridSize) : undefined;
+    const tree = classic ?? branch;
+    const previous = this.birdIntro;
+    this.birdIntro = tree ? {
+      tree, branch: Boolean(branch), ms: previous && previous.tree.x === tree.x && previous.tree.y === tree.y
+        && previous.branch === Boolean(branch) ? previous.ms : 0
+    } : undefined;
+    this.branchBird.setScene(branch ? {
+      key: `arrival:${branch.x},${branch.y}`, home: branch, rim: false,
+      stops: [{ activity: 'preen', at: branch, ms: 3100 }]
+    } : undefined, position);
   }
 
   private syncBubbleVisibility(): void {
