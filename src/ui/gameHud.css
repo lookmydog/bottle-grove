@@ -893,3 +893,75 @@
   color: #ddd2fb;
   font-style: italic;
 }
+
+.bg-backup-help, .bg-backup-summary p {
+  margin: 0;
+  color: #ccedda;
+  line-height: 1.45;
+}
+.bg-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bg-backup-actions button, .bg-backup-verify button { min-height: 38px; }
+.bg-backup-verify {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #375849;
+  padding-top: 10px;
+}
+.bg-backup-verify input[type="file"] { max-width: 100%; color: #def3e5; }
+.bg-backup-verify input[type="file"]::file-selector-button {
+  padding: 6px 10px;
+  border: 1px solid #597467;
+  border-radius: 7px;
+  background: #2a473a;
+  color: #f4faf6;
+}
+.bg-backup-summary {
+  background: #213e31;
+  border: 1px solid #5b9a78;
+  border-radius: 10px;
+  padding: 9px;
+}
+.bg-backup-summary button { margin-top: 8px; }
+.bg-journey-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 8px;
+  margin-top: 5px;
+  border-radius: 9px;
+  color: #e4f1df;
+  background: #223c31;
+}
+.bg-journey-note[hidden] { display: none; }
+.bg-journey-note p {
+  flex: 1;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.bg-journey-note button { white-space: nowrap; min-height: 36px; }
+.bg-journey-dismiss {
+  padding: 0;
+  width: 34px;
+  flex: 0 0 34px;
+  border: 0;
+  background: transparent;
+  color: #def0de;
+  font-size: 20px;
+  cursor: pointer;
+}
+.bg-homecoming {
+  border: 1px solid #9f8757;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #334034, #28352c);
+  padding: 10px;
+  line-height: 1.5;
+}
+.bg-homecoming-kicker { color: #edd29b; font-size: 11px; letter-spacing: 0.06em; }
+.bg-homecoming h3 { margin: 2px 0; font-size: 15px; }
+.bg-homecoming p { margin: 3px 0; color: #e0ebdf; }
+.bg-homecoming button { margin-top: 5px; min-height: 38px; }

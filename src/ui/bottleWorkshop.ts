@@ -9,7 +9,7 @@ type Snapshot = { bottle: BottleId; balance: number; decor?: BottleDecor };
 interface Options {
   edit: (action: DecorAction) => Promise<boolean | undefined>;
   setTool: (tool: DecorTool) => void;
-  capture: () => SceneCard;
+  capture: (homecoming?: boolean) => SceneCard;
   toast: (message: string) => void;
 }
 
@@ -42,9 +42,11 @@ export class BottleWorkshop {
   private readonly featured = el('button', undefined, 'bg-workshop-feature');
   private readonly featureImage = el('img');
   private readonly featureLabel = el('span');
+  private readonly homecomingButton: HTMLButtonElement;
   private snap!: Snapshot;
   private tab: Tab = 'looks';
   private draft: SceneCard | null = null;
+  private homecomingDraft: SceneCard | null = null;
   private busy = false;
   private notice = '';
 
@@ -58,7 +60,10 @@ export class BottleWorkshop {
     this.featured.hidden = true;
     this.toolRow.hidden = true;
     this.toolRow.append(this.toolLabel, button('完成', () => this.cancelTool()));
-    toolbar.append(this.featured);
+    this.homecomingButton = button('🌙 查看歸家留影', () => this.open('photos'));
+    this.homecomingButton.hidden = true;
+    this.homecomingButton.dataset.ref = 'homecomingPhoto';
+    toolbar.append(this.featured, this.homecomingButton);
     root.querySelector('.bg-bottle-row')?.after(toolbar, this.toolRow);
 
     const header = el('header');
@@ -75,6 +80,7 @@ export class BottleWorkshop {
 
   update(snap: Snapshot, render = true): void {
     this.snap = snap;
+    this.homecomingButton.hidden = this.homecomingDraft?.bottle !== snap.bottle;
     this.balance.textContent = bottleNames[snap.bottle] + ' · ' + money(snap.balance);
     const id = snap.decor?.bottles[snap.bottle]?.featuredCardId;
     const featured = id ? snap.decor?.cards.find(card => card.id === id && card.bottle === snap.bottle) : undefined;
@@ -86,11 +92,19 @@ export class BottleWorkshop {
     if (render && this.dialog.open && !this.busy) this.render();
   }
 
-  resetBottle(): void {
+  resetBottle(clearHomecoming = false): void {
+    if (clearHomecoming) this.homecomingDraft = null;
     this.draft = null;
     this.notice = '';
     this.cancelTool();
     if (this.dialog.open) this.dialog.close();
+  }
+
+  isOpen(): boolean { return this.dialog.open; }
+
+  captureHomecoming(): void {
+    this.homecomingDraft = this.options.capture(true);
+    this.homecomingButton.hidden = false;
   }
 
   cancelTool(): void { this.setTool(null); }
@@ -130,7 +144,13 @@ export class BottleWorkshop {
     this.notice = '';
     try {
       if (await this.options.edit(action)) {
-        if (action.type === 'print') this.draft = null;
+        if (action.type === 'print') {
+          if (this.draft?.id === action.card.id) this.draft = null;
+          if (this.homecomingDraft?.id === action.card.id) {
+            this.homecomingDraft = null;
+            this.homecomingButton.hidden = true;
+          }
+        }
         this.notice = message;
       } else this.notice = '未完成，請確認 BE 或收藏空間後再試。';
     } catch {
@@ -204,15 +224,17 @@ export class BottleWorkshop {
     } else {
       this.content.append(el('p', '照片免費下載；印成明信片才扣 BE。兩瓶共用 ' +
         (decor?.cards.length ?? 0) + '/' + MAX_SCENE_CARDS + ' 張收藏空間。'));
-      if (this.draft) {
-        const card = this.draft;
-        const preview = this.card(card, '這次拍的照片');
+      const homecoming = this.homecomingDraft?.bottle === bottle ? this.homecomingDraft : null;
+      const drafts = [homecoming, this.draft].filter((card): card is SceneCard => Boolean(card));
+      for (const card of drafts) {
+        const preview = this.card(card, card === homecoming ? '月影貓的歸家路 · 樹洞亮了' : '這次拍的照片');
         preview.append(button('免費下載照片', () => saveScenePhoto(card.image, 'bottle-grove-' + card.takenAt + '.jpg')),
           button('印成明信片 · ' + money(POSTCARD_COST),
             () => void this.edit({ type: 'print', card }, '明信片已收藏，可以把它掛到瓶架。'),
             (decor?.cards.length ?? 0) >= MAX_SCENE_CARDS));
         this.content.append(preview);
-      } else this.content.append(el('p', '關閉工坊，看到喜歡的畫面時點「拍照」。'));
+      }
+      if (!drafts.length) this.content.append(el('p', '關閉工坊，看到喜歡的畫面時點「拍照」。'));
       this.content.append(el('h3', bottleNames[bottle] + '的明信片'));
       const mine = decor?.cards.filter(card => card.bottle === bottle) ?? [];
       if (!mine.length) this.content.append(el('p', '這瓶還沒有收藏。'));

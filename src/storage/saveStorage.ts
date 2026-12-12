@@ -19,6 +19,7 @@ export interface GameSaveData {
   savedAt: number;
   lastActiveAt: number;
   lastDailyBonusDate?: string;
+  firstDiscoveryDismissed?: true;
   ambience: AmbienceMode;
   resources: {
     bioEssence: number;
@@ -170,6 +171,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     },
     tiles: validTiles,
     ...(bottlePair ? { bottlePair } : {}),
+    ...(raw.firstDiscoveryDismissed === true ? { firstDiscoveryDismissed: true as const } : {}),
     ...(observations ? { observations } : {}),
     ...(cardResonance ? { cardResonance } : {}),
     ...(decor ? { decor } : {}),
@@ -321,10 +323,11 @@ export function exportSaveToBase64(save: GameSaveData): string {
   return btoa(binary);
 }
 
-export async function importSaveFromBase64(
-  base64Code: string,
-  now = Date.now()
-): Promise<GameSaveData> {
+export const MAX_BACKUP_CHARS = 2_000_000;
+
+/** Verification and preview never write to IndexedDB. A commit requires a separate action. */
+export function verifySaveBackup(base64Code: string, now = Date.now()): GameSaveData {
+  if (base64Code.length > MAX_BACKUP_CHARS) throw new Error('檔案太大，請選擇瓶中微森匯出的備份。');
   const cleaned = base64Code.trim();
   if (!cleaned) {
     throw new Error('存檔碼為空');
@@ -346,10 +349,11 @@ export async function importSaveFromBase64(
   try {
     envelope = JSON.parse(decodedJson) as ExportEnvelope;
   } catch {
-    throw new Error('存檔內容不是合法的 JSON');
+    throw new Error('存檔讀不完整，可能是存檔碼被截斷。請改用原始備份檔。');
   }
 
-  if (envelope?.app !== 'bottle-grove' || !envelope.payload || typeof envelope.checksum !== 'string') {
+  if (envelope?.app !== 'bottle-grove' || !envelope.payload || typeof envelope.payload !== 'object' ||
+      Array.isArray(envelope.payload) || typeof envelope.checksum !== 'string') {
     throw new Error('存檔標頭不符或缺少校驗資訊');
   }
 
@@ -361,11 +365,26 @@ export async function importSaveFromBase64(
     throw new Error('存檔校驗碼不符，資料可能已損毀或遭到修改');
   }
 
-  return saveGameToIndexedDB(
-    {
-      ...normalizedPayload,
-      lastActiveAt: now
-    },
-    now
-  );
+  if (envelope.v !== CURRENT_SCHEMA_VERSION) {
+    throw new Error('這個備份版本不相容，請先更新遊戲。');
+  }
+
+  return normalizedPayload;
+}
+
+export function restoreVerifiedSave(save: GameSaveData, now = Date.now()): Promise<GameSaveData> {
+  return saveGameToIndexedDB({ ...save, lastActiveAt: now }, now);
+}
+
+export function summarizeSaveBackup(save: GameSaveData) {
+  const second = save.bottlePair?.active === 'second';
+  return {
+    savedAt: save.savedAt,
+    balance: save.resources.bioEssence,
+    originalTiles: second ? save.bottlePair!.parked.tiles.length : save.tiles.length,
+    secondTiles: save.bottlePair ? (second ? save.tiles.length : save.bottlePair.parked.tiles.length) : null,
+    cards: Object.values(save.cards).filter(card => card.unlocked).length,
+    postcards: new Set(save.unlockedPostcardIds ?? []).size,
+    photos: save.decor?.cards.length ?? 0
+  };
 }

@@ -35,11 +35,9 @@ import {
   OfflineRewardResult,
   PlacedTile
 } from '@/engine/terrariumCalculator';
-import {
-  exportSaveToBase64,
-  GameSaveData
-} from '@/storage/saveStorage';
-
+import type { GameSaveData } from '@/storage/saveStorage';
+import { bindSaveBackup, SAVE_BACKUP_MARKUP } from '@/ui/saveBackupPanel';
+import { BottleJourneyPanel, FIRST_DISCOVERY_MARKUP, HOMECOMING_MARKUP } from '@/ui/bottleJourneyPanel';
 import { getMaxStarArt, type MaxStarArtState } from '@/ui/maxStarArt';
 
 export interface GameHudCallbacks {
@@ -51,7 +49,10 @@ export interface GameHudCallbacks {
   onSwitchBottle: (target: BottleId) => Promise<void>;
   onToggleResonanceCard: (id: ResonanceCard) => Promise<void>;
   onUpgradeCard: (id: string) => Promise<void>;
-  onImportSave: (code: string) => Promise<boolean | undefined>;
+  onBackupSnapshot: () => GameSaveData;
+  onRestoreSave: (verified: GameSaveData) => Promise<boolean | undefined>;
+  onDismissFirstDiscovery: () => Promise<void | undefined>;
+  onWatchHomecoming: () => Promise<void | undefined>;
   onClaimOfflineReward: () => Promise<void> | void;
   onSelectBuildFacility: (facilityId: FacilityId) => void;
   onUpgradeTile: (tile: PlacedTile) => Promise<void> | void;
@@ -115,7 +116,8 @@ export class BottleGroveHud {
   private cardListEl!: HTMLElement;
   private resonanceSectionEl!: HTMLElement;
   private backupSectionEl!: HTMLElement;
-  private backupInputEl!: HTMLInputElement;
+  private readonly journey: BottleJourneyPanel;
+  private homecomingArmed = false;
 
   private modalBackdropEl!: HTMLElement;
   private modalArtEl!: HTMLImageElement;
@@ -149,6 +151,23 @@ export class BottleGroveHud {
     container.appendChild(this.rootEl);
 
     this.bindElements();
+    this.journey = new BottleJourneyPanel(this.rootEl, TERRARIUM_CONFIG.gridSize, {
+      dismiss: () => void this.callbacks.onDismissFirstDiscovery(),
+      spring: () => this.callbacks.onSelectBuildFacility('spring'),
+      rain: () => void this.callbacks.onChangeAmbience('rain_night'),
+      journal: () => {
+        this.drawerMode = 'observations';
+        this.setDrawerCollapsed(false);
+        this.observationSectionEl.querySelector('[data-observation-kind="frog"]')?.scrollIntoView({ block: 'nearest' });
+        void this.callbacks.onDismissFirstDiscovery();
+      },
+      second: () => void this.callbacks.onSwitchBottle('second'),
+      watch: () => {
+        this.setDrawerCollapsed(true);
+        void this.callbacks.onWatchHomecoming();
+      }
+    });
+    bindSaveBackup(this.backupSectionEl, callbacks.onBackupSnapshot, callbacks.onRestoreSave);
     this.updateSoundButtonState(initialSoundEnabled);
     this.bindEvents();
   }
@@ -225,6 +244,7 @@ export class BottleGroveHud {
           <span class="bg-empty-bottle-hint" data-ref="emptyBottleHint" hidden>選設施，點空格開始</span>
           <button type="button" class="bg-bottle-btn bg-visitor-collect" data-ref="collectVisitor" hidden></button>
         </div>
+        ${FIRST_DISCOVERY_MARKUP}
       </header>
 
       <div class="bg-bottom-dock">
@@ -249,7 +269,7 @@ export class BottleGroveHud {
         </div>
 
         <section class="bg-drawer is-collapsed" data-ref="drawer">
-          <button type="button" class="bg-drawer-handle" data-ref="drawerToggle">
+          <button type="button" class="bg-drawer-handle" data-ref="drawerToggle" aria-expanded="false">
             <span>📖 生態記憶卡冊與存檔</span>
             <span data-ref="drawerCount">0 / ${TERRARIUM_CONFIG.cards.length}</span>
           </button>
@@ -271,6 +291,7 @@ export class BottleGroveHud {
             <div class="bg-card-list" data-ref="postcardsSection" style="display:none"></div>
             <section class="bg-observations" data-ref="observationSection" aria-label="觀察手札" hidden>
               <p class="bg-observation-intro">小景在瓶裡出現時，手札會自動記下。這不會改變記憶卡的收集進度。</p>
+              ${HOMECOMING_MARKUP}
               ${observationEntries}
             </section>
 
@@ -303,15 +324,7 @@ export class BottleGroveHud {
               <p class="bg-resonance-voice" data-ref="resonanceVoice" hidden><strong>月影貓靈・泉邊心聲</strong><br>${MOONLIT_SPRING_VOICE}</p>
             </section>
             <section class="bg-backup-panel" data-ref="backupSection" aria-label="存檔備份" hidden>
-              <button type="button" class="bg-btn-primary" data-ref="exportSaveBtn">匯出存檔碼</button>
-              <p class="bg-backup-status" data-ref="exportStatus" role="status"></p>
-              <textarea class="bg-backup-input bg-backup-output" data-ref="backupOutput"
-                aria-label="已匯出的存檔碼" readonly rows="2" hidden></textarea>
-              <div class="bg-backup-row">
-                <input type="text" class="bg-backup-input" data-ref="backupInput" aria-label="要匯入的存檔碼"
-                  placeholder="貼上存檔碼" autocomplete="off" autocapitalize="off" spellcheck="false" />
-                <button type="button" class="bg-album-tab" data-ref="importSaveBtn">匯入</button>
-              </div>
+              ${SAVE_BACKUP_MARKUP}
             </section>
           </div>
         </section>
@@ -383,7 +396,6 @@ export class BottleGroveHud {
     this.cardListEl = q('cardList');
     this.resonanceSectionEl = q('resonanceSection');
     this.backupSectionEl = q('backupSection');
-    this.backupInputEl = q<HTMLInputElement>('backupInput');
 
     this.modalBackdropEl = q('offlineModal');
     this.modalArtEl = q<HTMLImageElement>('modalArt');
@@ -475,12 +487,7 @@ export class BottleGroveHud {
     // 展開抽屜時捲動歸零
     toggleBtn.addEventListener('click', () => {
       this.callbacks.onPlayUiTap?.();
-      this.isDrawerCollapsed = !this.isDrawerCollapsed;
-      this.drawerEl.classList.toggle('is-collapsed', this.isDrawerCollapsed);
-      if (!this.isDrawerCollapsed && this.latestSave) {
-        this.renderDrawerContent(this.latestSave);
-        this.drawerBodyEl.scrollTop = 0;
-      }
+      this.setDrawerCollapsed(!this.isDrawerCollapsed);
     });
 
     this.resonanceSectionEl.addEventListener('click', async (e) => {
@@ -538,35 +545,6 @@ export class BottleGroveHud {
 
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-upgrade-card]');
       if (btn?.dataset.upgradeCard) await this.callbacks.onUpgradeCard(btn.dataset.upgradeCard);
-    });
-
-    const exportBtn = this.rootEl.querySelector('[data-ref="exportSaveBtn"]') as HTMLButtonElement;
-    const backupOutput = this.rootEl.querySelector<HTMLTextAreaElement>('[data-ref="backupOutput"]')!;
-    const exportStatus = this.rootEl.querySelector<HTMLElement>('[data-ref="exportStatus"]')!;
-    exportBtn.addEventListener('click', async () => {
-      if (!this.latestSave) return;
-      this.callbacks.onPlayUiTap?.();
-      const code = exportSaveToBase64(this.latestSave);
-      backupOutput.value = code;
-      backupOutput.hidden = false;
-      try {
-        await navigator.clipboard.writeText(code);
-        exportStatus.textContent = '已複製存檔碼，可以貼到備忘錄保存。';
-      } catch {
-        exportStatus.textContent = '無法自動複製，請長按下方存檔碼並全選複製。';
-      }
-    });
-
-    const importBtn = this.rootEl.querySelector('[data-ref="importSaveBtn"]') as HTMLButtonElement;
-    importBtn.addEventListener('click', async () => {
-      try {
-        if (await this.callbacks.onImportSave(this.backupInputEl.value)) {
-          this.backupInputEl.value = '';
-          this.showToast('✅ 存檔碼匯入成功');
-        }
-      } catch (err) {
-        this.showToast(err instanceof Error ? err.message : '匯入失敗');
-      }
     });
 
     this.starArtToggleEl.addEventListener('click', () => {
@@ -629,6 +607,7 @@ export class BottleGroveHud {
     const modifiers = aggregateCardAndAlbumModifiers(params.save.cards);
     const { unlocked } = getUnlockedAmbiences(params.save.cards, params.envStats);
 
+    this.journey.updateGuide(params.save);
     const bottle = activeBottleId(params.save);
     this.originalBottleBtn.setAttribute('aria-pressed', String(bottle === 'original'));
     this.secondBottleBtn.setAttribute('aria-pressed', String(bottle === 'second'));
@@ -698,6 +677,23 @@ export class BottleGroveHud {
 
     if (!this.isDrawerCollapsed) {
       this.renderDrawerContent(params.save);
+    }
+  }
+
+  public setHomecomingArmed(armed: boolean): void {
+    this.homecomingArmed = armed;
+    if (!this.isDrawerCollapsed && this.drawerMode === 'observations' && this.latestSave) {
+      this.journey.updateTheme(this.latestSave, armed);
+    }
+  }
+
+  private setDrawerCollapsed(collapsed: boolean): void {
+    this.isDrawerCollapsed = collapsed;
+    this.drawerEl.classList.toggle('is-collapsed', collapsed);
+    this.rootEl.querySelector('[data-ref="drawerToggle"]')?.setAttribute('aria-expanded', String(!collapsed));
+    if (!collapsed && this.latestSave) {
+      this.renderDrawerContent(this.latestSave);
+      this.drawerBodyEl.scrollTop = 0;
     }
   }
 
@@ -776,6 +772,7 @@ export class BottleGroveHud {
     }
     if (isBackup) return;
     if (isObservations) {
+      this.journey.updateTheme(save, this.homecomingArmed);
       this.renderObservations(save);
       return;
     }

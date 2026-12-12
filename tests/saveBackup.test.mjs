@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { before, after, test } from 'node:test';
+import { createServer } from 'vite';
+
+let vite, backup;
+const now = 1_732_000_000_000;
+before(async () => {
+  vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  backup = await vite.ssrLoadModule('/src/storage/saveStorage.ts');
+});
+after(async () => { await vite?.close(); });
+
+const pack = object => Buffer.from(JSON.stringify(object), 'utf8').toString('base64');
+const unpack = code => JSON.parse(Buffer.from(code, 'base64').toString('utf8'));
+function legacyChecksum(payload) {
+  let hash = 2166136261;
+  for (const char of JSON.stringify(payload).split('')) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+test('legacy v1 envelope verifies via original raw checksum and preserves save time', () => {
+  const payload = { schemaVersion: 1, savedAt: now, lastActiveAt: now, ambience: 'day', resources: { bioEssence: 42 }, tiles: [], cards: {} };
+  const code = pack({ app: 'bottle-grove', v: 1, payload, checksum: legacyChecksum(payload) });
+  const save = backup.verifySaveBackup('\ufeff' + code + '\r\n', now + 999);
+  assert.equal(save.savedAt, now);
+  assert.equal(save.resources.bioEssence, 42);
+  assert.equal(save.tiles.length, 0);
+});
+
+test('read-only verification handles both bottles and six large photos without IndexedDB', () => {
+  const initial = backup.createInitialSaveData(now);
+  const photos = Array.from({ length: 6 }, (_, i) => ({
+    id: 'photo-' + i, bottle: i % 2 ? 'original' : 'second', bottleName: i % 2 ? '原始瓶' : '第二瓶',
+    takenAt: now, image: 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([255, 216, 255]), Buffer.alloc(50_960), Buffer.from([255, 217])]).toString('base64')
+  }));
+  const save = { ...initial,
+    firstDiscoveryDismissed: true, tiles: [], resources: { bioEssence: 843205 },
+    bottlePair: { active: 'second', parked: { tiles: initial.tiles, ambience: 'day' } },
+    decor: { cards: photos }, unlockedPostcardIds: ['encounter'],
+    cards: { ...initial.cards, frog_rain: { unlocked: true, stars: 3, shards: 0, clicksOrEvents: 0 } }
+  };
+  const code = backup.exportSaveToBase64(save);
+  assert.ok(code.length > 500_000);
+  const verified = backup.verifySaveBackup(code, now);
+  assert.equal(verified.firstDiscoveryDismissed, true);
+  assert.deepEqual(verified.decor.cards, photos);
+  assert.deepEqual(backup.summarizeSaveBackup(verified), {
+    savedAt: now, balance: 843205, originalTiles: 3, secondTiles: 0, cards: 1, postcards: 1, photos: 6
+  });
+  assert.throws(() => backup.verifySaveBackup(code.slice(0, 10_000)), /截斷/);
+  const changed = unpack(code);
+  changed.payload.resources.bioEssence++;
+  assert.throws(() => backup.verifySaveBackup(pack(changed)), /校驗碼不符/);
+  assert.throws(() => backup.verifySaveBackup('a'.repeat(backup.MAX_BACKUP_CHARS + 1)), /太大/);
+  assert.throws(() => backup.verifySaveBackup(pack({ ...unpack(code), v: 2 })), /版本不相容/);
+});
