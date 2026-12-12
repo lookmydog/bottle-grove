@@ -1,3 +1,6 @@
+import { planBorrowedGlow } from '@/engine/borrowedGlow';
+import { sameMoonshadowKeepsake, visibleMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
+import { planFullGardenLight } from '@/engine/fullGardenLight';
 import { detectPairScene, toggleResonanceCard } from '@/engine/cardResonance';
 import { recordObservations, type ObservationKind, type ObservationRecord } from '@/engine/observationJournal';
 import './ui/gameHud.css';
@@ -5,7 +8,7 @@ import { Application } from 'pixi.js';
 import { TerrariumSoundEngine } from '@/audio/soundEngine';
 import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { recordCardInteraction, upgradeCardStar } from '@/engine/cardSystem';
-import { activeBottleId, buySecondBottle, switchBottle } from '@/engine/bottleSystem';
+import { activeBottleId, buySecondBottle, switchBottle, type BottleId } from '@/engine/bottleSystem';
 import { detectHabitats } from '@/engine/habitatSystem';
 import { homecomingStage } from '@/engine/bottleJourney';
 import { planAfterRain } from '@/engine/afterRain';
@@ -13,6 +16,7 @@ import { applyDailyLoginBonus } from '@/engine/dailyBonus';
 import {
   buildFacilityOnTile,
   FacilityId,
+  isFullFacilityLayout,
   moveFacilityOnTile,
   removeFacilityOnTile,
   upgradeFacilityOnTile
@@ -90,6 +94,7 @@ async function bootstrap() {
   let pendingMoonlitSpring = false;
   let homecomingArmed = false;
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
+  const pendingKeepsakes = new Map<BottleId, MoonshadowKeepsake>();
 
   // Keep bottle swaps, wallet changes and IndexedDB writes from interleaving.
   const exclusive = <Args extends unknown[], Result>(action: (...args: Args) => Promise<Result>) =>
@@ -116,13 +121,17 @@ async function bootstrap() {
     const cardResonance = pendingMoonlitSpring
       ? { ...save.cardResonance, bottles: save.cardResonance?.bottles ?? {}, sawMoonlitSpring: true as const }
       : save.cardResonance;
-    return { ...save, observations, cardResonance };
+    const moonshadowKeepsakes = pendingKeepsakes.size > 0
+      ? { ...save.moonshadowKeepsakes, ...Object.fromEntries(pendingKeepsakes) }
+      : save.moonshadowKeepsakes;
+    return { ...save, observations, cardResonance, moonshadowKeepsakes };
   };
 
   const savePendingObservations = async (lastActiveAt?: number) => {
     const pending = [...pendingObservations];
+    const keepsakes = [...pendingKeepsakes];
     const heardMoonlitSpring = pendingMoonlitSpring;
-    if (!pending.length && !heardMoonlitSpring && lastActiveAt === undefined) return;
+    if (!pending.length && !keepsakes.length && !heardMoonlitSpring && lastActiveAt === undefined) return;
     try {
       save = await saveGameToIndexedDB({ ...backupSnapshot(), lastActiveAt: lastActiveAt ?? save.lastActiveAt });
       if (heardMoonlitSpring) {
@@ -130,6 +139,9 @@ async function bootstrap() {
         hud.showToast('🌙 月影貓靈留下了一段新心聲');
       }
       for (const [kind] of pending) pendingObservations.delete(kind);
+      for (const [bottle, gift] of keepsakes) {
+        if (pendingKeepsakes.get(bottle) === gift) pendingKeepsakes.delete(bottle);
+      }
     } catch (err) {
       // Keep first sightings queued if IndexedDB is temporarily unavailable.
       console.warn('觀察手札未儲存，稍後重試', err);
@@ -144,6 +156,7 @@ async function bootstrap() {
     grid.setSelectedCoord(null);
     grid.setPreviewPlacement(null);
     grid.clearAfterRain();
+    grid.clearBottleSecrets();
     grid.clearHabitats();
     grid.setPairResonance();
     hud.setInspectedTile(null);
@@ -167,6 +180,11 @@ async function bootstrap() {
     grid.setAmbience(save.ambience);
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
+    grid.setBorrowedGlow(planBorrowedGlow(save, TERRARIUM_CONFIG.gridSize));
+    const bottle = activeBottleId(save);
+    grid.setMoonshadowKeepsake(visibleMoonshadowKeepsake(
+      pendingKeepsakes.get(bottle) ?? save.moonshadowKeepsakes?.[bottle], save.tiles, save.ambience
+    ));
     grid.setBottleDecor(save.decor?.bottles[activeBottleId(save)]);
     const slots = save.cardResonance?.bottles[activeBottleId(save)] ?? [];
     grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, slots));
@@ -294,6 +312,9 @@ async function bootstrap() {
         if (previous === 'rain_night' && ambience === 'day') {
           grid.showAfterRain(planAfterRain(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
         }
+        if (previous === 'misty_dawn' && ambience === 'day') {
+          grid.showFullGardenLight(planFullGardenLight(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
+        }
       }),
       onToggleSound: () => sound.toggleEnabled(),
       onPlayUiTap: () => sound.playSoftClick(),
@@ -383,6 +404,7 @@ async function bootstrap() {
       onRestoreSave: exclusive(async (verified) => {
         save = await restoreVerifiedSave(verified);
         pendingObservations.clear();
+        pendingKeepsakes.clear();
         pendingMoonlitSpring = false;
         resetBottleView(true);
         passiveBeAccumulator = 0;
@@ -440,7 +462,9 @@ async function bootstrap() {
         pendingMoveSource = tile;
         hud.setInspectedTile(null);
         const name = TERRARIUM_CONFIG.facilities[tile.facilityId].levels[tile.level].name;
-        hud.showToast(`請點選空白格將「${name}」移過去`);
+        hud.showToast(isFullFacilityLayout(save.tiles, TERRARIUM_CONFIG.gridSize)
+          ? `請點一座設施，與「${name}」交換位置（不扣 BE）`
+          : `請點選空白格將「${name}」移過去`);
       },
       onRemoveTile: exclusive(async (tile: PlacedTile) => {
         const prev = save;
@@ -485,7 +509,9 @@ async function bootstrap() {
         if (await changeDecor(action)) hud.showToast(action.type === 'place' ? '庭園小物已放置。' : '庭園小物已收起。');
         return;
       }
-      if (existingTile) {
+      const swapping = Boolean(pendingMoveSource && existingTile &&
+        isFullFacilityLayout(save.tiles, TERRARIUM_CONFIG.gridSize));
+      if (existingTile && !swapping) {
         pendingMoveSource = null;
         grid.setPreviewPlacement(null);
         sound.playSoftClick();
@@ -510,10 +536,10 @@ async function bootstrap() {
           return;
         }
 
-        undoStack = pushUndoSnapshot(undoStack, prev, moveRes.updatedSave.resources.bioEssence, 'move', '移動設施');
         save = await saveGameToIndexedDB(moveRes.updatedSave);
+        undoStack = pushUndoSnapshot(undoStack, prev, save.resources.bioEssence, 'move', swapping ? '交換設施' : '移動設施');
         sound.playBuildChime();
-        hud.showToast('設施移動完成');
+        hud.showToast(swapping ? '設施已交換，可撤回' : '設施移動完成');
         refreshAll();
         return;
       }
@@ -537,6 +563,14 @@ async function bootstrap() {
       if (save.cardResonance?.sawMoonlitSpring || pendingMoonlitSpring) return true;
       if (!hud.isWatchingBottle()) return false;
       pendingMoonlitSpring = true;
+      return true;
+    },
+    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen(),
+    onMoonshadowArrival: (gift) => {
+      if (save.ambience !== 'rain_night') return false;
+      const bottle = activeBottleId(save);
+      const prior = pendingKeepsakes.get(bottle) ?? save.moonshadowKeepsakes?.[bottle];
+      if (!sameMoonshadowKeepsake(prior, gift)) pendingKeepsakes.set(bottle, gift);
       return true;
     },
     onObservation: (kind) => {

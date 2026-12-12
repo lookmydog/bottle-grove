@@ -1,3 +1,9 @@
+import type { BorrowedGlowPlan } from '@/engine/borrowedGlow';
+import { planFullGardenLight, type FullGardenLightPlan } from '@/engine/fullGardenLight';
+import { planMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
+import { BorrowedGlowLayer } from '@/render/borrowedGlowLayer';
+import { FullGardenLightLayer } from '@/render/fullGardenLightLayer';
+import { MoonshadowKeepsakeLayer } from '@/render/moonshadowKeepsakeLayer';
 import type { MoonshadowResonance, PairScene } from '@/engine/cardResonance';
 import { PairResonanceLayer } from '@/render/pairResonanceLayer';
 import type { ObservationKind } from '@/engine/observationJournal';
@@ -30,6 +36,8 @@ export interface IsoGridOptions {
   onBubbleTap?: (bubble: ActiveBubble) => void;
   onObservation?: (kind: ObservationKind) => void;
   onMoonlitSpring?: () => boolean;
+  onMoonshadowArrival?: (gift: MoonshadowKeepsake) => boolean;
+  isWatchingSecrets?: () => boolean;
 }
 
 interface WeatherParticle {
@@ -70,7 +78,7 @@ interface WalkingCat {
   ripple: Graphics;
   warmth?: Graphics;
   moon?: Graphics;
-  home?: { stops: GridCoord[]; glow: Graphics };
+  home?: { stops: GridCoord[]; glow: Graphics; keepsake?: MoonshadowKeepsake; giftReported: boolean };
 }
 
 interface HabitatSprite {
@@ -89,6 +97,12 @@ export class IsoTerrariumGrid {
   private readonly stageContainer = new Container();
   private readonly boardContainer = new Container();
   private readonly onMoonlitSpring?: () => boolean;
+  private readonly onMoonshadowArrival?: (gift: MoonshadowKeepsake) => boolean;
+  private readonly isWatchingSecrets?: () => boolean;
+  private readonly borrowedGlow = new BorrowedGlowLayer();
+  private readonly fullGardenLight = new FullGardenLightLayer();
+  private readonly moonshadowKeepsake = new MoonshadowKeepsakeLayer();
+  private readonly placeScene = (x: number, y: number) => this.gridToBoardLocal(x, y);
   private reportedMoonlitSpring = false;
   private readonly bottleDecor = new BottleDecorLayer();
   private decorating = false;
@@ -144,6 +158,8 @@ export class IsoTerrariumGrid {
     this.onBubbleTap = options.onBubbleTap;
     this.onObservation = options.onObservation;
     this.onMoonlitSpring = options.onMoonlitSpring;
+    this.onMoonshadowArrival = options.onMoonshadowArrival;
+    this.isWatchingSecrets = options.isWatchingSecrets;
 
     this.stageContainer.addChild(this.boardContainer);
     this.stageContainer.addChild(this.weatherGraphics);
@@ -158,6 +174,7 @@ export class IsoTerrariumGrid {
     this.habitatContainer.eventMode = 'none';
     this.boardContainer.addChild(this.habitatContainer);
     this.boardContainer.addChild(this.pairResonance);
+    this.boardContainer.addChild(this.borrowedGlow, this.fullGardenLight, this.moonshadowKeepsake);
     this.boardContainer.addChild(this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
     this.boardContainer.addChild(this.bubblesContainer);
@@ -176,6 +193,15 @@ export class IsoTerrariumGrid {
       this.skyVisitor.advance(ticker.deltaMS);
       this.pairResonance.advance(ticker.deltaMS);
       this.updateHabitats(ticker.deltaMS);
+      this.borrowedGlow.update(ticker.deltaMS);
+      this.fullGardenLight.update(ticker.deltaMS);
+      this.moonshadowKeepsake.update(ticker.deltaMS);
+      if (this.isWatchingSecrets?.()) {
+        if (this.borrowedGlow.revealed) this.reportObservation('borrowed_glow');
+        if (this.fullGardenLight.waveVisible) this.reportObservation('full_garden_light');
+        if (this.fullGardenLight.fairyVisible) this.reportObservation('lantern_fairy');
+        if (this.moonshadowKeepsake.revealed) this.reportObservation('moonshadow_keepsake');
+      }
       if (this.afterRain.reflectionVisible) this.reportObservation('after_rain_reflection');
       if (this.afterRain.deerVisible) this.reportObservation('dewdrop_deer');
       if (this.mossSnail.snailVisible) this.reportObservation('moss_snail');
@@ -209,6 +235,7 @@ export class IsoTerrariumGrid {
 
   public setAmbience(ambience: AmbienceMode): void {
     if (this.ambience === ambience) return;
+    this.fullGardenLight.clear();
     this.ambience = ambience;
     this.clearAfterRain();
     this.updateWeatherVisitors();
@@ -277,6 +304,9 @@ export class IsoTerrariumGrid {
   public setTiles(tiles: PlacedTile[]): void {
     this.tiles = tiles;
     this.updateWeatherVisitors();
+    if (this.fullGardenLight.hasScene) {
+      this.fullGardenLight.revalidate(planFullGardenLight('misty_dawn', 'day', tiles, this.gridSize));
+    }
     if (this.afterRain.hasPuddles) this.afterRain.revalidate(eligiblePuddles(tiles, this.gridSize));
     this.renderTiles();
     this.renderSynergyHints();
@@ -286,6 +316,24 @@ export class IsoTerrariumGrid {
     const position = (x: number, y: number) => this.gridToBoardLocal(x, y);
     this.mossSnail.setScene(planMossSnail(this.tiles, this.ambience, this.gridSize), position);
     this.skyVisitor.setScene(planSkyVisitor(this.tiles, this.ambience, this.gridSize), position);
+  }
+
+  public setBorrowedGlow(plan?: BorrowedGlowPlan): void {
+    this.borrowedGlow.setScene(plan, this.placeScene);
+  }
+
+  public setMoonshadowKeepsake(gift?: MoonshadowKeepsake): void {
+    this.moonshadowKeepsake.setScene(gift, this.placeScene);
+  }
+
+  public showFullGardenLight(plan?: FullGardenLightPlan): void {
+    this.fullGardenLight.show(plan, this.placeScene);
+  }
+
+  public clearBottleSecrets(): void {
+    this.setBorrowedGlow();
+    this.setMoonshadowKeepsake();
+    this.fullGardenLight.clear();
   }
 
   public showAfterRain(puddles: readonly ReflectionPuddle[]): void {
@@ -453,7 +501,10 @@ export class IsoTerrariumGrid {
         .stroke({ color: 0xae6635, width: 0.7 });
       glow.alpha = 0;
       root.addChild(glow);
-      home = { stops: [stops[stops.length - 1], ...plan.home.path.map(toBoard), doorstep], glow };
+      home = {
+        stops: [stops[stops.length - 1], ...plan.home.path.map(toBoard), doorstep], glow,
+        keepsake: planMoonshadowKeepsake(plan), giftReported: false
+      };
     }
     let warmth: Graphics | undefined;
     if (resonance) {
@@ -504,6 +555,10 @@ export class IsoTerrariumGrid {
       // Light the window just after the cat has disappeared into the doorway.
       walk.home.glow.alpha = Math.max(0, Math.min(1, (atHome - 120) / 400, (windowMs - atHome) / 900));
       if (walk.home.glow.alpha > 0.55) this.reportObservation('moonshadow_home');
+      if (walk.home.glow.alpha > 0.7 && walk.home.keepsake && !walk.home.giftReported &&
+          !document.hidden && this.isWatchingSecrets?.()) {
+        walk.home.giftReported = this.onMoonshadowArrival?.(walk.home.keepsake) ?? false;
+      }
       if (beat >= outingMs) {
         if (beat < activeMs) {
           const homeStep = (beat - outingMs) / stepMs;

@@ -38,10 +38,11 @@ test('bad backup entries are ignored, while valid entries are kept', () => {
 test('journal covers every released encounter and expands old backups without overwriting them', () => {
   const kinds = OBSERVATION_NOTES.map(n => n.kind);
   assert.deepEqual(kinds, ['frog', 'moonshadow_cat', 'moonshadow_walk', 'moonshadow_home',
-    'after_rain_reflection', 'dewdrop_deer', 'moss_snail', 'dusk_bird', 'aurora_ray']);
+    'after_rain_reflection', 'dewdrop_deer', 'moss_snail', 'dusk_bird', 'aurora_ray',
+    'borrowed_glow', 'moonshadow_keepsake', 'full_garden_light', 'lantern_fairy']);
   const old = { frog: { bottle: 'original', firstSeenAt: 1 } };
   const full = recordObservations(old, kinds.map(kind => ({ kind })), 'second', 50);
-  assert.equal(Object.keys(full).length, 9);
+  assert.equal(Object.keys(full).length, kinds.length);
   assert.deepEqual(full.frog, old.frog);
   assert.deepEqual(full.dewdrop_deer, { bottle: 'second', firstSeenAt: 50 });
   assert.deepEqual(normalizeObservations(JSON.parse(JSON.stringify(full))), full);

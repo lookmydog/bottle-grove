@@ -150,6 +150,12 @@ export function upgradeFacilityOnTile(
   return { ok: true, costBe, updatedSave };
 }
 
+export function isFullFacilityLayout(tiles: readonly PlacedTile[], size: number): boolean {
+  return tiles.length === size * size && tiles.every(({ x, y }) =>
+    Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < size && y < size
+  ) && new Set(tiles.map(({ x, y }) => x + y * size)).size === tiles.length;
+}
+
 export function moveFacilityOnTile(
   save: GameSaveData,
   fromCoord: { x: number; y: number },
@@ -159,8 +165,8 @@ export function moveFacilityOnTile(
     return { ok: false, reason: '目標位置與目前相同', updatedSave: save };
   }
 
-  const targetOccupied = save.tiles.some((t) => t.x === toCoord.x && t.y === toCoord.y);
-  if (targetOccupied) {
+  const targetIndex = save.tiles.findIndex((t) => t.x === toCoord.x && t.y === toCoord.y);
+  if (targetIndex !== -1 && !isFullFacilityLayout(save.tiles, TERRARIUM_CONFIG.gridSize)) {
     return { ok: false, reason: '目標格子已有設施', updatedSave: save };
   }
 
@@ -171,6 +177,9 @@ export function moveFacilityOnTile(
 
   const nextTiles = [...save.tiles];
   nextTiles[index] = { ...nextTiles[index], x: toCoord.x, y: toCoord.y };
+  if (targetIndex !== -1) {
+    nextTiles[targetIndex] = { ...nextTiles[targetIndex], x: fromCoord.x, y: fromCoord.y };
+  }
 
   return {
     ok: true,
