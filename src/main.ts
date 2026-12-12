@@ -1,3 +1,4 @@
+import { toggleResonanceCard } from '@/engine/cardResonance';
 import { recordObservations, type ObservationKind, type ObservationRecord } from '@/engine/observationJournal';
 import './ui/gameHud.css';
 import { Application } from 'pixi.js';
@@ -85,6 +86,7 @@ async function bootstrap() {
   let hud!: BottleGroveHud;
   let workshop!: BottleWorkshop;
   let decorTool: DecorTool = null;
+  let pendingMoonlitSpring = false;
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
 
   // Keep bottle swaps, wallet changes and IndexedDB writes from interleaving.
@@ -101,13 +103,21 @@ async function bootstrap() {
 
   const savePendingObservations = async (lastActiveAt?: number) => {
     const pending = [...pendingObservations];
-    if (!pending.length && lastActiveAt === undefined) return;
+    const heardMoonlitSpring = pendingMoonlitSpring;
+    if (!pending.length && !heardMoonlitSpring && lastActiveAt === undefined) return;
     let observations = save.observations;
     for (const [kind, sighting] of pending) {
       observations = recordObservations(observations, [{ kind }], sighting.bottle, sighting.firstSeenAt);
     }
     try {
-      save = await saveGameToIndexedDB({ ...save, observations, lastActiveAt: lastActiveAt ?? save.lastActiveAt });
+      const cardResonance = heardMoonlitSpring
+        ? { ...save.cardResonance, bottles: save.cardResonance?.bottles ?? {}, sawMoonlitSpring: true as const }
+        : save.cardResonance;
+      save = await saveGameToIndexedDB({ ...save, observations, cardResonance, lastActiveAt: lastActiveAt ?? save.lastActiveAt });
+      if (heardMoonlitSpring) {
+        pendingMoonlitSpring = false;
+        hud.showToast('🌙 月影貓靈留下了一段新心聲');
+      }
       for (const [kind] of pending) pendingObservations.delete(kind);
     } catch (err) {
       // Keep first sightings queued if IndexedDB is temporarily unavailable.
@@ -142,7 +152,10 @@ async function bootstrap() {
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
     grid.setBottleDecor(save.decor?.bottles[activeBottleId(save)]);
-    grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize));
+    grid.setHabitats(detectHabitats(
+      save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize,
+      save.cardResonance?.bottles[activeBottleId(save)]
+    ));
     grid.setBubbles(activeBubbles);
     refreshWorkshop(true);
 
@@ -308,9 +321,20 @@ async function bootstrap() {
         sound.playUnlockFanfare();
         hud.showToast(`⭐ 記憶卡已升至 ${result.newStars} 星！`);
       }),
+      onToggleResonanceCard: exclusive(async (id) => {
+        const cardResonance = toggleResonanceCard(save.cardResonance, save.cards, activeBottleId(save), id);
+        if (!cardResonance) return;
+        try {
+          save = await saveGameToIndexedDB({ ...save, cardResonance });
+          refreshAll();
+        } catch {
+          hud.showToast('卡片配置未儲存，請再試一次。');
+        }
+      }),
       onImportSave: exclusive(async (code) => {
         save = await importSaveFromBase64(code);
         pendingObservations.clear();
+        pendingMoonlitSpring = false;
         resetBottleView();
         passiveBeAccumulator = 0;
         refreshAll();
@@ -459,6 +483,12 @@ async function bootstrap() {
       refreshAll();
     }),
     onBubbleTap: collectBubble,
+    onMoonlitSpring: () => {
+      if (save.cardResonance?.sawMoonlitSpring || pendingMoonlitSpring) return true;
+      if (!hud.isWatchingBottle()) return false;
+      pendingMoonlitSpring = true;
+      return true;
+    },
     onObservation: (kind) => {
       if (!save.observations?.[kind] && !pendingObservations.has(kind)) {
         pendingObservations.set(kind, { bottle: activeBottleId(save), firstSeenAt: Date.now() });

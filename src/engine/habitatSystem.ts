@@ -1,3 +1,4 @@
+import { moonshadowResonance, type MoonshadowResonance, type ResonanceCard } from './cardResonance.ts';
 import type { AmbienceMode } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 
@@ -10,13 +11,14 @@ export interface HabitatScene {
   tree: GridPoint;
   feature: GridPoint;
   walk?: MoonshadowWalk;
+  resonance?: MoonshadowResonance;
 }
 
 // Clockwise priority makes a scene stable when multiple matching neighbors exist.
 const NEIGHBORS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 const coordinateKey = ({ x, y }: GridPoint) => `${x},${y}`;
 
-export function detectHabitats(tiles: readonly PlacedTile[], ambience: AmbienceMode, gridSize: number): HabitatScene[] {
+export function detectHabitats(tiles: readonly PlacedTile[], ambience: AmbienceMode, gridSize: number, slots: readonly ResonanceCard[] = []): HabitatScene[] {
   if (ambience !== 'rain_night') return [];
 
   const byCoord = new Map(tiles.map((tile) => [coordinateKey(tile), tile]));
@@ -33,25 +35,29 @@ export function detectHabitats(tiles: readonly PlacedTile[], ambience: AmbienceM
       const match = neighbors.find((neighbor) => neighbor?.facilityId === facilityId);
       if (!match) return;
       const feature = { x: match.x, y: match.y };
+      const resonance = kind === 'moonshadow_cat' ? moonshadowResonance(slots) : undefined;
       scenes.push({
-        id: `${kind}:${coordinateKey(tree)}:${coordinateKey(feature)}`,
+        id: `${kind}:${coordinateKey(tree)}:${coordinateKey(feature)}${resonance ? ':' + resonance : ''}`,
         kind,
         tree,
-        feature
+        feature,
+        ...(resonance ? { resonance } : {})
       });
     };
     addScene('frog', 'spring');
     if (walk && coordinateKey(walk.tree) === coordinateKey(tree)) {
+      const resonance = moonshadowResonance(slots, walk);
       const routeId = walk.path.map(coordinateKey).join(';');
       const homeId = walk.home
         ? `:home:${coordinateKey(walk.home.lodge)}:${walk.home.path.map(coordinateKey).join(';')}`
         : '';
       scenes.push({
-        id: `moonshadow_walk:${coordinateKey(tree)}:${coordinateKey(walk.lantern)}:${routeId}:${walk.springStop}:${walk.spring ? coordinateKey(walk.spring) : ''}${homeId}`,
+        id: `moonshadow_walk:${coordinateKey(tree)}:${coordinateKey(walk.lantern)}:${routeId}:${walk.springStop}:${walk.spring ? coordinateKey(walk.spring) : ''}${homeId}${resonance ? ':' + resonance : ''}`,
         kind: 'moonshadow_cat',
         tree,
         feature: walk.lantern,
-        walk
+        walk,
+        ...(resonance ? { resonance } : {})
       });
     } else {
       addScene('moonshadow_cat', 'lantern');

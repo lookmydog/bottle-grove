@@ -818,3 +818,63 @@
   background: #e6d7b2;
   box-shadow: 0 4px 10px #0c161c77;
 }
+
+.bg-resonance-panel {
+  display: grid;
+  gap: 8px;
+}
+
+.bg-resonance-panel[hidden],
+.bg-resonance-voice[hidden] {
+  display: none;
+}
+
+.bg-resonance-panel p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c6ddd2;
+}
+
+.bg-resonance-heading,
+.bg-resonance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bg-resonance-heading {
+  font-size: 13px;
+  color: #d1fae5;
+}
+
+.bg-resonance-row,
+.bg-resonance-voice {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(110, 231, 183, .08);
+  border: 1px solid rgba(167, 243, 208, .16);
+  font-size: 13px;
+}
+
+.bg-resonance-row small {
+  display: block;
+  margin-top: 4px;
+  color: #c6ddd2;
+}
+
+.bg-resonance-panel button {
+  min-height: 44px;
+  flex: 0 0 auto;
+}
+
+.bg-resonance-row button:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+.bg-resonance-panel .bg-resonance-clue {
+  color: #ddd2fb;
+  font-style: italic;
+}

@@ -1,3 +1,6 @@
+import {
+  CAT_CARD, isResonanceCard, MOONLIT_SPRING_CLUE, MOONLIT_SPRING_VOICE, RESONANCE_CARDS, type ResonanceCard
+} from '@/engine/cardResonance';
 import { bindPostcardArt, postcardArtMarkup } from '@/ui/postcardArt';
 import {
   AmbienceMode,
@@ -45,6 +48,7 @@ export interface GameHudCallbacks {
   onCollectNextVisitor: () => void;
   onBuyBottle: () => Promise<void>;
   onSwitchBottle: (target: BottleId) => Promise<void>;
+  onToggleResonanceCard: (id: ResonanceCard) => Promise<void>;
   onUpgradeCard: (id: string) => Promise<void>;
   onImportSave: (code: string) => Promise<boolean | undefined>;
   onClaimOfflineReward: () => Promise<void> | void;
@@ -55,7 +59,7 @@ export interface GameHudCallbacks {
   onUndo: () => Promise<void> | void;
 }
 
-type DrawerViewMode = 'cards' | 'postcards' | 'observations' | 'backup';
+type DrawerViewMode = 'cards' | 'postcards' | 'observations' | 'backup' | 'resonance';
 
 const AMBIENCE_LABELS: Record<AmbienceMode, string> = {
   day: '☀️ 晨光日間',
@@ -108,6 +112,7 @@ export class BottleGroveHud {
   private albumTabsEl!: HTMLElement;
   private albumRewardEl!: HTMLElement;
   private cardListEl!: HTMLElement;
+  private resonanceSectionEl!: HTMLElement;
   private backupSectionEl!: HTMLElement;
   private backupInputEl!: HTMLInputElement;
 
@@ -145,6 +150,10 @@ export class BottleGroveHud {
     this.bindElements();
     this.updateSoundButtonState(initialSoundEnabled);
     this.bindEvents();
+  }
+
+  public isWatchingBottle(): boolean {
+    return this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden');
   }
 
   private buildTemplate(): string {
@@ -249,6 +258,7 @@ export class BottleGroveHud {
             <button type="button" class="bg-album-tab" data-drawer-mode="observations" aria-pressed="false">
               觀察手札 <span data-ref="observationCount">0/${OBSERVATION_NOTES.length}</span>
             </button>
+            <button type="button" class="bg-album-tab" data-drawer-mode="resonance" aria-pressed="false">卡片入瓶</button>
             <button type="button" class="bg-album-tab" data-drawer-mode="backup" aria-pressed="false">存檔備份</button>
           </div>
           <div class="bg-drawer-body" data-ref="drawerBody">
@@ -263,6 +273,26 @@ export class BottleGroveHud {
               ${observationEntries}
             </section>
 
+            <section class="bg-resonance-panel" data-ref="resonanceSection" aria-label="卡片入瓶" hidden>
+              <div class="bg-resonance-heading">
+                <strong data-ref="resonanceBottle">原始瓶</strong>
+                <span data-ref="resonanceCount">0 / 2</span>
+              </div>
+              <p>把已解鎖的卡放進這個瓶子。隨時免費收回，不影響星等或加成。</p>
+              ${RESONANCE_CARDS.map(id => {
+                const card = TERRARIUM_CONFIG.cards.find(entry => entry.id === id)!;
+                return `
+                  <div class="bg-resonance-row">
+                    <div><strong>${card.name}</strong><small>${id === CAT_CARD ? '雨夜裡，牠會在暖燈邊多待一會兒。' : '和月影貓靈同瓶時，留意牠走過的水邊。'}</small></div>
+                    <button type="button" class="bg-album-tab" data-resonance-id="${id}" aria-pressed="false"
+                      aria-label="${card.name}入瓶">放入</button>
+                  </div>
+                `;
+              }).join('')}
+              <p class="bg-resonance-clue">${MOONLIT_SPRING_CLUE}</p>
+              <p class="bg-resonance-voice" data-ref="resonanceVoice" hidden><strong>月影貓靈・泉邊心聲</strong><br>${MOONLIT_SPRING_VOICE}</p>
+              <button type="button" class="bg-btn-primary" data-ref="watchResonance">回瓶中觀察</button>
+            </section>
             <section class="bg-backup-panel" data-ref="backupSection" aria-label="存檔備份" hidden>
               <button type="button" class="bg-btn-primary" data-ref="exportSaveBtn">匯出存檔碼</button>
               <p class="bg-backup-status" data-ref="exportStatus" role="status"></p>
@@ -342,6 +372,7 @@ export class BottleGroveHud {
     this.albumTabsEl = q('albumTabs');
     this.albumRewardEl = q('albumReward');
     this.cardListEl = q('cardList');
+    this.resonanceSectionEl = q('resonanceSection');
     this.backupSectionEl = q('backupSection');
     this.backupInputEl = q<HTMLInputElement>('backupInput');
 
@@ -443,6 +474,18 @@ export class BottleGroveHud {
       }
     });
 
+    this.resonanceSectionEl.addEventListener('click', async (e) => {
+      const target = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (target?.dataset.ref === 'watchResonance') {
+        toggleBtn.click();
+        return;
+      }
+      const id = target?.dataset.resonanceId;
+      if (!isResonanceCard(id) || target?.disabled) return;
+      this.callbacks.onPlayUiTap?.();
+      await this.callbacks.onToggleResonanceCard(id);
+    });
+
     this.modeSwitchEl.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drawer-mode]');
       if (!btn?.dataset.drawerMode || btn.dataset.drawerMode === this.drawerMode) return;
@@ -474,7 +517,8 @@ export class BottleGroveHud {
           this.showUnlockModal({
             title: `${card.flavor.portraitTag} ${card.flavor.speaker}（${card.code}）`,
             badge: `${card.rarity} · ${'★'.repeat(currentStars)}${'☆'.repeat(3 - currentStars)}`,
-            description: card.flavor.quote,
+            description: card.id === CAT_CARD && this.latestSave.cardResonance?.sawMoonlitSpring
+              ? card.flavor.quote + '\n\n泉邊心聲：' + MOONLIT_SPRING_VOICE : card.flavor.quote,
             rewardText: card.starBonuses[currentStars].summary,
             imageUrl: card.flavor.imageUrl,
             maxStarArt: getMaxStarArt(card.id, this.latestSave.cards[card.id])
@@ -713,9 +757,14 @@ export class BottleGroveHud {
     this.postcardsSectionEl.style.display = isPostcards ? '' : 'none';
     this.observationSectionEl.hidden = !isObservations;
     this.backupSectionEl.hidden = !isBackup;
+    this.resonanceSectionEl.hidden = this.drawerMode !== 'resonance';
     const count = OBSERVATION_NOTES.filter(({ kind }) => Boolean(save.observations?.[kind])).length;
     const countText = `${count}/${OBSERVATION_NOTES.length}`;
     if (this.observationCountEl.textContent !== countText) this.observationCountEl.textContent = countText;
+    if (this.drawerMode === 'resonance') {
+      this.renderResonance(save);
+      return;
+    }
     if (isBackup) return;
     if (isObservations) {
       this.renderObservations(save);
@@ -736,6 +785,26 @@ export class BottleGroveHud {
     } else {
       this.renderAlbumDrawer(save);
     }
+  }
+
+  private renderResonance(save: GameSaveData): void {
+    const bottle = activeBottleId(save);
+    const slots = save.cardResonance?.bottles[bottle] ?? [];
+    const setText = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; };
+    setText(this.resonanceSectionEl.querySelector('[data-ref="resonanceBottle"]')!, bottle === 'original' ? '原始瓶' : '第二瓶');
+    setText(this.resonanceSectionEl.querySelector('[data-ref="resonanceCount"]')!, slots.length + ' / 2');
+    for (const btn of this.resonanceSectionEl.querySelectorAll<HTMLButtonElement>('[data-resonance-id]')) {
+      const id = btn.dataset.resonanceId;
+      if (!isResonanceCard(id)) continue;
+      const unlocked = Boolean(save.cards[id]?.unlocked);
+      const selected = slots.includes(id);
+      btn.disabled = !unlocked;
+      btn.setAttribute('aria-pressed', String(selected));
+      btn.classList.toggle('is-active', selected);
+      setText(btn, !unlocked ? '尚未解鎖' : selected ? '收回' : '放入');
+    }
+    this.resonanceSectionEl.querySelector<HTMLElement>('[data-ref="resonanceVoice"]')!.hidden =
+      !save.cardResonance?.sawMoonlitSpring;
   }
 
   private renderObservations(save: GameSaveData): void {
