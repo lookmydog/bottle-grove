@@ -83,3 +83,32 @@ test('terrain undo refunds only the terrain purchase and cannot recreate spent r
   assert.equal(b.undone, false);
   assert.equal(b.restoredSave.resources.bioEssence, 50);
 });
+
+test('seasonal placements charge their price and round-trip alongside existing garden pieces', () => {
+  const old = success(undefined, 'original', 1000, { type: 'place', id: 'leaf', x: 0, y: 0 });
+  let current = old;
+  const catalog = [['lily_bowl', 180], ['persimmon_basket', 240], ['frost_twigs', 320]];
+  for (const [i, [id, cost]] of catalog.entries()) {
+    const action = { type: 'place', id, x: i + 1, y: 2 };
+    assert.equal(applyDecorAction(current.decor, 'original', cost - 1, action).ok, false);
+    const placed = success(current.decor, 'original', current.balance, action);
+    assert.equal(placed.balance, current.balance - cost);
+    assert.equal(applyDecorAction(placed.decor, 'original', 5000, action).ok, false);
+    current = placed;
+  }
+  assert.equal(current.balance, 210);
+  assert.deepEqual(normalizeDecor(JSON.parse(JSON.stringify(current.decor))), current.decor);
+  assert.deepEqual(current.decor.bottles.original.ornaments.map(x => x.id), ['leaf', ...catalog.map(x => x[0])]);
+  assert.equal(current.decor.bottles.second, undefined);
+});
+
+test('amber frame is bought once and can be applied to either bottle without occupying a cell', () => {
+  const frame = { type: 'style', slot: 'frame', id: 'amber' };
+  assert.equal(applyDecorAction(undefined, 'original', 2399, frame).ok, false);
+  const first = success(undefined, 'original', 2500, frame);
+  const second = success(first.decor, 'second', first.balance, frame);
+  assert.equal(second.balance, 100);
+  assert.deepEqual(second.decor.owned.frame, ['amber']);
+  assert.deepEqual(second.decor.bottles.second, { base: 'none', frame: 'amber', ornaments: [] });
+  assert.deepEqual(normalizeDecor(second.decor), second.decor);
+});

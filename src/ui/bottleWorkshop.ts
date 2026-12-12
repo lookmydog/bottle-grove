@@ -176,19 +176,23 @@ export class BottleWorkshop {
       }
     } else if (this.tab === 'ornaments') {
       this.content.append(el('p', '每放一件才扣 BE。小物不擋散步、倒影或建造；上面有設施時會暫時被蓋住。'));
-      const list = el('div', undefined, 'bg-workshop-items');
-      for (const item of ORNAMENTS) {
-        const chip = el('div', undefined, 'bg-workshop-item');
-        const icon = item.id === 'step' ? '🪨' : item.id === 'leaf' ? '🍂' : '🪧';
-        const b = button('放置 · ' + money(item.cost), () => {
-          this.dialog.close();
-          this.setTool({ type: 'place', id: item.id });
-        });
-        b.dataset.ornament = item.id;
-        chip.append(el('span', icon, 'bg-workshop-swatch'), el('strong', item.label), b);
-        list.append(chip);
+      for (const seasonal of [false, true]) {
+        this.content.append(el('h3', seasonal ? '季節造景（不限天氣）' : '日常小物'));
+        const list = el('div', undefined, 'bg-workshop-items');
+        for (const item of ORNAMENTS.filter(choice => Boolean(choice.seasonal) === seasonal)) {
+          const chip = el('div', undefined, 'bg-workshop-item');
+          const b = button('放置 · ' + money(item.cost), () => {
+            this.dialog.close();
+            this.setTool({ type: 'place', id: item.id });
+          });
+          b.dataset.ornament = item.id;
+          b.setAttribute('aria-label', '放置' + item.label + '，' + money(item.cost));
+          chip.append(el('span', item.icon, 'bg-workshop-swatch'), el('strong', item.label), b);
+          list.append(chip);
+        }
+        this.content.append(list);
       }
-      this.content.append(list, button('收起小物（不退 BE）', () => {
+      this.content.append(button('收起小物（不退 BE）', () => {
         this.dialog.close();
         this.setTool({ type: 'remove' });
       }, !style?.ornaments.length));

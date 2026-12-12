@@ -38,7 +38,7 @@ export class BottleDecorLayer {
       return [project(low, low), project(high, low), project(high, high), project(low, high)];
     };
     if (style.base === 'wood' || style.base === 'stone') this.drawBase(style.base === 'wood', diamond(0.23));
-    if (style.frame === 'mist' || style.frame === 'moon') this.drawFrame(style.frame === 'moon', diamond(0));
+    if (style.frame === 'mist' || style.frame === 'moon' || style.frame === 'amber') this.drawFrame(style.frame, diamond(0));
     for (const { id, x, y } of style.ornaments) this.drawPiece(id, project(x, y));
   }
 
@@ -65,8 +65,11 @@ export class BottleDecorLayer {
     }
   }
 
-  private drawFrame(moon: boolean, points: Point[]): void {
-    const g = this.frameArt, tint = moon ? 0x9d8ed0 : 0x84c9c7, edge = moon ? 0xf2d4a6 : 0xd6fff5;
+  private drawFrame(frame: 'mist' | 'moon' | 'amber', points: Point[]): void {
+    const g = this.frameArt;
+    const [tint, edge] = {
+      mist: [0x84c9c7, 0xd6fff5], moon: [0x9d8ed0, 0xf2d4a6], amber: [0xc4814f, 0xffd197]
+    }[frame];
     g.poly(xy(points)).stroke({ color: tint, width: 8, alpha: 0.26 });
     g.poly(xy(points)).stroke({ color: tint, width: 4.5, alpha: 0.9 });
     g.poly(xy(points)).stroke({ color: edge, width: 1.4, alpha: 0.95 });
@@ -75,10 +78,15 @@ export class BottleDecorLayer {
       line(g, mix(a, b, 0.12), mix(a, b, 0.32), 0xffffff, 0.55, 1.3);
     }
     const { x, y } = down(points[2], -1);
-    if (moon) {
+    if (frame === 'moon') {
       g.circle(x, y, 8).fill(0x393759).stroke({ color: edge, width: 1.2 });
       g.moveTo(x + 2, y - 5).quadraticCurveTo(x - 5, y - 2, x - 1, y + 4)
         .quadraticCurveTo(x + 2, y + 6, x + 4, y + 2).quadraticCurveTo(x - 1, y + 3, x + 2, y - 5).fill(edge);
+    } else if (frame === 'amber') {
+      g.circle(x, y, 8).fill(0x663e2b).stroke({ color: edge, width: 1.2 });
+      g.moveTo(x - 4, y + 4).quadraticCurveTo(x - 5, y - 5, x + 5, y - 5)
+        .quadraticCurveTo(x + 5, y + 3, x - 4, y + 4).fill(edge);
+      line(g, { x: x - 4, y: y + 4 }, { x: x + 3, y: y - 3 }, 0x965930, 0.9, 1.1);
     } else {
       g.poly([x, y - 5, x + 6, y, x, y + 5, x - 6, y]).fill(tint).stroke({ color: edge, width: 1 });
     }
@@ -104,6 +112,37 @@ export class BottleDecorLayer {
       g.poly([x - 9, y - 11, x + 5, y - 11, x + 10, y - 7, x + 5, y - 3, x - 9, y - 3])
         .fill(0xd5aa73).stroke({ color: 0x5c3e2b, width: 1 });
       g.poly([x - 4, y - 7, x, y - 10, x + 3, y - 7, x, y - 4]).fill(0x57785b);
+    } else if (id === 'lily_bowl') {
+      g.ellipse(x, y + 4, 14, 5).fill({ color: 0x071c22, alpha: 0.45 });
+      g.moveTo(x - 13, y - 4).quadraticCurveTo(x - 11, y + 8, x, y + 8)
+        .quadraticCurveTo(x + 11, y + 8, x + 13, y - 4).fill(0x41666c);
+      g.ellipse(x, y - 4, 13, 6).fill(0x498c99).stroke({ color: 0xd2e7db, width: 1.3 });
+      g.poly([x - 10, y - 3, x - 8, y - 7, x - 1, y - 8, x - 3, y - 4, x + 1, y - 5, x, y - 1, x - 7, y])
+        .fill(0x79bb70);
+      for (const [dx, dy] of [[3, -7], [7, -7], [5, -10]]) {
+        g.ellipse(x + dx, y + dy, 2.7, 2.5).fill(0xf2b5c4);
+      }
+      g.circle(x + 5, y - 7, 1.3).fill(0xffdfa2);
+    } else if (id === 'persimmon_basket') {
+      g.ellipse(x, y + 5, 13, 4).fill({ color: 0x201510, alpha: 0.45 });
+      g.ellipse(x, y, 12, 6).fill(0x9d6642).stroke({ color: 0xe2b982, width: 1.1 });
+      g.moveTo(x - 9, y + 1).quadraticCurveTo(x, y - 23, x + 9, y + 1)
+        .stroke({ color: 0xd5a36a, width: 1.8 });
+      for (const [dx, dy] of [[-6, -2], [5, -3], [0, -6]]) {
+        g.circle(x + dx, y + dy, 3.5).fill(0xe98b43).stroke({ color: 0x944a37, width: 0.7 });
+        g.ellipse(x + dx, y + dy - 2.4, 2, 0.8).fill(0x67714a);
+      }
+      g.moveTo(x - 10, y + 2).quadraticCurveTo(x, y + 7, x + 10, y + 2)
+        .stroke({ color: 0xe1af77, width: 1.3 });
+    } else if (id === 'frost_twigs') {
+      g.ellipse(x, y + 5, 10, 4).fill({ color: 0x0b1c25, alpha: 0.5 });
+      g.poly([x - 7, y - 2, x + 7, y - 2, x + 5, y + 6, x - 5, y + 6]).fill(0x536984);
+      g.ellipse(x, y - 2, 7, 2.7).fill(0x8aadc6).stroke({ color: 0xcbeaf4, width: 0.9 });
+      for (const [dx, dy] of [[-8, -13], [-3, -21], [5, -17], [10, -11]]) {
+        line(g, { x, y: y - 2 }, { x: x + dx, y: y + dy }, 0xbad5e6, 0.96, 1.4);
+        g.poly([x + dx, y + dy - 3, x + dx + 1.8, y + dy, x + dx, y + dy + 2, x + dx - 1.8, y + dy])
+          .fill(0xe5f8f6);
+      }
     }
   }
 }
