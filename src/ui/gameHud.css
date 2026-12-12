@@ -858,10 +858,25 @@
   font-size: 13px;
 }
 
-.bg-resonance-row small {
-  display: block;
-  margin-top: 4px;
-  color: #c6ddd2;
+.bg-resonance-recipe {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(167, 243, 208, .14);
+  border-radius: 12px;
+}
+
+.bg-resonance-recipe[data-ready="true"] {
+  border-color: rgba(167, 243, 208, .64);
+}
+
+.bg-resonance-recipe [data-resonance-status] {
+  color: #b7cfc2;
+}
+
+.bg-resonance-recipe[data-ready="true"] [data-resonance-status] {
+  color: #a7f3d0;
+  font-weight: 700;
 }
 
 .bg-resonance-panel button {

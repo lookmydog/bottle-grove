@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="380" viewBox="0 0 640 380">
+<defs>
+ <radialGradient id="wash"><stop stop-color="#a7a2b9" stop-opacity=".72"/><stop offset="1" stop-color="#c2b4bc" stop-opacity="0"/></radialGradient>
+ <radialGradient id="light"><stop stop-color="#f0c16d" stop-opacity=".8"/><stop offset="1" stop-color="#f0c16d" stop-opacity="0"/></radialGradient>
+ <pattern id="grain" width="31" height="27" patternUnits="userSpaceOnUse"><path d="M2 6h1m7 14h1m7-10h1m9 12h1m-3-19h1" stroke="#5a4e50" stroke-width="1" opacity=".14"/></pattern>
+</defs>
+<rect width="640" height="380" fill="#f2e9d8"/><ellipse cx="320" cy="184" rx="321" ry="186" fill="url(#wash)"/>
+
+<ellipse cx="440" cy="188" rx="134" ry="114" fill="url(#light)"/>
+<path d="M53 270Q133 183 260 225Q389 184 550 205Q591 221 610 268Q552 327 386 330Q213 344 53 270Z" fill="#849688" opacity=".39"/>
+<path d="M253 290q76-29 97-85 26-65 1-165l48-25 39 72 79-33-18 30-43 32q-12 71 18 112l79 45-123-10-93 25Z" fill="#8a726b" stroke="#5f5161" stroke-width="3"/>
+<path d="M372 72q30 85 13 153m30-152q16 83 12 122m-61 26q-21 31-59 49m134-58q28 38 56 51" fill="none" stroke="#bc9d88" stroke-width="3"/>
+<path d="M374 265v-38q-1-39 28-43 32-2 37 44l1 37Z" fill="#4b4357" stroke="#624b58" stroke-width="3"/>
+<path d="M423 149q0-24 19-24t19 24v16h-38Z" fill="#f1c57b" stroke="#5c4a5d" stroke-width="4"/>
+<path d="M442 128v35m-16-18h32" stroke="#735669" stroke-width="2.4"/><path d="M416 170h50m-93 101h76" stroke="#725668" stroke-width="4" stroke-linecap="round"/>
+<path d="M278 248q-23 1-41-17-10-12-8-24-16 10-9 25 15 24 47 29l30 1 37-17 22-11 15-18-11-16-12 8-12-9-8 21q-32-5-50 25Z" fill="#655b76" stroke="#4d435d" stroke-width="3"/>
+<path d="m339 220 14 3m-81 36-15 17m53-23-3 18m-15-41q16-13 39-7" fill="none" stroke="#a49ab7" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M96 291q82-20 132 3m125 5q37-13 104-3m5-20q25-12 53-9" fill="none" stroke="#a49682" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M498 249q17-31 45-34m-28 17q29-3 40 10m-460-25q33-33 61-36m-29 22q32-7 58 6" fill="none" stroke="#76846f" stroke-width="2.5"/><path d="M52 109l-5 21m146-59-5 17m99 9-4 20m78-68-4 20m90 14-5 22m81-34-4 16m57 28-5 21m-123-1-4 18m102 38-4 16m-480-39-4 14m138-28-4 12" fill="none" stroke="#7789a1" stroke-width="2" opacity=".54" stroke-linecap="round"/>
+<rect width="640" height="380" fill="url(#grain)"/>
+</svg>

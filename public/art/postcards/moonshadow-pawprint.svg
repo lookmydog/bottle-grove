@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+<title>月影屋簷下的貓咪腳印</title><desc>靛藍夜色裡，小屋檐下留下一串向林間延伸的銀色足印。</desc>
+<defs>
+  <clipPath id="paper"><rect x="15" y="15" width="690" height="390" rx="6"/></clipPath>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1f304b"/><stop offset="1" stop-color="#5a6680"/></linearGradient>
+  <pattern id="grain" width="31" height="27" patternUnits="userSpaceOnUse"><path d="M2 4h1m13 7h1m-12 9h1m21-4h1m-4-13h1" fill="none" stroke="#f7ecbf" stroke-width=".9" opacity=".25"/></pattern>
+  <radialGradient id="moonlight"><stop stop-color="#ebe0b9" stop-opacity=".4"/><stop offset="1" stop-color="#e0dbc1" stop-opacity="0"/></radialGradient><g id="paw"><path d="M-5 1q3-7 9-2 5 5-1 7-8 3-8-5Z"/><ellipse cx="-6" cy="-5" rx="1.7" ry="2.3"/><ellipse cx="-2" cy="-7" rx="1.7" ry="2.3"/><ellipse cx="3" cy="-7" rx="1.7" ry="2.3"/><ellipse cx="7" cy="-5" rx="1.7" ry="2.2"/></g>
+</defs>
+<rect width="720" height="420" rx="12" fill="#e6d7b2"/>
+<g clip-path="url(#paper)">
+  <rect width="720" height="420" fill="url(#sky)"/>
+
+  <ellipse cx="520" cy="105" rx="91" ry="77" fill="url(#moonlight)"/>
+  <path d="M537 61a36 36 0 1 0 28 54 35 35 0 0 1-28-54Z" fill="#f0dbb4"/>
+  <path d="M0 216q85-27 146-36 108-54 206-17 93-51 210 12 64-47 158-34v279H0Z" fill="#445b6e"/>
+  <path d="M0 255q181-47 269-23 111-45 206-9 93-28 245-27v224H0Z" fill="#364d5e"/>
+  <path d="M330 258q85 38 217 38 74-21 173-22v146H132q91-44 198-162Z" fill="#60707b"/>
+  <path d="M445 291q81 19 138 17 75-15 137-14v126H323q36-52 122-129Z" fill="#86909b" opacity=".6"/>
+  <path d="M15 117l201-42 185 128-36 29L208 154 15 202Zm86 53 107-42 138 71v122l-244 29Z" fill="#394457" stroke="#253348" stroke-width="3"/>
+  <path d="M15 192l192-61 163 82-179-60L15 213Z" fill="#728097"/>
+  <path d="M16 208l193-57 161 69m-300-77 158-42 130 103m-230-81 117-30 95 83" fill="none" stroke="#a7abb4" opacity=".54" stroke-width="2.3"/>
+  <path d="M179 208q31-31 59-5v106l-59 11Z" fill="#283345" stroke="#748194" stroke-width="2.5"/>
+  <path d="M259 223l48 10v40l-48-9Z" fill="#d6b389" stroke="#8d7d78" stroke-width="3"/>
+  <path d="M282 228v40m-23-24 47 10" stroke="#736d75" stroke-width="2"/>
+  <path d="M250 291q99-6 198 38m-43 41q160 9 284-34" fill="none" stroke="#dde0d4" stroke-width="3.2" stroke-linecap="round" opacity=".47"/>
+  <g fill="#dbe4d9"><use href="#paw" transform="translate(235 326) rotate(44) scale(.69)"/><use href="#paw" transform="translate(278 327) rotate(58) scale(.73)"/><use href="#paw" transform="translate(320 340) rotate(54) scale(.84)"/><use href="#paw" transform="translate(363 348) rotate(63) scale(.89)"/><use href="#paw" transform="translate(413 358) rotate(70)"/><use href="#paw" transform="translate(464 368) rotate(64) scale(1.03)"/><use href="#paw" transform="translate(516 376) rotate(71) scale(1.13)"/></g>
+  <g fill="#e8ddbf"><circle cx="467" cy="78" r="2"/><circle cx="572" cy="61" r="1.8"/><circle cx="618" cy="109" r="2.2"/><circle cx="417" cy="112" r="1.6"/><circle cx="644" cy="74" r="1.4"/></g>
+  <path d="M623 400q8-37 31-53m-3 52q11-27 29-32m18 30q-9-38-20-42M24 406q11-33 33-54m-18 52q21-19 39-20" fill="none" stroke="#99aba5" stroke-width="2.6" stroke-linecap="round"/>
+  <rect width="720" height="420" fill="url(#grain)"/>
+</g>
+<rect x="15.5" y="15.5" width="689" height="389" rx="6" fill="none" stroke="#7f786e" stroke-width="1.3"/>
+</svg>

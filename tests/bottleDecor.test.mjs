@@ -112,3 +112,33 @@ test('amber frame is bought once and can be applied to either bottle without occ
   assert.deepEqual(second.decor.bottles.second, { base: 'none', frame: 'amber', ornaments: [] });
   assert.deepEqual(normalizeDecor(second.decor), second.decor);
 });
+
+test('all six handmade ornaments charge per placement and survive normalization', () => {
+  const newPieces = [['fern_pot',140],['birch_bench',220],['ceramic_basin',260],['wind_chimes',280],['mushroom_stones',340],['paper_lantern',420]];
+  let current = { decor: undefined, balance: 2000 };
+  for (const [i,[id,cost]] of newPieces.entries()) {
+    const action = { type: 'place', id, x: i, y: 4 };
+    assert.equal(applyDecorAction(current.decor,'original',cost-1,action).ok,false);
+    const next = success(current.decor,'original',current.balance,action);
+    assert.equal(next.balance,current.balance-cost);
+    current=next;
+  }
+  assert.equal(current.balance,340);
+  assert.deepEqual(normalizeDecor(JSON.parse(JSON.stringify(current.decor))),current.decor);
+  assert.deepEqual(current.decor.bottles.original.ornaments.map(p=>p.id),newPieces.map(([id])=>id));
+});
+
+test('four new exterior looks are paid once, shared, and occupy no cell', () => {
+  for (const [slot,id,cost] of [['base','porcelain',1800],['base','rootwood',2600],['frame','ivy',1900],['frame','prism',3400]]) {
+    const action={type:'style',slot,id};
+    assert.equal(applyDecorAction(undefined,'original',cost-1,action).ok,false);
+    const first=success(undefined,'original',cost,action);
+    const second=success(first.decor,'second',first.balance,action);
+    assert.equal(second.balance,0);
+    for (const bottle of ['original','second']) {
+      assert.equal(second.decor.bottles[bottle][slot],id);
+      assert.deepEqual(second.decor.bottles[bottle].ornaments,[]);
+    }
+    assert.deepEqual(normalizeDecor(second.decor),second.decor);
+  }
+});

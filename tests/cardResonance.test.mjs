@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CAT_CARD, WATER_CARD, normalizeCardResonance, toggleResonanceCard
+  CAT_CARD, WATER_CARD, FROG_CARD, STRIDER_CARD, TIT_CARD, TREE_CARD, RESONANCE_CARDS,
+  detectPairScene, readyResonanceRecipe, normalizeCardResonance, toggleResonanceCard
 } from '../src/engine/cardResonance.ts';
 import { detectHabitats } from '../src/engine/habitatSystem.ts';
 import { switchBottle } from '../src/engine/bottleSystem.ts';
@@ -72,4 +73,63 @@ test('without a dry route past the spring, a full bottle can still show the lamp
   const scene = variant(full, [CAT_CARD, WATER_CARD]);
   assert.equal(scene?.resonance, 'lamplight');
   assert.equal(scene?.walk, undefined);
+});
+
+test('two slots per bottle: a third card fails until a card is returned', () => {
+  const locks = { ...unlocked, [FROG_CARD]: { unlocked: true }, [STRIDER_CARD]: { unlocked: true } };
+  const cat = toggleResonanceCard(undefined, locks, 'original', CAT_CARD);
+  const full = toggleResonanceCard(cat, locks, 'original', WATER_CARD);
+  assert.equal(toggleResonanceCard(full, locks, 'original', FROG_CARD), null);
+  assert.equal(toggleResonanceCard(full, locks, 'original', TREE_CARD), null);
+  const second = toggleResonanceCard(full, locks, 'second', STRIDER_CARD);
+  assert.deepEqual(second.bottles, { original: [CAT_CARD, WATER_CARD], second: [STRIDER_CARD] });
+  const returned = toggleResonanceCard(second, locks, 'original', CAT_CARD);
+  const swapped = toggleResonanceCard(returned, locks, 'original', FROG_CARD);
+  assert.deepEqual(swapped.bottles.original, [WATER_CARD, FROG_CARD]);
+  assert.deepEqual(second.bottles.original, [CAT_CARD, WATER_CARD]);
+});
+
+test('normalize preserves the old remembered quote and caps duplicate or excessive slots', () => {
+  const locks = Object.fromEntries(RESONANCE_CARDS.map(id => [id, { unlocked: id !== STRIDER_CARD }]));
+  const saved = { bottles: { original: [FROG_CARD, STRIDER_CARD, TREE_CARD, FROG_CARD, CAT_CARD], second: [TIT_CARD, TREE_CARD] }, sawMoonlitSpring: true };
+  assert.deepEqual(normalizeCardResonance(saved, locks, true), {
+    bottles: { original: [CAT_CARD, FROG_CARD], second: [TIT_CARD, TREE_CARD] }, sawMoonlitSpring: true
+  });
+});
+
+test('rain duet requires frogs, water strider, storm, and cardinal tree/spring neighbors', () => {
+  const tree = tile('ancient_tree', 3, 3);
+  const spring = tile('spring', 4, 3);
+  const layout = [tree, spring];
+  const slots = [FROG_CARD, STRIDER_CARD];
+  assert.deepEqual(detectPairScene(layout, 'rain_night', slots), {
+    kind: 'rain_duet', tree: { x: 3, y: 3 }, feature: { x: 4, y: 3 }
+  });
+  assert.equal(readyResonanceRecipe(layout, 'rain_night', slots, 8), 'rain_duet');
+  assert.equal(detectPairScene(layout, 'dusk', slots), undefined);
+  assert.equal(detectPairScene(layout, 'rain_night', [FROG_CARD]), undefined);
+  assert.equal(detectPairScene(layout, 'rain_night', [FROG_CARD, WATER_CARD]), undefined);
+  assert.equal(detectPairScene([tree, tile('spring', 4, 4)], 'rain_night', slots), undefined);
+  assert.equal(detectPairScene([tile('ancient_tree', 7, 3), tile('spring', 0, 4)], 'rain_night', slots), undefined);
+});
+
+test('dusk song requires both forest cards and a neighboring lamp, with deterministic anchors', () => {
+  const anchor = tile('ancient_tree', 3, 1);
+  const trees = [tile('ancient_tree', 3, 4), anchor];
+  const lamps = [tile('lantern', 4, 4), tile('lantern', 2, 1), tile('lantern', 3, 0)];
+  const tiles = [...trees, ...lamps];
+  const slots = [TIT_CARD, TREE_CARD];
+  const scene = { kind: 'dusk_song', tree: { x: 3, y: 1 }, feature: { x: 3, y: 0 } };
+  assert.deepEqual(detectPairScene(tiles, 'dusk', slots), scene);
+  assert.deepEqual(detectPairScene(tiles.toReversed(), 'dusk', slots.toReversed()), scene);
+  assert.equal(readyResonanceRecipe(tiles, 'night', slots, 8), undefined);
+  assert.equal(detectPairScene([anchor, tile('lantern', 4, 2)], 'dusk', slots), undefined);
+  assert.equal(detectPairScene(tiles, 'dusk', [TIT_CARD, CAT_CARD]), undefined);
+});
+
+test('moonlight readiness agrees with the existing walk and does not change its visuals contract', () => {
+  const slots = [CAT_CARD, WATER_CARD];
+  assert.equal(readyResonanceRecipe(near, 'rain_night', slots, 8), undefined);
+  assert.equal(readyResonanceRecipe(across, 'rain_night', slots, 8), 'moonlit_spring');
+  assert.equal(detectPairScene(across, 'rain_night', slots), undefined);
 });

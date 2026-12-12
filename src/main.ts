@@ -1,4 +1,4 @@
-import { toggleResonanceCard } from '@/engine/cardResonance';
+import { detectPairScene, toggleResonanceCard } from '@/engine/cardResonance';
 import { recordObservations, type ObservationKind, type ObservationRecord } from '@/engine/observationJournal';
 import './ui/gameHud.css';
 import { Application } from 'pixi.js';
@@ -133,6 +133,7 @@ async function bootstrap() {
     grid.setPreviewPlacement(null);
     grid.clearAfterRain();
     grid.clearHabitats();
+    grid.setPairResonance();
     hud.setInspectedTile(null);
     workshop.resetBottle();
   };
@@ -152,10 +153,9 @@ async function bootstrap() {
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
     grid.setBottleDecor(save.decor?.bottles[activeBottleId(save)]);
-    grid.setHabitats(detectHabitats(
-      save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize,
-      save.cardResonance?.bottles[activeBottleId(save)]
-    ));
+    const slots = save.cardResonance?.bottles[activeBottleId(save)] ?? [];
+    grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, slots));
+    grid.setPairResonance(detectPairScene(save.tiles, save.ambience, slots));
     grid.setBubbles(activeBubbles);
     refreshWorkshop(true);
 

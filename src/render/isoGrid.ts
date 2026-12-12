@@ -1,4 +1,5 @@
-import type { MoonshadowResonance } from '@/engine/cardResonance';
+import type { MoonshadowResonance, PairScene } from '@/engine/cardResonance';
+import { PairResonanceLayer } from '@/render/pairResonanceLayer';
 import type { ObservationKind } from '@/engine/observationJournal';
 import { BottleDecorLayer } from '@/render/bottleDecorLayer';
 import { captureSceneJpeg } from '@/render/sceneCamera';
@@ -97,6 +98,7 @@ export class IsoTerrariumGrid {
   private readonly afterRain = new AfterRainLayer();
   private readonly mossSnail = new MossSnailLayer();
   private readonly skyVisitor = new SkyVisitorLayer();
+  private readonly pairResonance = new PairResonanceLayer();
   private readonly habitatContainer = new Container();
   private readonly habitatSprites = new Map<string, HabitatSprite>();
   private readonly synergyGraphic = new Graphics();
@@ -155,6 +157,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.skyVisitor);
     this.habitatContainer.eventMode = 'none';
     this.boardContainer.addChild(this.habitatContainer);
+    this.boardContainer.addChild(this.pairResonance);
     this.boardContainer.addChild(this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
     this.boardContainer.addChild(this.bubblesContainer);
@@ -171,6 +174,7 @@ export class IsoTerrariumGrid {
       this.afterRain.advance(ticker.deltaMS);
       this.mossSnail.advance(ticker.deltaMS);
       this.skyVisitor.advance(ticker.deltaMS);
+      this.pairResonance.advance(ticker.deltaMS);
       this.updateHabitats(ticker.deltaMS);
       if (this.afterRain.reflectionVisible) this.reportObservation('after_rain_reflection');
       if (this.afterRain.deerVisible) this.reportObservation('dewdrop_deer');
@@ -260,6 +264,10 @@ export class IsoTerrariumGrid {
 
   public clearAfterRain(): void {
     this.afterRain.clearReflections();
+  }
+
+  public setPairResonance(plan?: PairScene): void {
+    this.pairResonance.setScene(plan, (x, y) => this.gridToBoardLocal(x, y));
   }
 
   public setHabitats(habitats: readonly HabitatScene[]): void {

@@ -36,3 +36,8 @@
 .bg-workshop-card figcaption { font-size:12px; padding:8px 2px 5px; }
 .bg-workshop-card button { margin:3px 4px 0 0; }
 @media (max-width:340px) { .bg-workshop-items { grid-template-columns:repeat(2, minmax(0, 1fr)); } .bg-workshop button { font-size:12px; } }
+
+.bg-workshop-swatch[data-style=porcelain] { background:repeating-linear-gradient(175deg,#397975 0 6px,#79b4a8 6px 11px); border:2px solid #d0ebe1; }
+.bg-workshop-swatch[data-style=rootwood] { background:repeating-linear-gradient(35deg,#4c372c 0 3px,#8a6248 3px 9px); border-color:#a89c6d; }
+.bg-workshop-swatch[data-style=ivy] { background:#496447; border:2px solid #b4c17c; }
+.bg-workshop-swatch[data-style=prism] { background:linear-gradient(130deg,#87c7c5,#9d8ed0,#df95ba); border:2px solid #f0deea; }
