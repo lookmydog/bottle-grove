@@ -1,3 +1,5 @@
+import { createFacilitySprite, loadFacilityArt } from '@/render/facilityArt';
+import { boardPointToCell, layoutArtOpacity } from '@/render/isoGround';
 import { duskBirdBranch, type BirdPoint, type BirdRoutine } from '@/engine/duskBirdResident';
 import { ResidentBirdLayer } from '@/render/residentBirdLayer';
 import type { FestivalPlan } from '@/engine/mistFestival';
@@ -22,7 +24,7 @@ import { planSkyVisitor } from '@/engine/skyVisitors';
 import { SkyVisitorLayer } from '@/render/skyVisitorLayer';
 import type { MoonshadowWalk } from '@/engine/moonshadowWalk';
 import type { HabitatScene } from '@/engine/habitatSystem';
-import { Application, Container, FederatedPointerEvent, Graphics, Rectangle, Text } from 'pixi.js';
+import { Application, Container, FederatedPointerEvent, Graphics, Rectangle, Text, type Texture } from 'pixi.js';
 import { AmbienceMode, TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { PlacedTile } from '@/engine/terrariumCalculator';
 import { ActiveBubble } from '@/engine/visitorSystem';
@@ -115,6 +117,10 @@ export class IsoTerrariumGrid {
   private readonly baseGridGraphics = new Graphics();
   private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
+  private readonly editingGrid = new Graphics();
+  private readonly tileArtNodes = new Map<Container, PlacedTile>();
+  private facilityTextures?: Texture[];
+  private layoutEditing = false;
   private readonly afterRain = new AfterRainLayer();
   private readonly mossSnail = new MossSnailLayer();
   private readonly skyVisitor = new SkyVisitorLayer();
@@ -188,12 +194,15 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.mistFestival);
     this.boardContainer.addChild(this.pairResonance);
     this.boardContainer.addChild(this.borrowedGlow, this.fullGardenLight, this.moonshadowKeepsake);
-    this.boardContainer.addChild(this.synergyGraphic);
+    this.editingGrid.eventMode = 'none';
+    this.editingGrid.visible = false;
+    this.boardContainer.addChild(this.editingGrid, this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
     this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird);
     this.app.stage.addChild(this.stageContainer);
 
     this.drawBaseGrid();
+    this.drawEditingGrid();
     this.drawBoardFrame();
     this.centerBoard();
     this.initParticles();
@@ -236,19 +245,7 @@ export class IsoTerrariumGrid {
 
   public screenToGrid(sx: number, sy: number): GridCoord | null {
     const localPoint = this.boardContainer.toLocal({ x: sx, y: sy });
-    const halfW = this.tileWidth / 2;
-    const halfH = this.tileHeight / 2;
-
-    const u = localPoint.x / halfW;
-    const v = localPoint.y / halfH;
-
-    const gx = Math.floor((u + v) / 2);
-    const gy = Math.floor((v - u) / 2);
-
-    if (gx < 0 || gx >= this.gridSize || gy < 0 || gy >= this.gridSize) {
-      return null;
-    }
-    return { x: gx, y: gy };
+    return boardPointToCell(localPoint.x, localPoint.y, this.tileWidth, this.tileHeight, this.gridSize);
   }
 
   public setAmbience(ambience: AmbienceMode): void {
@@ -308,9 +305,51 @@ export class IsoTerrariumGrid {
     const frame = homecoming
       ? new Rectangle(0, y, width, Math.min(height - y, this.gridSize * this.tileHeight + 52))
       : undefined;
-    return captureSceneJpeg(this.app, this.app.stage, { frame, hide: [
-      this.bubblesContainer, this.synergyGraphic, this.highlightGraphic
-    ] });
+    if (this.layoutEditing) for (const node of this.tileArtNodes.keys()) node.alpha = 1;
+    try {
+      return captureSceneJpeg(this.app, this.app.stage, { frame, hide: [
+        this.bubblesContainer, this.synergyGraphic, this.highlightGraphic, this.editingGrid
+      ] });
+    } finally {
+      this.syncTileOpacity();
+    }
+  }
+
+  public async loadPaintedFacilities(): Promise<void> {
+    try {
+      this.facilityTextures = await loadFacilityArt();
+      this.renderTiles();
+    } catch {
+      // Preserve the existing vector facilities when an asset cannot be loaded.
+    }
+  }
+
+  public setLayoutEditing(active: boolean): void {
+    if (active === this.layoutEditing) return;
+    this.layoutEditing = active;
+    this.editingGrid.visible = active;
+    this.syncBubbleVisibility();
+    this.syncTileOpacity();
+    this.renderHighlight();
+  }
+
+  private syncTileOpacity(): void {
+    for (const [node, tile] of this.tileArtNodes) {
+      const selected = this.selectedCoord?.x === tile.x && this.selectedCoord?.y === tile.y;
+      node.alpha = layoutArtOpacity(tile.facilityId, tile.level, this.layoutEditing, selected);
+    }
+  }
+
+  private drawEditingGrid(): void {
+    const g = this.editingGrid.clear();
+    const end = this.gridSize - 0.5;
+    for (let line = -0.5; line <= end; line += 1) {
+      const fromA = this.gridToBoardLocal(line, -0.5), toA = this.gridToBoardLocal(line, end);
+      const fromB = this.gridToBoardLocal(-0.5, line), toB = this.gridToBoardLocal(end, line);
+      g.moveTo(fromA.x, fromA.y).lineTo(toA.x, toA.y)
+        .moveTo(fromB.x, fromB.y).lineTo(toB.x, toB.y);
+    }
+    g.stroke({ color: 0xc1f2d3, width: 1.3, alpha: 0.82 });
   }
 
   public setStarlightFrame(enabled: boolean): void {
@@ -389,7 +428,7 @@ export class IsoTerrariumGrid {
   }
 
   private syncBubbleVisibility(): void {
-    const shouldShow = !this.decorating && !this.mistFestival.visible;
+    const shouldShow = !this.decorating && !this.layoutEditing && !this.mistFestival.visible;
     if (this.bubblesContainer.visible !== shouldShow) this.bubblesContainer.visible = shouldShow;
   }
 
@@ -745,6 +784,7 @@ export class IsoTerrariumGrid {
 
   public setSelectedCoord(coord: GridCoord | null): void {
     this.selectedCoord = coord;
+    this.syncTileOpacity();
     this.renderHighlight();
   }
 
@@ -807,7 +847,7 @@ export class IsoTerrariumGrid {
         this.baseGridGraphics
           .poly([x, y - halfH, x + halfW, y, x, y + halfH, x - halfW, y])
           .fill({ color: isAlt ? palette.tileA : palette.tileB, alpha: 0.96 })
-          .stroke({ color: palette.stroke, width: 1, alpha: 0.7 });
+          .stroke({ color: palette.stroke, width: 1, alpha: 0.38 });
       }
     }
   }
@@ -879,9 +919,10 @@ export class IsoTerrariumGrid {
   }
 
   private renderTiles(): void {
-    this.tilesContainer.removeChildren();
+    for (const tile of this.tilesContainer.removeChildren()) tile.destroy({ children: true });
+    this.tileArtNodes.clear();
 
-    const sorted = [...this.tiles].sort((a, b) => a.x + a.y - (b.x + b.y));
+    const sorted = [...this.tiles].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
     const halfW = this.tileWidth / 2;
     const halfH = this.tileHeight / 2;
     const isDarkMode =
@@ -898,7 +939,23 @@ export class IsoTerrariumGrid {
       const elevation = 8 + tile.level * 5;
       const topY = y - elevation;
 
+      const art = createFacilitySprite(this.facilityTextures, tile, x, y, this.tileWidth, this.tileHeight, this.ambience);
+      if (art) {
+        const node = new Container();
+        node.eventMode = 'none';
+        if (tile.facilityId === 'lantern' && (isDarkMode || this.ambience === 'dusk')) {
+          const halo = new Graphics();
+          halo.ellipse(x, y, halfW * 0.9, halfH * 0.68).fill({ color: 0xfac773, alpha: 0.16 });
+          node.addChild(halo);
+        }
+        node.addChild(art);
+        this.tilesContainer.addChild(node);
+        this.tileArtNodes.set(node, tile);
+        continue;
+      }
+
       const g = new Graphics();
+      g.eventMode = 'none';
 
       if (isDarkMode && (def.category === 'light' || tile.facilityId === 'bp_glowshroom_cluster')) {
         g.ellipse(x, y, halfW * 1.15, halfH * 1.15).fill({
@@ -960,7 +1017,9 @@ export class IsoTerrariumGrid {
       }
 
       this.tilesContainer.addChild(g);
+      this.tileArtNodes.set(g, tile);
     }
+    this.syncTileOpacity();
   }
 
   private renderSynergyHints(): void {
@@ -1054,7 +1113,8 @@ export class IsoTerrariumGrid {
 
     this.highlightGraphic
       .poly([x, y - halfH, x + halfW, y, x, y + halfH, x - halfW, y])
-      .stroke({ color: 0xfde047, width: 2.5, alpha: 1 });
+      .fill({ color: 0xfde047, alpha: this.layoutEditing ? 0.18 : 0 })
+      .stroke({ color: 0xfde047, width: this.layoutEditing ? 3 : 2.5, alpha: 1 });
   }
 
   private initParticles(): void {

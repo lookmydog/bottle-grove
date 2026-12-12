@@ -96,6 +96,7 @@ async function bootstrap() {
   let pendingMoonlitSpring = false;
   let pendingBird: DuskBirdResident | undefined;
   let homecomingArmed = false;
+  let layoutMode: 'inspect' | 'build' | null = null;
   let festivalPreview: FestivalPlan | undefined;
   let preFestivalCamera: { x: number; y: number } | undefined;
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
@@ -171,7 +172,14 @@ async function bootstrap() {
     if (setting?.enabled) grid.playMistFestival(planMistFestival(save.tiles, TERRARIUM_CONFIG.gridSize, setting.anchor), frame);
   };
 
+  const setLayoutMode = (mode: typeof layoutMode) => {
+    layoutMode = mode;
+    grid.setLayoutEditing(mode !== null);
+    hud.setLayoutEditing(mode !== null);
+  };
+
   const resetBottleView = (restoring = false) => {
+    setLayoutMode(null);
     stopFestival();
     setHomecomingArmed(false);
     pendingMoveSource = null;
@@ -501,10 +509,24 @@ async function bootstrap() {
 
         refreshAll();
       }),
+      onToggleLayoutEditing: () => {
+        if (layoutMode) {
+          workshop.cancelTool();
+          pendingMoveSource = null;
+          hud.setInspectedTile(null);
+          grid.setSelectedCoord(null);
+          grid.setPreviewPlacement(null);
+          setLayoutMode(null);
+        } else {
+          setLayoutMode('inspect');
+          hud.showToast('整理中：點地格選設施，或從下方選擇要建造的設施。');
+        }
+      },
       onSelectBuildFacility: (facilityId) => {
         workshop.cancelTool();
         pendingMoveSource = null;
         selectedBuildFacility = facilityId;
+        setLayoutMode('build');
         refreshAll();
       },
       onUpgradeTile: exclusive(async (tile: PlacedTile) => {
@@ -523,6 +545,7 @@ async function bootstrap() {
       onStartMoveTile: (tile: PlacedTile) => {
         workshop.cancelTool();
         pendingMoveSource = tile;
+        setLayoutMode('inspect');
         hud.setInspectedTile(null);
         const name = TERRARIUM_CONFIG.facilities[tile.facilityId].levels[tile.level].name;
         hud.showToast(isFullFacilityLayout(save.tiles, TERRARIUM_CONFIG.gridSize)
@@ -607,6 +630,8 @@ async function bootstrap() {
         return;
       }
 
+      if (layoutMode === 'inspect') return;
+      setLayoutMode('build');
       grid.setPreviewPlacement(coord, selectedBuildFacility);
 
       const prev = save;
@@ -648,6 +673,8 @@ async function bootstrap() {
     }
   });
 
+  void grid.loadPaintedFacilities();
+
   workshop = new BottleWorkshop(container, {
     edit: exclusive(changeDecor),
     switchBottle: switchActiveBottle,
@@ -662,6 +689,7 @@ async function bootstrap() {
       decorTool = tool;
       grid.setDecorating(Boolean(tool));
       if (tool) {
+        setLayoutMode('inspect');
         pendingMoveSource = null;
         grid.setPreviewPlacement(null);
         hud.setInspectedTile(null);
