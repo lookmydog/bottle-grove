@@ -1,3 +1,4 @@
+import { cleanMistFestival, type MistFestival } from '@/engine/mistFestival';
 import { normalizeMoonshadowKeepsakes, type MoonshadowKeepsakes } from '@/engine/moonshadowKeepsake';
 import { normalizeCardResonance, type CardResonance } from '@/engine/cardResonance';
 import { normalizeDecor, type BottleDecor } from '@/engine/bottleDecor';
@@ -31,6 +32,7 @@ export interface GameSaveData {
   cardResonance?: CardResonance;
   observations?: ObservationJournal;
   moonshadowKeepsakes?: MoonshadowKeepsakes;
+  mistFestival?: MistFestival;
   cards: Record<string, CardProgressState>;
   unlockedBlueprintIds: string[];
   unlockedSkinIds: string[];
@@ -151,6 +153,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
 
   const cardResonance = normalizeCardResonance(raw.cardResonance, mergedCards, Boolean(bottlePair));
   const observations = normalizeObservations(raw.observations);
+  const mistFestival = cleanMistFestival(raw.mistFestival, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
   const moonshadowKeepsakes = normalizeMoonshadowKeepsakes(raw.moonshadowKeepsakes, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
   const decor = normalizeDecor(raw.decor);
   const normalizedPostcardCounts: Record<string, number> = {};
@@ -177,6 +180,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     ...(raw.firstDiscoveryDismissed === true ? { firstDiscoveryDismissed: true as const } : {}),
     ...(observations ? { observations } : {}),
     ...(moonshadowKeepsakes ? { moonshadowKeepsakes } : {}),
+    ...(mistFestival ? { mistFestival } : {}),
     ...(cardResonance ? { cardResonance } : {}),
     ...(decor ? { decor } : {}),
     cards: mergedCards,

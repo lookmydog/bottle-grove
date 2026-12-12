@@ -37,6 +37,7 @@ test('read-only verification handles both bottles and six large photos without I
   }));
   const save = { ...initial,
     moonshadowKeepsakes: { original: { kind: 'leaf', lodge: { x: 2, y: 1 } }, second: { kind: 'stone', lodge: { x: 3, y: 2 } } },
+    mistFestival: { owned: true, bottles: { original: { enabled: true, anchor: { x: 3, y: 3 } }, second: { enabled: false } } },
     firstDiscoveryDismissed: true, tiles: [], resources: { bioEssence: 843205 },
     bottlePair: { active: 'second', parked: { tiles: initial.tiles, ambience: 'day' } },
     decor: { cards: photos }, unlockedPostcardIds: ['encounter'],
@@ -46,6 +47,7 @@ test('read-only verification handles both bottles and six large photos without I
   assert.ok(code.length > 500_000);
   const verified = backup.verifySaveBackup(code, now);
   assert.equal(verified.firstDiscoveryDismissed, true);
+  assert.deepEqual(verified.mistFestival, save.mistFestival);
   assert.deepEqual(verified.moonshadowKeepsakes, save.moonshadowKeepsakes);
   assert.deepEqual(verified.decor.cards, photos);
   assert.deepEqual(backup.summarizeSaveBackup(verified), {

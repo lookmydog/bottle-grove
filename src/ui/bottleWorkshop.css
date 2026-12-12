@@ -41,3 +41,27 @@
 .bg-workshop-swatch[data-style=rootwood] { background:repeating-linear-gradient(35deg,#4c372c 0 3px,#8a6248 3px 9px); border-color:#a89c6d; }
 .bg-workshop-swatch[data-style=ivy] { background:#496447; border:2px solid #b4c17c; }
 .bg-workshop-swatch[data-style=prism] { background:linear-gradient(130deg,#87c7c5,#9d8ed0,#df95ba); border:2px solid #f0deea; }
+
+.bg-festival-panel {
+  position: relative;
+  border: 1px solid #78694f;
+  border-radius: 14px;
+  padding: 12px;
+  background: radial-gradient(ellipse at 85% 2%, #534635 0%, #263d3c 45%, #1a3029 88%);
+}
+.bg-festival-panel .bg-festival-kicker { margin: 0; font-size: 11px; color: #e6c892; letter-spacing: .06em; }
+.bg-festival-panel h3 { margin: 4px 0 5px; font-size: 19px; }
+.bg-festival-panel p { margin: 6px 0 10px; }
+.bg-festival-panel label { display: block; font-size: 13px; margin: 8px 0 5px; }
+.bg-festival-panel select {
+  width: 100%; min-height: 44px; padding: 6px 9px; font-size: 16px; color: #f1f7ed;
+  border: 1px solid #718577; border-radius: 9px; background: #1e3930;
+}
+.bg-festival-panel .bg-festival-opening { color: #ffdda0; }
+.bg-festival-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.bg-festival-buttons button:first-child { background: #3e5846; }
+.bg-festival-buttons [aria-pressed=true] { opacity: 1; color: #fff0b7; }
+.bg-workshop-tool.bg-festival-transport { justify-content: flex-start; flex-wrap: wrap; }
+.bg-festival-transport span { font-size: 12px; }
+.bg-festival-transport button { min-height: 34px; padding: 4px 7px; font-size: 12px; }
+.bg-festival-transport [hidden] { display: none; }

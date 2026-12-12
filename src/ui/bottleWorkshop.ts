@@ -1,20 +1,34 @@
+import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
+import type { PlacedTile } from '@/engine/terrariumCalculator';
+import { festivalLanterns, MIST_FESTIVAL_COST, planMistFestival, type FestivalAction, type FestivalPlan, type FestivalPoint, type MistFestival } from '@/engine/mistFestival';
 import { BASES, FRAMES, ORNAMENTS, POSTCARD_COST, MAX_SCENE_CARDS, type BottleDecor, type DecorAction, type SceneCard } from '@/engine/bottleDecor';
 import type { BottleId } from '@/engine/bottleSystem';
 import { saveScenePhoto } from '@/render/sceneCamera';
 import './bottleWorkshop.css';
 
-type Tab = 'looks' | 'ornaments' | 'photos';
+type Tab = 'looks' | 'ornaments' | 'photos' | 'festival';
 export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | null;
-type Snapshot = { bottle: BottleId; balance: number; decor?: BottleDecor };
+type Snapshot = {
+  bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
+  tiles: readonly PlacedTile[]; hasSecond: boolean;
+};
 interface Options {
   edit: (action: DecorAction) => Promise<boolean | undefined>;
   setTool: (tool: DecorTool) => void;
   capture: (homecoming?: boolean) => SceneCard;
   toast: (message: string) => void;
+  switchBottle: (bottle: BottleId) => Promise<boolean | undefined>;
+  festivalEdit: (action: FestivalAction) => Promise<boolean | undefined>;
+  previewFestival: (anchor?: FestivalPoint) => void;
+  stopFestivalPreview: () => void;
+  replayFestival: () => void;
 }
 
 export const bottleNames: Record<BottleId, string> = { original: '原始瓶', second: '第二瓶' };
 const money = (n: number) => n.toLocaleString('zh-TW') + ' BE';
+const openingNames: Record<FestivalPlan['opening'], string> = {
+  water: '泉水先亮', tree: '樹冠先亮', light: '霧光開場'
+};
 const date = (n: number) => new Date(n).toLocaleDateString('zh-TW');
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, label?: string, className?: string): HTMLElementTagNameMap[K] {
@@ -43,6 +57,13 @@ export class BottleWorkshop {
   private readonly featureImage = el('img');
   private readonly featureLabel = el('span');
   private readonly homecomingButton: HTMLButtonElement;
+  private readonly festivalRow = el('div', undefined, 'bg-workshop-tool bg-festival-transport');
+  private readonly festivalCaption = el('span');
+  private readonly festivalTransportButton: HTMLButtonElement;
+  private readonly festivalCloseButton: HTMLButtonElement;
+  private festivalSelection = '';
+  private syncFestivalSelection = false;
+  private festivalPreview?: FestivalPlan;
   private snap!: Snapshot;
   private tab: Tab = 'looks';
   private draft: SceneCard | null = null;
@@ -64,7 +85,19 @@ export class BottleWorkshop {
     this.homecomingButton.hidden = true;
     this.homecomingButton.dataset.ref = 'homecomingPhoto';
     toolbar.append(this.featured, this.homecomingButton);
-    root.querySelector('.bg-bottle-row')?.after(toolbar, this.toolRow);
+    this.festivalTransportButton = button('重播', () => {
+      if (this.festivalPreview) this.options.previewFestival(this.festivalPreview.anchor);
+      else this.options.replayFestival();
+    });
+    this.festivalTransportButton.dataset.ref = 'festivalReplay';
+    this.festivalCloseButton = button('結束試景', () => this.options.stopFestivalPreview());
+    this.festivalCloseButton.dataset.ref = 'festivalExit';
+    const design = button('換起燈', () => this.open('festival'));
+    this.festivalRow.append(this.festivalCaption, this.festivalTransportButton, design, this.festivalCloseButton);
+    this.festivalRow.hidden = true;
+    this.festivalRow.dataset.ref = 'festivalTransport';
+    this.festivalCaption.setAttribute('role', 'status');
+    root.querySelector('.bg-bottle-row')?.after(toolbar, this.festivalRow, this.toolRow);
 
     const header = el('header');
     const heading = el('div');
@@ -79,7 +112,13 @@ export class BottleWorkshop {
   }
 
   update(snap: Snapshot, render = true): void {
+    if (this.syncFestivalSelection || !this.snap || this.snap.bottle !== snap.bottle) {
+      this.syncFestivalSelection = false;
+      const point = snap.festival?.bottles[snap.bottle]?.anchor;
+      this.festivalSelection = point ? `${point.x},${point.y}` : '';
+    }
     this.snap = snap;
+    this.updateFestivalTransport();
     this.homecomingButton.hidden = this.homecomingDraft?.bottle !== snap.bottle;
     this.balance.textContent = bottleNames[snap.bottle] + ' · ' + money(snap.balance);
     const id = snap.decor?.bottles[snap.bottle]?.featuredCardId;
@@ -93,7 +132,12 @@ export class BottleWorkshop {
   }
 
   resetBottle(clearHomecoming = false): void {
-    if (clearHomecoming) this.homecomingDraft = null;
+    if (clearHomecoming) {
+      this.homecomingDraft = null;
+      this.syncFestivalSelection = true;
+    }
+    this.festivalPreview = undefined;
+    this.festivalRow.hidden = true;
     this.draft = null;
     this.notice = '';
     this.cancelTool();
@@ -101,6 +145,21 @@ export class BottleWorkshop {
   }
 
   isOpen(): boolean { return this.dialog.open; }
+
+  setFestivalPreview(plan?: FestivalPlan): void {
+    this.festivalPreview = plan;
+    this.updateFestivalTransport();
+  }
+
+  private updateFestivalTransport(): void {
+    if (!this.snap) return;
+    const preview = this.festivalPreview;
+    const active = this.snap.festival?.bottles[this.snap.bottle]?.enabled ?? false;
+    this.festivalRow.hidden = !preview && !active;
+    this.festivalCloseButton.hidden = !preview;
+    const text = preview ? '試景 · ' + openingNames[preview.opening] : '霧港燈會';
+    if (this.festivalCaption.textContent !== text) this.festivalCaption.textContent = text;
+  }
 
   captureHomecoming(): void {
     this.homecomingDraft = this.options.capture(true);
@@ -167,7 +226,7 @@ export class BottleWorkshop {
     this.message.textContent = this.notice;
     this.message.hidden = !this.notice;
     const nav = el('nav', undefined, 'bg-workshop-tabs');
-    const tabs: [Tab, string][] = [['looks', '底座與瓶框'], ['ornaments', '庭園小物'], ['photos', '瓶景留影']];
+    const tabs: [Tab, string][] = [['looks', '底座與瓶框'], ['ornaments', '庭園小物'], ['photos', '瓶景留影'], ['festival', '委託造景']];
     for (const [key, label] of tabs) {
       const b = button(label, () => { this.tab = key; this.notice = ''; this.render(); });
       b.setAttribute('aria-pressed', String(this.tab === key));
@@ -175,7 +234,9 @@ export class BottleWorkshop {
     }
     this.content.replaceChildren(nav);
 
-    if (this.tab === 'looks') {
+    if (this.tab === 'festival') {
+      this.renderFestival();
+    } else if (this.tab === 'looks') {
       this.content.append(el('p', '底座和瓶框不占格。買過後兩瓶都能使用，也能免費換回。'));
       for (const [slot, title, choices] of [['base', '底座', BASES], ['frame', '瓶框', FRAMES]] as const) {
         this.content.append(el('h3', title));
@@ -248,6 +309,109 @@ export class BottleWorkshop {
         }));
         this.content.append(preview);
       }
+    }
+  }
+
+  private renderFestival(): void {
+    const { bottle, hasSecond, festival, tiles, balance } = this.snap;
+    const current = festival?.bottles[bottle];
+    const panel = el('section', undefined, 'bg-festival-panel');
+    panel.append(el('p', '工坊委託 · 01', 'bg-festival-kicker'), el('h3', '霧港燈會'),
+      el('p', '讓現有的燈一盞盞亮起。試著換一盞起燈，看看水面或樹冠會不會先亮。'));
+    if (hasSecond) {
+      const bottles = el('div', undefined, 'bg-festival-buttons');
+      bottles.setAttribute('role', 'group');
+      bottles.setAttribute('aria-label', '試景玻璃瓶');
+      for (const id of ['original', 'second'] as const) {
+        const b = button(bottleNames[id], () => void this.chooseFestivalBottle(id), id === bottle || this.busy);
+        b.dataset.festivalBottle = id;
+        b.setAttribute('aria-pressed', String(id === bottle));
+        bottles.append(b);
+      }
+      panel.append(bottles);
+    }
+
+    const lamps = festivalLanterns(tiles);
+    const select = el('select');
+    select.id = 'festival-anchor';
+    const options = new Map<string, FestivalPoint>();
+    const fallback = el('option', lamps.length ? '自動選起燈' : '沒有暖燈，以霧光開場');
+    fallback.value = '';
+    select.append(fallback);
+    for (const lamp of lamps) {
+      const key = `${lamp.x},${lamp.y}`;
+      options.set(key, lamp);
+      const plan = planMistFestival(tiles, TERRARIUM_CONFIG.gridSize, lamp);
+      const item = el('option', `第 ${lamp.y + 1} 列・第 ${lamp.x + 1} 格 · ${openingNames[plan.opening]}`);
+      item.value = key;
+      select.append(item);
+    }
+    select.value = options.has(this.festivalSelection) ? this.festivalSelection : '';
+    const label = el('label', '哪一盞先亮？');
+    label.htmlFor = select.id;
+    const detail = el('p', undefined, 'bg-festival-opening');
+    detail.dataset.ref = 'festivalOpening';
+    const refresh = () => {
+      this.festivalSelection = select.value;
+      const plan = planMistFestival(tiles, TERRARIUM_CONFIG.gridSize, options.get(select.value));
+      detail.textContent = openingNames[plan.opening] + (lamps.length ? `，接著亮起 ${lamps.length} 盞暖燈。` : '。空瓶也能試看。');
+    };
+    select.onchange = refresh;
+    refresh();
+    panel.append(label, select, detail);
+
+    const actions = el('div', undefined, 'bg-festival-buttons');
+    const preview = button('免費試景', () => {
+      this.dialog.close();
+      this.options.previewFestival(options.get(select.value));
+    });
+    preview.dataset.ref = 'festivalTry';
+    const edit = festival
+      ? button(current?.enabled ? '儲存起燈' : '免費套用到這瓶', () => void this.saveFestival(
+        { type: 'apply', anchor: options.get(select.value) }, '已套用。可在瓶架重播。'), this.busy)
+      : button('委託 · ' + money(MIST_FESTIVAL_COST), () => {
+        if (!window.confirm(`花費 ${money(MIST_FESTIVAL_COST)} 解鎖霧港燈會？兩瓶都能使用，不會重複收費。`)) return;
+        void this.saveFestival({ type: 'buy', anchor: options.get(select.value) }, '委託完成，另一瓶也能免費套用。');
+      }, this.busy || balance < MIST_FESTIVAL_COST);
+    edit.dataset.ref = 'festivalApply';
+    actions.append(preview, edit);
+    if (current?.enabled) {
+      const off = button('回到原景', () => void this.saveFestival({ type: 'disable' }, '這瓶已回到原景。'), this.busy);
+      off.dataset.ref = 'festivalDisable';
+      actions.append(off);
+    }
+    const policy = !festival && balance < MIST_FESTIVAL_COST
+      ? `還差 ${money(MIST_FESTIVAL_COST - balance)}。可以先免費試看。`
+      : '只改演出，不占格、不改產量。解鎖後能在兩瓶免費換起燈、重播或關閉。';
+    panel.append(actions, el('p', policy));
+    this.content.append(panel);
+  }
+
+  private async chooseFestivalBottle(bottle: BottleId): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      if (await this.options.switchBottle(bottle)) this.open('festival');
+      else this.notice = '切換未完成，請再試一次。';
+    } catch {
+      this.notice = '切換未完成，請再試一次。';
+    } finally {
+      this.busy = false;
+      if (this.dialog.open) this.render();
+    }
+  }
+
+  private async saveFestival(action: FestivalAction, success: string): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.render();
+    try {
+      this.notice = await this.options.festivalEdit(action) ? success : '委託尚未變更。請確認 BE 或起燈位置後再試。';
+    } catch {
+      this.notice = '存檔未完成，沒有扣 BE。';
+    } finally {
+      this.busy = false;
+      if (this.dialog.open) this.render();
     }
   }
 
