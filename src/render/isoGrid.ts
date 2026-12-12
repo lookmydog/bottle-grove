@@ -232,8 +232,38 @@ export class IsoTerrariumGrid {
     this.bubblesContainer.visible = !enabled;
   }
 
-  public capturePhoto(): string {
-    return captureSceneJpeg(this.app, this.app.stage, { hide: [
+  public isMoonshadowHomeLit(): boolean {
+    const glow = this.moonshadowWindow();
+    if (!glow || glow.alpha <= 0.8) return false;
+    const { x, y } = glow.getGlobalPosition();
+    return x >= 12 && y >= 12 && x <= this.app.screen.width - 12 && y <= this.app.screen.height - 12;
+  }
+
+  private moonshadowWindow(): Graphics | undefined {
+    for (const sprite of this.habitatSprites.values()) {
+      if (sprite.active && sprite.walk?.home) return sprite.walk.home.glow;
+    }
+  }
+
+  public frameMoonshadowHome(): void {
+    this.centerBoard();
+    const glow = this.moonshadowWindow();
+    if (!glow) return;
+    const { x, y } = glow.getGlobalPosition();
+    const width = this.app.screen.width;
+    const height = this.app.screen.height;
+    this.boardContainer.x += Math.max(32, Math.min(width - 32, x)) - x;
+    this.boardContainer.y += Math.max(height * 0.36, Math.min(height * 0.72, y)) - y;
+  }
+
+  public capturePhoto(homecoming = false): string {
+    const { width, height } = this.app.screen;
+    // Use a postcard crop around the bottle, rather than a tall screenshot of empty sky.
+    const y = Math.max(0, Math.floor(this.boardContainer.y - 34));
+    const frame = homecoming
+      ? new Rectangle(0, y, width, Math.min(height - y, this.gridSize * this.tileHeight + 52))
+      : undefined;
+    return captureSceneJpeg(this.app, this.app.stage, { frame, hide: [
       this.bubblesContainer, this.synergyGraphic, this.highlightGraphic
     ] });
   }

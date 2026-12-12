@@ -7,6 +7,7 @@ import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { recordCardInteraction, upgradeCardStar } from '@/engine/cardSystem';
 import { activeBottleId, buySecondBottle, switchBottle } from '@/engine/bottleSystem';
 import { detectHabitats } from '@/engine/habitatSystem';
+import { homecomingStage } from '@/engine/bottleJourney';
 import { planAfterRain } from '@/engine/afterRain';
 import { applyDailyLoginBonus } from '@/engine/dailyBonus';
 import {
@@ -37,7 +38,7 @@ import { ActiveBubble, trySpawnBubble } from '@/engine/visitorSystem';
 import { IsoTerrariumGrid } from '@/render/isoGrid';
 import {
   claimOfflineReward,
-  importSaveFromBase64,
+  restoreVerifiedSave,
   loadGameFromIndexedDB,
   previewOfflineReward,
   saveGameToIndexedDB,
@@ -87,6 +88,7 @@ async function bootstrap() {
   let workshop!: BottleWorkshop;
   let decorTool: DecorTool = null;
   let pendingMoonlitSpring = false;
+  let homecomingArmed = false;
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
 
   // Keep bottle swaps, wallet changes and IndexedDB writes from interleaving.
@@ -101,19 +103,28 @@ async function bootstrap() {
       }
     };
 
+  const setHomecomingArmed = (armed: boolean) => {
+    homecomingArmed = armed;
+    hud.setHomecomingArmed(armed);
+  };
+
+  const backupSnapshot = () => {
+    let observations = save.observations;
+    for (const [kind, sighting] of pendingObservations) {
+      observations = recordObservations(observations, [{ kind }], sighting.bottle, sighting.firstSeenAt);
+    }
+    const cardResonance = pendingMoonlitSpring
+      ? { ...save.cardResonance, bottles: save.cardResonance?.bottles ?? {}, sawMoonlitSpring: true as const }
+      : save.cardResonance;
+    return { ...save, observations, cardResonance };
+  };
+
   const savePendingObservations = async (lastActiveAt?: number) => {
     const pending = [...pendingObservations];
     const heardMoonlitSpring = pendingMoonlitSpring;
     if (!pending.length && !heardMoonlitSpring && lastActiveAt === undefined) return;
-    let observations = save.observations;
-    for (const [kind, sighting] of pending) {
-      observations = recordObservations(observations, [{ kind }], sighting.bottle, sighting.firstSeenAt);
-    }
     try {
-      const cardResonance = heardMoonlitSpring
-        ? { ...save.cardResonance, bottles: save.cardResonance?.bottles ?? {}, sawMoonlitSpring: true as const }
-        : save.cardResonance;
-      save = await saveGameToIndexedDB({ ...save, observations, cardResonance, lastActiveAt: lastActiveAt ?? save.lastActiveAt });
+      save = await saveGameToIndexedDB({ ...backupSnapshot(), lastActiveAt: lastActiveAt ?? save.lastActiveAt });
       if (heardMoonlitSpring) {
         pendingMoonlitSpring = false;
         hud.showToast('🌙 月影貓靈留下了一段新心聲');
@@ -125,7 +136,8 @@ async function bootstrap() {
     }
   };
 
-  const resetBottleView = () => {
+  const resetBottleView = (restoring = false) => {
+    setHomecomingArmed(false);
     pendingMoveSource = null;
     undoStack = [];
     activeBubbles = [];
@@ -135,7 +147,7 @@ async function bootstrap() {
     grid.clearHabitats();
     grid.setPairResonance();
     hud.setInspectedTile(null);
-    workshop.resetBottle();
+    workshop.resetBottle(restoring);
   };
 
   const refreshWorkshop = (render: boolean) => workshop.update({
@@ -143,6 +155,9 @@ async function bootstrap() {
   }, render);
 
   const refreshAll = () => {
+    if (homecomingArmed && homecomingStage(save, TERRARIUM_CONFIG.gridSize) !== 'ready') {
+      setHomecomingArmed(false);
+    }
     const modifiers = aggregateCardAndAlbumModifiers(save.cards);
     const envStats = calculateEnvironmentStats(save.tiles, modifiers);
     const postcardBonus = getPostcardBonusBePerMin(save);
@@ -331,14 +346,49 @@ async function bootstrap() {
           hud.showToast('卡片配置未儲存，請再試一次。');
         }
       }),
-      onImportSave: exclusive(async (code) => {
-        save = await importSaveFromBase64(code);
+      onBackupSnapshot: backupSnapshot,
+      onDismissFirstDiscovery: exclusive(async () => {
+        try {
+          save = await saveGameToIndexedDB({ ...backupSnapshot(), firstDiscoveryDismissed: true });
+          refreshAll();
+        } catch {
+          hud.showToast('未能儲存引導狀態，可稍後再試。');
+        }
+      }),
+      onWatchHomecoming: exclusive(async () => {
+        const stage = homecomingStage(save, TERRARIUM_CONFIG.gridSize);
+        if (stage !== 'rain' && stage !== 'ready') return;
+        if (stage === 'rain') {
+          try {
+            save = await saveGameToIndexedDB({ ...save, ambience: 'rain_night' });
+            refreshAll();
+          } catch {
+            hud.showToast('切換天氣未完成，請再試一次。');
+            return;
+          }
+        }
+        workshop.cancelTool();
+        pendingMoveSource = null;
+        hud.setInspectedTile(null);
+        grid.setPreviewPlacement(null);
+        if (!homecomingArmed) {
+          // Start the outing from the tree, even when the bottle was already in rain.
+          grid.clearHabitats();
+          refreshAll();
+        }
+        grid.frameMoonshadowHome();
+        setHomecomingArmed(true);
+        hud.showToast('🌙 等月影貓回家，窗亮時會替你拍照。');
+      }),
+      onRestoreSave: exclusive(async (verified) => {
+        save = await restoreVerifiedSave(verified);
         pendingObservations.clear();
         pendingMoonlitSpring = false;
-        resetBottleView();
+        resetBottleView(true);
         passiveBeAccumulator = 0;
         refreshAll();
         sound.playUnlockFanfare();
+        hud.showToast('存檔已還原');
         return true;
       }),
       onClaimOfflineReward: exclusive(async () => {
@@ -507,9 +557,9 @@ async function bootstrap() {
         hud.setInspectedTile(null);
       }
     },
-    capture: () => {
+    capture: (homecoming) => {
       const bottle = activeBottleId(save);
-      return { id: crypto.randomUUID(), bottle, bottleName: bottleNames[bottle], takenAt: Date.now(), image: grid.capturePhoto() };
+      return { id: crypto.randomUUID(), bottle, bottleName: bottleNames[bottle], takenAt: Date.now(), image: grid.capturePhoto(homecoming) };
     },
     toast: message => hud.showToast(message)
   });
@@ -565,6 +615,17 @@ async function bootstrap() {
 
     if (activeBubbles.length !== beforeLen || tickCounter % 10 === 0) {
       grid.setBubbles(activeBubbles);
+    }
+
+    if (homecomingArmed && !document.hidden && hud.isWatchingBottle() && !workshop.isOpen() &&
+        grid.isMoonshadowHomeLit()) {
+      setHomecomingArmed(false);
+      try {
+        workshop.captureHomecoming();
+        hud.showToast('🌙 窗亮了！在瓶架點「查看歸家留影」。');
+      } catch {
+        hud.showToast('這次沒拍到。回手札可再試一次。');
+      }
     }
 
     await savePendingObservations(tickCounter % 30 === 0 ? now : undefined);

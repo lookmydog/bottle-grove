@@ -4,14 +4,15 @@ const prefix = 'data:image/jpeg;base64,';
 const maxChars = 68_000;
 
 // Re-render the current camera without depending on an unpreserved GPU display buffer.
-export function captureSceneJpeg(app: Application, target: Container, options?: { hide?: readonly Container[] }): string {
-  const { width, height } = app.renderer.screen;
+export function captureSceneJpeg(app: Application, target: Container, options?: { hide?: readonly Container[]; frame?: Rectangle }): string {
+  const frame = options?.frame ?? new Rectangle(0, 0, app.renderer.screen.width, app.renderer.screen.height);
+  const { width, height } = frame;
   if (width < 1 || height < 1) throw new Error('目前無法拍照');
   const hidden = [...new Set(options?.hide ?? [])].map(node => ({ node, renderable: node.renderable }));
   try {
     for (const { node } of hidden) node.renderable = false;
     const canvas = app.renderer.extract.canvas({
-      target, frame: new Rectangle(0, 0, width, height),
+      target, frame,
       resolution: Math.min(1, 480 / Math.max(width, height)), clearColor: app.renderer.background.color
     });
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error('目前瀏覽器無法拍照');
