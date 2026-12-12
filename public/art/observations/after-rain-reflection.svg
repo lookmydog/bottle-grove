@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="380" viewBox="0 0 640 380">
+<defs>
+ <radialGradient id="wash"><stop stop-color="#b7c9aa" stop-opacity=".72"/><stop offset="1" stop-color="#ccd5bc" stop-opacity="0"/></radialGradient>
+ <radialGradient id="light"><stop stop-color="#f8d892" stop-opacity=".8"/><stop offset="1" stop-color="#f8d892" stop-opacity="0"/></radialGradient>
+ <pattern id="grain" width="31" height="27" patternUnits="userSpaceOnUse"><path d="M2 6h1m7 14h1m7-10h1m9 12h1m-3-19h1" stroke="#5a4e50" stroke-width="1" opacity=".14"/></pattern>
+</defs>
+<rect width="640" height="380" fill="#f2e9d8"/><ellipse cx="320" cy="184" rx="321" ry="186" fill="url(#wash)"/>
+
+<ellipse cx="535" cy="90" rx="142" ry="92" fill="url(#light)"/>
+<path d="M41 251Q81 195 174 196Q282 186 350 217Q464 177 582 194Q623 204 601 249Q566 314 408 335Q185 337 71 295Z" fill="#a2ae87" opacity=".46"/>
+<path d="M70 49Q123 39 161 72Q185 95 179 138Q172 169 216 196L253 211L177 215L142 224L108 216Q146 183 128 141Q125 115 98 87Z" fill="#948a78" stroke="#776d65" stroke-width="3"/>
+<path d="M133 70q48 34 24 79 2 24 23 46m-3-81q60-36 71-75m-33 49q32 3 55-19" fill="none" stroke="#776c61" stroke-width="3"/>
+<path d="M318 218q65-35 118-21 33-37 95-31l54 41-35 34Z" fill="#8caaa6" opacity=".5"/>
+<path d="M200 247q46-37 94-38q52 13 104 6q75-10 135 36q-71 75-205 66q-108 0-128-70Z" fill="#89b6bb" stroke="#709d99" stroke-width="3"/>
+<path d="M297 221q30 29 18 52l-24 24 43-13 16-20 47 18 55 14-35-21-61-17q-11-20-29-33Z" fill="#647e87" opacity=".72"/>
+<path d="M334 258q-6 26-21 49m47-34q22 4 48 12m-26-10q26-4 42 8" fill="none" stroke="#647e87" stroke-width="3" opacity=".72"/>
+<path d="M237 254q79-32 169-18 60 9 96 29m-255 13q59 24 116 18m44-2q55-11 70-24m-178 2q54-13 96 0" fill="none" stroke="#d9ece0" stroke-width="2.6" stroke-linecap="round"/>
+<g fill="#748e77" opacity=".75"><ellipse cx="107" cy="237" rx="25" ry="8" transform="rotate(-26 107 237)"/><ellipse cx="148" cy="261" rx="19" ry="8" transform="rotate(26 148 261)"/><ellipse cx="514" cy="297" rx="22" ry="8" transform="rotate(-27 514 297)"/></g>
+<path d="M83 285q39-52 86-38m-55 33q33-14 56 0m340 22q24-30 64-36m-31 32q33 3 42 16" fill="none" stroke="#6d876f" stroke-width="2.5"/>
+<g fill="#f4d992"><circle cx="471" cy="229" r="3"/><circle cx="510" cy="243" r="3.3"/><circle cx="552" cy="214" r="2.5"/></g>
+<rect width="640" height="380" fill="url(#grain)"/>
+</svg>

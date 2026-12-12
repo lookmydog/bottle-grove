@@ -176,10 +176,15 @@ export class BottleWorkshop {
       }
     } else if (this.tab === 'ornaments') {
       this.content.append(el('p', '每放一件才扣 BE。小物不擋散步、倒影或建造；上面有設施時會暫時被蓋住。'));
-      for (const seasonal of [false, true]) {
-        this.content.append(el('h3', seasonal ? '季節造景（不限天氣）' : '日常小物'));
+      const groups = [
+        ['日常小物', ORNAMENTS.filter(item => !item.seasonal && !item.crafted)],
+        ['季節造景（不限天氣）', ORNAMENTS.filter(item => item.seasonal)],
+        ['工坊手作', ORNAMENTS.filter(item => item.crafted)]
+      ] as const;
+      for (const [title, pieces] of groups) {
+        this.content.append(el('h3', title));
         const list = el('div', undefined, 'bg-workshop-items');
-        for (const item of ORNAMENTS.filter(choice => Boolean(choice.seasonal) === seasonal)) {
+        for (const item of pieces) {
           const chip = el('div', undefined, 'bg-workshop-item');
           const b = button('放置 · ' + money(item.cost), () => {
             this.dialog.close();

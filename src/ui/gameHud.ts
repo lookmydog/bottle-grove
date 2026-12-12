@@ -1,5 +1,6 @@
 import {
-  CAT_CARD, isResonanceCard, MOONLIT_SPRING_CLUE, MOONLIT_SPRING_VOICE, RESONANCE_CARDS, type ResonanceCard
+  CAT_CARD, isResonanceCard, MOONLIT_SPRING_VOICE, readyResonanceRecipe, RESONANCE_RECIPES,
+  RESONANCE_SLOT_LIMIT, type ResonanceCard
 } from '@/engine/cardResonance';
 import { bindPostcardArt, postcardArtMarkup } from '@/ui/postcardArt';
 import {
@@ -276,22 +277,30 @@ export class BottleGroveHud {
             <section class="bg-resonance-panel" data-ref="resonanceSection" aria-label="卡片入瓶" hidden>
               <div class="bg-resonance-heading">
                 <strong data-ref="resonanceBottle">原始瓶</strong>
-                <span data-ref="resonanceCount">0 / 2</span>
+                <span data-ref="resonanceCount">0 / ${RESONANCE_SLOT_LIMIT}</span>
               </div>
-              <p>把已解鎖的卡放進這個瓶子。隨時免費收回，不影響星等或加成。</p>
-              ${RESONANCE_CARDS.map(id => {
-                const card = TERRARIUM_CONFIG.cards.find(entry => entry.id === id)!;
-                return `
-                  <div class="bg-resonance-row">
-                    <div><strong>${card.name}</strong><small>${id === CAT_CARD ? '雨夜裡，牠會在暖燈邊多待一會兒。' : '和月影貓靈同瓶時，留意牠走過的水邊。'}</small></div>
-                    <button type="button" class="bg-album-tab" data-resonance-id="${id}" aria-pressed="false"
-                      aria-label="${card.name}入瓶">放入</button>
-                  </div>
-                `;
-              }).join('')}
-              <p class="bg-resonance-clue">${MOONLIT_SPRING_CLUE}</p>
-              <p class="bg-resonance-voice" data-ref="resonanceVoice" hidden><strong>月影貓靈・泉邊心聲</strong><br>${MOONLIT_SPRING_VOICE}</p>
+              <p>每瓶最多放兩張已解鎖的卡，可免費放入或收回，不影響星等、加成或收益。</p>
               <button type="button" class="bg-btn-primary" data-ref="watchResonance">回瓶中觀察</button>
+              ${RESONANCE_RECIPES.map(recipe => `
+                <div class="bg-resonance-recipe" data-resonance-recipe="${recipe.id}" data-ready="false">
+                  <div class="bg-resonance-heading">
+                    <strong>${recipe.title}</strong>
+                    <span data-resonance-status aria-live="polite">尚未配對</span>
+                  </div>
+                  <p class="bg-resonance-clue">${recipe.hint}</p>
+                  ${recipe.cards.map(id => {
+                    const card = TERRARIUM_CONFIG.cards.find(entry => entry.id === id)!;
+                    return `
+                      <div class="bg-resonance-row">
+                        <strong>${card.name}</strong>
+                        <button type="button" class="bg-album-tab" data-resonance-id="${id}" aria-pressed="false"
+                          aria-label="${card.name}入瓶">放入</button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `).join('')}
+              <p class="bg-resonance-voice" data-ref="resonanceVoice" hidden><strong>月影貓靈・泉邊心聲</strong><br>${MOONLIT_SPRING_VOICE}</p>
             </section>
             <section class="bg-backup-panel" data-ref="backupSection" aria-label="存檔備份" hidden>
               <button type="button" class="bg-btn-primary" data-ref="exportSaveBtn">匯出存檔碼</button>
@@ -792,16 +801,27 @@ export class BottleGroveHud {
     const slots = save.cardResonance?.bottles[bottle] ?? [];
     const setText = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; };
     setText(this.resonanceSectionEl.querySelector('[data-ref="resonanceBottle"]')!, bottle === 'original' ? '原始瓶' : '第二瓶');
-    setText(this.resonanceSectionEl.querySelector('[data-ref="resonanceCount"]')!, slots.length + ' / 2');
+    setText(this.resonanceSectionEl.querySelector('[data-ref="resonanceCount"]')!, slots.length + ' / ' + RESONANCE_SLOT_LIMIT);
+    const ready = readyResonanceRecipe(save.tiles, save.ambience, slots, TERRARIUM_CONFIG.gridSize);
+    for (const recipe of RESONANCE_RECIPES) {
+      const el = this.resonanceSectionEl.querySelector<HTMLElement>(`[data-resonance-recipe="${recipe.id}"]`)!;
+      const paired = recipe.cards.every(id => slots.includes(id));
+      const active = ready === recipe.id;
+      el.dataset.ready = String(active);
+      setText(el.querySelector('[data-resonance-status]')!, active ? '準備就緒' : paired ? '等天候或地形' : '尚未配對');
+    }
     for (const btn of this.resonanceSectionEl.querySelectorAll<HTMLButtonElement>('[data-resonance-id]')) {
       const id = btn.dataset.resonanceId;
       if (!isResonanceCard(id)) continue;
       const unlocked = Boolean(save.cards[id]?.unlocked);
       const selected = slots.includes(id);
-      btn.disabled = !unlocked;
+      const full = slots.length >= RESONANCE_SLOT_LIMIT && !selected;
+      const name = TERRARIUM_CONFIG.cards.find(card => card.id === id)!.name;
+      btn.disabled = !unlocked || full;
       btn.setAttribute('aria-pressed', String(selected));
+      btn.setAttribute('aria-label', !unlocked ? name + '尚未解鎖' : selected ? '收回' + name : full ? name + '：瓶內已滿' : name + '入瓶');
       btn.classList.toggle('is-active', selected);
-      setText(btn, !unlocked ? '尚未解鎖' : selected ? '收回' : '放入');
+      setText(btn, !unlocked ? '尚未解鎖' : selected ? '收回' : full ? '瓶內已滿' : '放入');
     }
     this.resonanceSectionEl.querySelector<HTMLElement>('[data-ref="resonanceVoice"]')!.hidden =
       !save.cardResonance?.sawMoonlitSpring;

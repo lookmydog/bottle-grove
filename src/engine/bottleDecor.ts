@@ -1,7 +1,7 @@
 export type DecorBottle = 'original' | 'second';
 type Slot = 'base' | 'frame';
 interface Item { id: string; label: string; cost: number }
-interface Ornament extends Item { icon: string; seasonal?: true }
+interface Ornament extends Item { icon: string; seasonal?: true; crafted?: true }
 export interface SceneCard { id: string; bottle: DecorBottle; bottleName: string; takenAt: number; image: string }
 export interface BottleStyling { base: string; frame: string; ornaments: { id: string; x: number; y: number }[]; featuredCardId?: string }
 export interface BottleDecor {
@@ -10,11 +10,13 @@ export interface BottleDecor {
   cards: SceneCard[];
 }
 export const BASES: readonly Item[] = [
-  { id: 'none', label: '原始底座', cost: 0 }, { id: 'wood', label: '深色木座', cost: 1200 }, { id: 'stone', label: '青石底座', cost: 2000 }
+  { id: 'none', label: '原始底座', cost: 0 }, { id: 'wood', label: '深色木座', cost: 1200 }, { id: 'stone', label: '青石底座', cost: 2000 },
+  { id: 'porcelain', label: '青釉陶座', cost: 1800 }, { id: 'rootwood', label: '盤根木座', cost: 2600 }
 ];
 export const FRAMES: readonly Item[] = [
   { id: 'none', label: '原始瓶框', cost: 0 }, { id: 'mist', label: '霧面瓶框', cost: 1600 }, { id: 'moon', label: '月紋瓶框', cost: 2800 },
-  { id: 'amber', label: '琥珀瓶框', cost: 2400 }
+  { id: 'amber', label: '琥珀瓶框', cost: 2400 },
+  { id: 'ivy', label: '藤蔓瓶框', cost: 1900 }, { id: 'prism', label: '稜光瓶框', cost: 3400 }
 ];
 export const ORNAMENTS: readonly Ornament[] = [
   { id: 'step', label: '踏石', cost: 90, icon: '🪨' },
@@ -22,7 +24,13 @@ export const ORNAMENTS: readonly Ornament[] = [
   { id: 'sign', label: '小木牌', cost: 160, icon: '🪧' },
   { id: 'lily_bowl', label: '夏・睡蓮缸', cost: 180, icon: '🪷', seasonal: true },
   { id: 'persimmon_basket', label: '秋・柿籃', cost: 240, icon: '🧺', seasonal: true },
-  { id: 'frost_twigs', label: '冬・霜枝', cost: 320, icon: '❄️', seasonal: true }
+  { id: 'frost_twigs', label: '冬・霜枝', cost: 320, icon: '❄️', seasonal: true },
+  { id: 'fern_pot', label: '蕨芽盆', cost: 140, icon: '🌿', crafted: true },
+  { id: 'birch_bench', label: '白樺小椅', cost: 220, icon: '🪑', crafted: true },
+  { id: 'ceramic_basin', label: '青釉水缽', cost: 260, icon: '💧', crafted: true },
+  { id: 'wind_chimes', label: '竹風鈴', cost: 280, icon: '🎐', crafted: true },
+  { id: 'mushroom_stones', label: '菌菇石景', cost: 340, icon: '🍄', crafted: true },
+  { id: 'paper_lantern', label: '星紙燈', cost: 420, icon: '🏮', crafted: true }
 ];
 export const POSTCARD_COST = 600;
 export const MAX_SCENE_CARDS = 6;

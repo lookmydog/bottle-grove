@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+<title>星塵夜蛾的寄語</title><desc>藍紫夜蛾落在葉尖，微亮鱗粉沿著草坡飄落。</desc>
+<defs>
+  <clipPath id="paper"><rect x="15" y="15" width="690" height="390" rx="6"/></clipPath>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#172640"/><stop offset="1" stop-color="#53607b"/></linearGradient>
+  <pattern id="grain" width="31" height="27" patternUnits="userSpaceOnUse"><path d="M2 4h1m13 7h1m-12 9h1m21-4h1m-4-13h1" fill="none" stroke="#f7ecbf" stroke-width=".9" opacity=".25"/></pattern>
+  <radialGradient id="halo"><stop stop-color="#f2dda9" stop-opacity=".44"/><stop offset="1" stop-color="#e1d1aa" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="720" height="420" rx="12" fill="#e6d7b2"/>
+<g clip-path="url(#paper)">
+  <rect width="720" height="420" fill="url(#sky)"/>
+
+  <ellipse cx="149" cy="121" rx="92" ry="77" fill="url(#halo)"/>
+  <path d="M0 268q103-88 205-50 122-49 211-20 133-60 304 2v220H0Z" fill="#344e5c"/>
+  <path d="M0 299q187-74 303-25 106-32 189 8 80-35 228-44v182H0Z" fill="#273f49"/>
+  <path d="M0 350q99 9 204-51 119 22 205 4 140 46 311 7v110H0Z" fill="#203339"/>
+  <path d="M657 402q-73-97-244-145" fill="none" stroke="#8ea891" stroke-width="4"/>
+  <path d="M419 257q100-4 185 80-100-10-185-80Z" fill="#50726c" stroke="#8ca88e" stroke-width="1.8"/>
+  <path d="M420 257q79 30 153 63m-104-45 29-2m-10 12 8 13m23 0 28 1" fill="none" stroke="#a4bb9b" stroke-width="1.4" opacity=".75"/>
+  <path d="M410 252q-96-8-154-64-37-37-30-85 40 3 83 42 61 40 101 107Z" fill="#a197bf" stroke="#d8cfdb" stroke-width="2"/>
+  <path d="M411 249q-3-102 26-156 27-50 70-57 33 41 12 100-34 75-108 113Z" fill="#819dc0" stroke="#d8cfdb" stroke-width="2"/>
+  <path d="M404 248q-48-43-91-27-14 13 6 38 31 35 85-11Zm10-1q62-10 80 19 4 24-24 29-28 5-56-48Z" fill="#7d789f" stroke="#c6bccc" stroke-width="1.8"/>
+  <path d="M397 241q-44-56-142-112m141 105q-49-44-100-45m122 49q41-73 70-151m-66 139q36-36 56-39m-73 70q-24 15-54 1m69-7q29 27 56 25" fill="none" stroke="#efe1c5" opacity=".61" stroke-width="2.1"/>
+  <g fill="#c7c6d5" stroke="#e2d6b6" stroke-width="2"><ellipse cx="302" cy="182" rx="10" ry="6" transform="rotate(22 302 182)"/><ellipse cx="474" cy="129" rx="10" ry="6" transform="rotate(-55 474 129)"/><ellipse cx="350" cy="245" rx="7" ry="3"/><ellipse cx="461" cy="263" rx="7" ry="3"/></g>
+  <path d="M402 244q-11-17-4-28 5-8 14-5 12 10 7 37-3 14-8 17-5-9-9-21Z" fill="#585a74" stroke="#e2d1c7" stroke-width="1.9"/>
+  <path d="M402 214q-7-15-22-15m24 14q3-17 16-24" fill="none" stroke="#ead9bc" stroke-linecap="round" stroke-width="1.5"/>
+  <path d="M293 207q-12 76-80 111-47 27-128 7" stroke="#f4dca6" stroke-width="2" stroke-dasharray="2 11" stroke-linecap="round" fill="none" opacity=".63"/>
+  <g fill="#f3dbab"><circle cx="227" cy="302" r="3.4"/><circle cx="256" cy="263" r="2.4"/><circle cx="169" cy="325" r="2.5"/><circle cx="96" cy="338" r="1.6"/><circle cx="596" cy="130" r="2"/><circle cx="135" cy="173" r="2.3"/><circle cx="174" cy="80" r="1.8"/><circle cx="365" cy="80" r="1.4"/></g>
+  <rect width="720" height="420" fill="url(#grain)"/>
+</g>
+<rect x="15.5" y="15.5" width="689" height="389" rx="6" fill="none" stroke="#7f786e" stroke-width="1.3"/>
+</svg>
