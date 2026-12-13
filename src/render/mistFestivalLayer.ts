@@ -20,6 +20,7 @@ export class MistFestivalLayer extends Container {
   private plan?: CommissionPlan;
   private projectedLinks: { from: Point; to: Point }[] = [];
   private projectedNodes: Point[] = [];
+  private chorus: { p: Point; delay: number }[] = [];
 
   constructor() {
     super();
@@ -38,6 +39,7 @@ export class MistFestivalLayer extends Container {
     this.lamps = [];
     this.projectedLinks = [];
     this.projectedNodes = [];
+    this.chorus = [];
   }
 
   play(plan: CommissionPlan, project: Project, size: number): void {
@@ -48,8 +50,10 @@ export class MistFestivalLayer extends Container {
     this.lastFrame = -100;
     if (plan.commission !== 'mist') {
       this.projectedNodes = plan.lamps.map(({ x, y }) => project(x, y));
+      this.chorus = plan.waveGroups?.flatMap((group, i) => group.map(({ x, y }) => ({ p: project(x, y), delay: i * 550 }))) ?? [];
       this.projectedLinks = plan.links.map(({ from, to }) => ({ from: project(from.x, from.y), to: project(to.x, to.y) }));
-      this.duration = plan.commission === 'rain' ? Math.max(4600, 2150 + this.projectedNodes.length * 410) : 5900;
+      this.duration = plan.waveGroups ? 4200 + plan.waveGroups.length * 550 :
+        plan.commission === 'rain' ? Math.max(4600, 2150 + this.projectedNodes.length * 410) : 5900;
       this.update(0);
       return;
     }
@@ -136,9 +140,10 @@ export class MistFestivalLayer extends Container {
 
   private drawRain(time: number): void {
     const g = this.shimmer.clear();
-    const ice = 0x9bf1ff;
-    for (const [i, p] of this.projectedNodes.entries()) {
-      const age = time - 300 - i * 410;
+    const ice = this.chorus.length ? 0xb9fff0 : 0x9bf1ff;
+    const pulses = this.chorus.length ? this.chorus : this.projectedNodes.map((p, i) => ({ p, delay: i * 410 }));
+    for (const { p, delay } of pulses) {
+      const age = time - 300 - delay;
       if (age < 0 || age > 1900) continue;
       const a = ease(age / 170) * ease((1900 - age) / 430);
       // The rings sit on top of the painted water, not behind the floor grid.

@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import type { BirdRoutine, BirdStop } from '@/engine/duskBirdResident';
+import { isBirdPhotoMoment, type BirdPhotoActivity, type BirdRoutine, type BirdStop } from '@/engine/duskBirdResident';
 
 type Point = { x: number; y: number };
 type Project = (x: number, y: number) => Point;
@@ -82,6 +82,13 @@ export class ResidentBirdLayer extends Container {
   get isPresent(): boolean { return this.visible && Boolean(this.routine); }
 
   get globalBirdPoint(): Point | undefined { return this.isPresent ? this.bird.getGlobalPosition() : undefined; }
+
+  get photoMarker(): Container { return this.pin; }
+
+  isPhotoReady(activity: BirdPhotoActivity): boolean {
+    const stop = this.stops[this.step];
+    return this.isPresent && stop?.activity === activity && isBirdPhotoMoment(activity, this.flight, this.age);
+  }
 
   mark(): Point | undefined {
     if (!this.isPresent) return;

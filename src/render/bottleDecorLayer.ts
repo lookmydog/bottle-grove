@@ -39,6 +39,8 @@ export class BottleDecorLayer {
     };
     if (style.base === 'wood' || style.base === 'stone') this.drawBase(style.base === 'wood', diamond(0.23));
     if (style.base === 'porcelain' || style.base === 'rootwood') this.drawCraftedBase(style.base, diamond(0.29));
+    if (style.base === 'gilt_basalt' || style.base === 'tidal_sandstone') this.drawMineralBase(style.base, diamond(0.32));
+    if (style.frame === 'dew_rim' || style.frame === 'maple_rim') this.drawNatureFrame(style.frame, diamond(0));
     if (style.frame === 'mist' || style.frame === 'moon' || style.frame === 'amber' || style.frame === 'ivy' || style.frame === 'prism') {
       this.drawFrame(style.frame, diamond(0));
     }
@@ -94,6 +96,57 @@ export class BottleDecorLayer {
     }
   }
 
+  private drawMineralBase(base: 'gilt_basalt' | 'tidal_sandstone', points: Point[]): void {
+    const g = this.baseArt, [, right, front, left] = points;
+    const basalt = base === 'gilt_basalt', depth = basalt ? 18 : 15;
+    const rim = basalt ? 0xe2b868 : 0xffdbab;
+    g.poly(xy(points.map(p => down(p, depth + 3)))).fill({ color: 0x091313, alpha: 0.58 });
+    for (const [i, [a,b]] of [[right,front],[front,left]].entries()) {
+      g.poly(xy([a,b,down(b,depth),down(a,depth)])).fill((basalt ? [0x292736,0x3b3546] : [0x997158,0xbd9470])[i]);
+      if (basalt) {
+        for (const [j,t] of [0.14,0.37,0.63,0.82].entries()) {
+          const q = mix(a,b,t), mid = mix(a,b,t + (j%2 ? 0.042 : -0.04));
+          const r = mix(a,b,t + (j%2 ? 0.065 : -0.066));
+          g.moveTo(q.x,q.y+1).lineTo(mid.x,mid.y+7).lineTo(q.x,q.y+11).lineTo(r.x,r.y+depth-1)
+            .stroke({color:rim,width:1.4,alpha:0.9});
+          line(g,down(q,11),down(mix(a,b,t+.045),12),rim,.55,.8);
+        }
+      } else {
+        for (const [j,offset] of [3,7,11].entries()) {
+          const p = down(a,offset), m = down(mix(a,b,0.50),offset + (j%2 ? 3 : 0)), q = down(b,offset);
+          g.moveTo(p.x,p.y).quadraticCurveTo(m.x,m.y+4,q.x,q.y)
+            .stroke({color:j===1 ? 0x75cbbe : rim,width:j===1 ? 2.2 : 1.0,alpha:0.86});
+        }
+      }
+    }
+    g.poly(xy(points)).fill(basalt ? 0x514657 : 0xd3af88).stroke({color:rim,width:1.6});
+  }
+
+  private drawNatureFrame(frame: 'dew_rim' | 'maple_rim', points: Point[]): void {
+    const g = this.frameArt, dew = frame === 'dew_rim';
+    const tint = dew ? 0x64c7cd : 0xb85d39, rim = dew ? 0xc1fff2 : 0xf7bc74;
+    g.poly(xy(points)).stroke({color:tint,alpha:0.34,width:8});
+    g.poly(xy(points)).stroke({color:tint,alpha:0.94,width:3.6});
+    g.poly(xy(points)).stroke({color:rim,alpha:0.91,width:1.2});
+    // Raised beads and leaves stay recognizable against a fully occupied bottle.
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i+1) % points.length];
+      for (const [j,t] of [.14,.31,.49,.68,.86].entries()) {
+        const {x,y} = down(mix(a,b,t), i === 1 || i === 2 ? 3 : -2);
+        if (dew) {
+          g.moveTo(x,y-5).quadraticCurveTo(x+7,y+2,x,y+4).quadraticCurveTo(x-7,y+2,x,y-5)
+            .fill(0x52afb9).stroke({color:rim,width:1.1});
+          g.circle(x-1,y-1,1.2).fill(0xf0fff8);
+        } else {
+          const color = [0xef744d,0xf6ac64,0xd97b46][(i+j)%3];
+          g.poly([x,y+5,x-6,y+1,x-3,y-1,x-5,y-4,x-1,y-2,x,y-6,x+2,y-2,x+6,y-4,x+4,y-1,x+6,y+1])
+            .fill(color).stroke({color:rim,width:.7});
+          line(g,{x,y:y+6},{x,y:y-3},0x7c3d32,.8,.75);
+        }
+      }
+    }
+  }
+
   private drawFrame(frame: 'mist' | 'moon' | 'amber' | 'ivy' | 'prism', points: Point[]): void {
     const g = this.frameArt;
     const [tint, edge] = {
@@ -141,7 +194,44 @@ export class BottleDecorLayer {
 
   private drawPiece(id: string, { x, y }: Point): void {
     const g = this.pieces;
-    if (id === 'step') {
+    if (id === 'blue_hydrangea') {
+      g.ellipse(x,y+4,13,5).fill({color:0x0f2523,alpha:.55});
+      for (const [dx,dy] of [[-8,0],[5,1],[0,-3]]) {
+        g.moveTo(x+dx-5,y+dy).quadraticCurveTo(x+dx+1,y+dy-8,x+dx+7,y+dy-4)
+          .quadraticCurveTo(x+dx+4,y+dy+4,x+dx-5,y+dy).fill(0x468567);
+      }
+      for (const [dx,dy,r] of [[-6,-9,5],[6,-8,5],[0,-14,6]]) {
+        g.circle(x+dx,y+dy,r).fill(0x7473bd).stroke({color:0xc3c7fc,width:.8});
+        for (const [a,b] of [[-2,0],[2,-1],[0,-3],[0,2]]) {
+          g.circle(x+dx+a,y+dy+b,1.55).fill(b < 0 ? 0xc8d8ff : 0xa2a5ed);
+          g.circle(x+dx+a,y+dy+b,.45).fill(0xf5e4ff);
+        }
+      }
+    } else if (id === 'rain_gauge') {
+      g.ellipse(x,y+5,11,4).fill({color:0x11272b,alpha:.55});
+      g.roundRect(x-6,y+1,12,4,1.5).fill(0x697776).stroke({color:0xabc4ba,width:.8});
+      g.roundRect(x-1.4,y-14,2.8,17,1).fill(0xb87954);
+      g.poly([x-6,y-17,x+6,y-17,x+3,y-11,x-3,y-11]).fill(0xc58b5b).stroke({color:0x81563b,width:1});
+      g.ellipse(x,y-17,6,2.8).fill(0x6bbcbf).stroke({color:0xffd2a2,width:1.3});
+      g.moveTo(x-2,y-18).lineTo(x+2,y-18).stroke({color:0xd1f9eb,width:.75});
+      for (const yOffset of [-10,-7,-4]) line(g,{x:x+1,y:y+yOffset},{x:x+4,y:y+yOffset},0xefd3ac,.9,.8);
+    } else if (id === 'acorn_feeder') {
+      g.ellipse(x,y+5,12,4.5).fill({color:0x221f18,alpha:.55});
+      g.roundRect(x-1.5,y-9,3,14,1).fill(0x9f6f48);
+      g.ellipse(x,y-8,11,4.5).fill(0xa87547).stroke({color:0x634330,width:1.15});
+      g.ellipse(x,y-9,10.5,3.8).fill(0xdaae72).stroke({color:0xe4c18a,width:1});
+      for (const [dx,dy,c] of [[-5,0,0x825032],[-1,-1,0x915b3b],[3,1,0xaa7749],[6,-1,0x76633e]]) {
+        g.ellipse(x+dx,y+dy-9,2,1.15).fill(c);
+        g.ellipse(x+dx-0.6,y+dy-10,1,0.65).fill(0xf1cf8d);
+      }
+    } else if (id === 'driftwood_boat') {
+      g.ellipse(x,y+4,15,4).fill({color:0x172924,alpha:.53});
+      g.poly([x-14,y-2,x-6,y-6,x+13,y-4,x+8,y+2,x-9,y+4]).fill(0x946846).stroke({color:0x5c4232,width:1.1});
+      g.poly([x-12,y-2,x-6,y-5,x+10,y-4,x+4,y,x-9,y+1]).fill(0xd1a36d).stroke({color:0xf1ca91,width:.8});
+      line(g,{x:x+1,y:y},{x:x+1,y:y-18},0x775139,1,1.5);
+      g.poly([x+2,y-17,x+10,y-5,x+2,y-6]).fill(0xf2d9ac).stroke({color:0xc99363,width:.8});
+      g.poly([x,y-14,x-6,y-6,x,y-7]).fill(0xd6ad78);
+    } else if (id === 'step') {
       g.ellipse(x, y + 3, 13, 6).fill({ color: 0x0b2121, alpha: 0.55 });
       g.poly([x - 12, y + 1, x - 6, y - 4, x + 5, y - 6, x + 12, y - 1, x + 8, y + 5, x - 7, y + 5])
         .fill(0xa1b2a4).stroke({ color: 0x3a5c53, width: 1.4 });

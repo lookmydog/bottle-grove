@@ -142,3 +142,31 @@ test('four new exterior looks are paid once, shared, and occupy no cell', () => 
     assert.deepEqual(normalizeDecor(second.decor),second.decor);
   }
 });
+
+
+test('new workshop exteriors are paid once and round-trip without occupying a cell', () => {
+  for (const [slot, id, cost] of [['base','gilt_basalt',3600], ['base','tidal_sandstone',3100], ['frame','dew_rim',3200], ['frame','maple_rim',2900]]) {
+    const action = { type: 'style', slot, id };
+    assert.equal(applyDecorAction(undefined, 'original', cost - 1, action).ok, false);
+    const paid = success(undefined, 'original', cost, action);
+    const both = success(paid.decor, 'second', 0, action);
+    assert.equal(both.balance, 0);
+    assert.deepEqual(normalizeDecor(JSON.parse(JSON.stringify(both.decor))), both.decor);
+    for (const bottle of ['original', 'second']) {
+      assert.equal(both.decor.bottles[bottle][slot], id);
+      assert.deepEqual(both.decor.bottles[bottle].ornaments, []);
+    }
+  }
+});
+
+test('new ornaments keep their prices, coordinates and bottle separation', () => {
+  for (const [id, cost] of [['blue_hydrangea',380],['rain_gauge',520],['acorn_feeder',460],['driftwood_boat',560]]) {
+    const action = { type: 'place', x: 4, y: 6, id };
+    assert.equal(applyDecorAction(undefined, 'original', cost - 1, action).ok, false);
+    const paid = success(undefined, 'original', cost, action);
+    assert.equal(paid.balance, 0);
+    assert.deepEqual(paid.decor.bottles.original.ornaments, [{ x: 4, y: 6, id }]);
+    assert.equal(paid.decor.bottles.second, undefined);
+    assert.deepEqual(normalizeDecor(paid.decor), paid.decor);
+  }
+});

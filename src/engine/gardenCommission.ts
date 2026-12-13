@@ -17,6 +17,7 @@ export type GardenCommissions = Partial<Record<NewCommissionId, MistFestival>>;
 export type CommissionPlan = FestivalPlan & {
   commission: CommissionId;
   links: { from: FestivalPoint; to: FestivalPoint }[];
+  waveGroups?: FestivalPoint[][];
 };
 export const commissionIds = Object.keys(COMMISSIONS) as CommissionId[];
 

@@ -1,6 +1,6 @@
 import { createFacilitySprite, loadFacilityArt } from '@/render/facilityArt';
 import { boardPointToCell, layoutArtOpacity } from '@/render/isoGround';
-import { duskBirdBranch, type BirdPoint, type BirdRoutine } from '@/engine/duskBirdResident';
+import { duskBirdBranch, type BirdPhotoActivity, type BirdPoint, type BirdRoutine } from '@/engine/duskBirdResident';
 import { ResidentBirdLayer } from '@/render/residentBirdLayer';
 import type { CommissionPlan } from '@/engine/gardenCommission';
 import { MistFestivalLayer } from '@/render/mistFestivalLayer';
@@ -45,6 +45,7 @@ export interface IsoGridOptions {
   onMoonshadowArrival?: (gift: MoonshadowKeepsake) => boolean;
   isWatchingSecrets?: () => boolean;
   onDuskBirdSettles?: (tree: BirdPoint) => void;
+  onBirdPhotoFrame?: () => void;
 }
 
 interface WeatherParticle {
@@ -147,6 +148,7 @@ export class IsoTerrariumGrid {
   private readonly sceneReports = new Set<ObservationKind>();
 
   private tiles: PlacedTile[] = [];
+  private exhibitionTiles?: readonly PlacedTile[];
   private bubbles: ActiveBubble[] = [];
   private selectedCoord: GridCoord | null = null;
   private previewPlacement: {
@@ -215,6 +217,7 @@ export class IsoTerrariumGrid {
       this.skyVisitor.advance(ticker.deltaMS);
       this.residentBird.advance(ticker.deltaMS);
       this.branchBird.advance(ticker.deltaMS);
+      options.onBirdPhotoFrame?.();
       this.advanceBirdArrival(ticker.deltaMS);
       this.pairResonance.advance(ticker.deltaMS);
       this.updateHabitats(ticker.deltaMS);
@@ -296,6 +299,21 @@ export class IsoTerrariumGrid {
     const height = this.app.screen.height;
     this.boardContainer.x += Math.max(32, Math.min(width - 32, x)) - x;
     this.boardContainer.y += Math.max(height * 0.36, Math.min(height * 0.72, y)) - y;
+  }
+
+  public isBirdPhotoReady(activity: BirdPhotoActivity): boolean {
+    return this.residentBird.isPhotoReady(activity);
+  }
+
+  public captureBirdPhoto(): string {
+    const point = this.residentBird.globalBirdPoint;
+    if (!point) throw new Error('拾光雀不在這瓶');
+    // Crop around the actual pose. This can extract outside the live viewport without moving the camera.
+    const frame = new Rectangle(Math.floor(point.x - 98), Math.floor(point.y - 82), 196, 130);
+    return captureSceneJpeg(this.app, this.app.stage, { frame, hide: [
+      this.bubblesContainer, this.synergyGraphic, this.highlightGraphic, this.editingGrid,
+      this.residentBird.photoMarker
+    ] });
   }
 
   public capturePhoto(homecoming = false): string {
@@ -428,7 +446,7 @@ export class IsoTerrariumGrid {
   }
 
   private syncBubbleVisibility(): void {
-    const shouldShow = !this.decorating && !this.layoutEditing && !this.mistFestival.visible;
+    const shouldShow = !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible;
     if (this.bubblesContainer.visible !== shouldShow) this.bubblesContainer.visible = shouldShow;
   }
 
@@ -449,6 +467,17 @@ export class IsoTerrariumGrid {
       this.boardContainer.y += Math.max(height * 0.36, Math.min(height * 0.73, p.y)) - p.y;
     }
     this.mistFestival.play(plan, this.placeScene, this.gridSize);
+    this.syncBubbleVisibility();
+  }
+
+  /** A commissioned study is a visual overlay. It never replaces the live layout or its state. */
+  public exhibitCommission(tiles?: readonly PlacedTile[]): void {
+    if (this.exhibitionTiles === tiles) return;
+    this.exhibitionTiles = tiles;
+    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.habitatContainer,
+      this.afterRain, this.mossSnail, this.pairResonance, this.fullGardenLight, this.borrowedGlow,
+      this.moonshadowKeepsake, this.highlightGraphic, this.synergyGraphic]) layer.renderable = !tiles;
+    this.renderTiles();
     this.syncBubbleVisibility();
   }
 
@@ -926,7 +955,7 @@ export class IsoTerrariumGrid {
     for (const tile of this.tilesContainer.removeChildren()) tile.destroy({ children: true });
     this.tileArtNodes.clear();
 
-    const sorted = [...this.tiles].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
+    const sorted = [...(this.exhibitionTiles ?? this.tiles)].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
     const halfW = this.tileWidth / 2;
     const halfH = this.tileHeight / 2;
     const isDarkMode =

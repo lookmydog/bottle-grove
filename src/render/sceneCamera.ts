@@ -45,3 +45,36 @@ export function saveScenePhoto(image: string, filename: string): void {
   document.body.appendChild(link);
   try { link.click(); } finally { link.remove(); }
 }
+
+/** Compose two locally captured bird views without reading or modifying the bottle. */
+export async function composeBirdDiptych(leaf: string, spring: string): Promise<string> {
+  const images = await Promise.all([leaf, spring].map(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return image;
+  }));
+  const canvas = document.createElement('canvas');
+  canvas.width = 480;
+  canvas.height = 211;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('目前無法合成生活照');
+  ctx.fillStyle = '#e4d7b7';
+  ctx.fillRect(0, 0, 480, 211);
+  ctx.fillStyle = '#333a2c';
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.fillText('拾光雀的小日子', 14, 24);
+  const labels = ['01 · 暖燈送葉', '02 · 泉邊洗羽'];
+  for (const [i, image] of images.entries()) {
+    const x = 14 + i * 233;
+    ctx.strokeStyle = '#a69169';
+    ctx.strokeRect(x - 1, 35, 221, 147);
+    ctx.drawImage(image, x, 36, 219, 145);
+    ctx.fillText(labels[i], x, 199);
+  }
+  for (const quality of [0.85, 0.7, 0.55, 0.42]) {
+    const jpeg = canvas.toDataURL('image/jpeg', quality);
+    if (jpeg.startsWith(prefix) && jpeg.length <= maxChars) return jpeg;
+  }
+  throw new Error('生活照檔案太大');
+}

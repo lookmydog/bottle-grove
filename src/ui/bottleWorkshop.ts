@@ -1,3 +1,6 @@
+import { birdPhotoTitles, type BirdPhotoActivity } from '@/engine/duskBirdResident';
+import { WATER_STYLES, WATER_DESIGN_COST, makeWaterDesign, planWaterDesign,
+  type WaterDesignbook, type WaterDraft, type WaterStyle } from '@/engine/waterDesign';
 import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 import type { FestivalAction, FestivalPlan, FestivalPoint, MistFestival } from '@/engine/mistFestival';
@@ -5,7 +8,7 @@ import { COMMISSIONS, commissionIds, commissionAnchors, planCommission,
   type CommissionId, type CommissionPlan, type GardenCommissions } from '@/engine/gardenCommission';
 import { BASES, FRAMES, ORNAMENTS, POSTCARD_COST, MAX_SCENE_CARDS, type BottleDecor, type DecorAction, type SceneCard } from '@/engine/bottleDecor';
 import type { BottleId } from '@/engine/bottleSystem';
-import { saveScenePhoto } from '@/render/sceneCamera';
+import { composeBirdDiptych, saveScenePhoto } from '@/render/sceneCamera';
 import './bottleWorkshop.css';
 
 type Tab = 'looks' | 'ornaments' | 'photos' | 'festival';
@@ -13,7 +16,7 @@ export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | nul
 type Snapshot = {
   bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
   tiles: readonly PlacedTile[]; hasSecond: boolean; commissions?: GardenCommissions;
-  ambience: string;
+  ambience: string; waterDesignbook?: WaterDesignbook;
 };
 interface Options {
   edit: (action: DecorAction) => Promise<boolean | undefined>;
@@ -25,6 +28,9 @@ interface Options {
   previewFestival: (id: CommissionId, anchor?: FestivalPoint) => void;
   stopFestivalPreview: () => void;
   replayFestival: (id: CommissionId) => void;
+  previewWaterDesign: (draft: WaterDraft) => void;
+  replayWaterDesign: (style: WaterStyle) => void;
+  saveWaterDesign: (draft: WaterDraft) => Promise<boolean | undefined>;
 }
 
 export const bottleNames: Record<BottleId, string> = { original: '原始瓶', second: '第二瓶' };
@@ -60,6 +66,8 @@ export class BottleWorkshop {
   private readonly featureImage = el('img');
   private readonly featureLabel = el('span');
   private readonly homecomingButton: HTMLButtonElement;
+  private readonly birdPhotoButton: HTMLButtonElement;
+  private readonly birdDrafts = new Map<string, { activity: BirdPhotoActivity; card: SceneCard }>();
   private readonly festivalRow = el('div', undefined, 'bg-workshop-tool bg-festival-transport');
   private readonly festivalCaption = el('span');
   private readonly festivalTransportButton: HTMLButtonElement;
@@ -68,9 +76,13 @@ export class BottleWorkshop {
   private commission: CommissionId = 'mist';
   private syncFestivalSelection = false;
   private festivalPreview?: CommissionPlan;
+  private scenePreviewLabel?: string;
+  private repeatScenePreview?: () => void;
+  private waterStyle: WaterStyle = 'relay';
   private snap!: Snapshot;
   private tab: Tab = 'looks';
   private draft: SceneCard | null = null;
+  private diptychId?: string;
   private homecomingDraft: SceneCard | null = null;
   private busy = false;
   private notice = '';
@@ -88,9 +100,13 @@ export class BottleWorkshop {
     this.homecomingButton = button('🌙 查看歸家留影', () => this.open('photos'));
     this.homecomingButton.hidden = true;
     this.homecomingButton.dataset.ref = 'homecomingPhoto';
-    toolbar.append(this.featured, this.homecomingButton);
+    this.birdPhotoButton = button('🐦 查看拾光雀生活照', () => this.open('photos'));
+    this.birdPhotoButton.dataset.ref = 'residentBirdPhoto';
+    this.birdPhotoButton.hidden = true;
+    toolbar.append(this.featured, this.homecomingButton, this.birdPhotoButton);
     this.festivalTransportButton = button('重播', () => {
-      if (this.festivalPreview) this.options.previewFestival(this.festivalPreview.commission, this.festivalPreview.anchor);
+      if (this.repeatScenePreview) this.repeatScenePreview();
+      else if (this.festivalPreview) this.options.previewFestival(this.festivalPreview.commission, this.festivalPreview.anchor);
       else {
         const id = this.activeCommission();
         if (id) this.options.replayFestival(id);
@@ -128,6 +144,7 @@ export class BottleWorkshop {
     this.snap = snap;
     this.updateFestivalTransport();
     this.homecomingButton.hidden = this.homecomingDraft?.bottle !== snap.bottle;
+    this.birdPhotoButton.hidden = ![...this.birdDrafts.values()].some(({ card }) => card.bottle === snap.bottle);
     this.balance.textContent = bottleNames[snap.bottle] + ' · ' + money(snap.balance);
     const id = snap.decor?.bottles[snap.bottle]?.featuredCardId;
     const featured = id ? snap.decor?.cards.find(card => card.id === id && card.bottle === snap.bottle) : undefined;
@@ -142,9 +159,13 @@ export class BottleWorkshop {
   resetBottle(clearHomecoming = false): void {
     if (clearHomecoming) {
       this.homecomingDraft = null;
+      this.birdDrafts.clear();
+      this.birdPhotoButton.hidden = true;
       this.syncFestivalSelection = true;
     }
     this.festivalPreview = undefined;
+    this.scenePreviewLabel = undefined;
+    this.repeatScenePreview = undefined;
     this.festivalRow.hidden = true;
     this.draft = null;
     this.notice = '';
@@ -154,8 +175,10 @@ export class BottleWorkshop {
 
   isOpen(): boolean { return this.dialog.open; }
 
-  setFestivalPreview(plan?: CommissionPlan): void {
+  setFestivalPreview(plan?: CommissionPlan, label?: string, repeat?: () => void): void {
     this.festivalPreview = plan;
+    this.scenePreviewLabel = label;
+    this.repeatScenePreview = repeat;
     this.updateFestivalTransport();
   }
 
@@ -175,8 +198,31 @@ export class BottleWorkshop {
     const active = this.activeCommission();
     this.festivalRow.hidden = !preview && !active;
     this.festivalCloseButton.hidden = !preview;
-    const text = preview ? '試景 · ' + COMMISSIONS[preview.commission].title : active ? COMMISSIONS[active].title : '';
+    const text = preview ? '試景 · ' + (this.scenePreviewLabel ?? COMMISSIONS[preview.commission].title) : active ? COMMISSIONS[active].title : '';
     if (this.festivalCaption.textContent !== text) this.festivalCaption.textContent = text;
+  }
+
+  setBirdPhoto(activity: BirdPhotoActivity, card: SceneCard): void {
+    this.birdDrafts.set(card.bottle + ':' + activity, { activity, card });
+    this.birdPhotoButton.hidden = false;
+  }
+
+  private async pairBirdPhotos(leaf: SceneCard, spring: SceneCard): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const image = await composeBirdDiptych(leaf.image, spring.image);
+      if (this.snap.bottle !== leaf.bottle) return;
+      const id = crypto.randomUUID();
+      this.draft = { id, bottle: leaf.bottle, bottleName: leaf.bottleName, takenAt: Date.now(), image };
+      this.diptychId = id;
+      this.notice = '雙格生活照已合成，可免費下載，或印成明信片收藏。';
+    } catch {
+      this.notice = '合成失敗，兩張原照片仍在。';
+    } finally {
+      this.busy = false;
+      if (this.dialog.open) this.render();
+    }
   }
 
   captureHomecoming(): void {
@@ -223,6 +269,10 @@ export class BottleWorkshop {
       if (await this.options.edit(action)) {
         if (action.type === 'print') {
           if (this.draft?.id === action.card.id) this.draft = null;
+          for (const [key, { card }] of this.birdDrafts) {
+            if (card.id === action.card.id) this.birdDrafts.delete(key);
+          }
+          this.birdPhotoButton.hidden = ![...this.birdDrafts.values()].some(({ card }) => card.bottle === this.snap.bottle);
           if (this.homecomingDraft?.id === action.card.id) {
             this.homecomingDraft = null;
             this.homecomingButton.hidden = true;
@@ -304,9 +354,21 @@ export class BottleWorkshop {
       this.content.append(el('p', '照片免費下載；印成明信片才扣 BE。兩瓶共用 ' +
         (decor?.cards.length ?? 0) + '/' + MAX_SCENE_CARDS + ' 張收藏空間。'));
       const homecoming = this.homecomingDraft?.bottle === bottle ? this.homecomingDraft : null;
-      const drafts = [homecoming, this.draft].filter((card): card is SceneCard => Boolean(card));
+      const birds = [...this.birdDrafts.values()].filter(({ card }) => card.bottle === bottle);
+      const leaf = birds.find(p => p.activity === 'deliver');
+      const spring = birds.find(p => p.activity === 'bathe');
+      if (leaf && spring) {
+        const pair = button('免費合成雙格生活照', () => void this.pairBirdPhotos(leaf.card, spring.card), this.busy);
+        pair.dataset.ref = 'composeBirdDiptych';
+        this.content.append(pair);
+      }
+      const drafts = [homecoming, this.draft, ...birds.map(({ card }) => card)].filter((card): card is SceneCard => Boolean(card));
       for (const card of drafts) {
-        const preview = this.card(card, card === homecoming ? '月影貓的歸家路 · 樹洞亮了' : '這次拍的照片');
+        const bird = birds.find(photo => photo.card === card);
+        const label = bird ? '拾光雀生活照 · ' + birdPhotoTitles[bird.activity]
+          : card === homecoming ? '月影貓的歸家路 · 樹洞亮了'
+          : card.id === this.diptychId ? '拾光雀的小日子 · 雙格生活照' : '這次拍的照片';
+        const preview = this.card(card, label);
         preview.append(button('免費下載照片', () => saveScenePhoto(card.image, 'bottle-grove-' + card.takenAt + '.jpg')),
           button('印成明信片 · ' + money(POSTCARD_COST),
             () => void this.edit({ type: 'print', card }, '明信片已收藏，可以把它掛到瓶架。'),
@@ -431,6 +493,109 @@ export class BottleWorkshop {
       : `只改演出，不占格、不改產量。套用後切到${def.weatherName}會演一次，也可免費重播。`;
     panel.append(actions, el('p', policy));
     this.content.append(panel);
+    if (id === 'rain') this.renderWaterDesign(options.get(select.value));
+    if (id === 'rain') select.addEventListener('change', () => {
+      this.content.querySelector('.bg-water-design')?.remove();
+      this.renderWaterDesign(options.get(select.value));
+    });
+  }
+
+  private renderWaterDesign(anchor?: FestivalPoint): void {
+    const { tiles, bottle, balance } = this.snap;
+    const section = el('section', undefined, 'bg-festival-panel bg-water-design');
+    const size = TERRARIUM_CONFIG.gridSize;
+    section.append(el('p', '委託改稿', 'bg-festival-kicker'), el('h3', '雨泉設計簿'),
+      el('p', '用當前瓶景試移一格。試排不會更動箱庭；付費留版後可隨時重播。'));
+    const variants = el('div', undefined, 'bg-festival-buttons');
+    variants.setAttribute('aria-label', '波紋演出');
+    variants.setAttribute('role', 'group');
+    const inputs = el('div');
+    const describe = el('p', undefined, 'bg-festival-opening');
+    const setTitle = el('p');
+    const from = el('select'); from.id = 'water-draft-from';
+    const to = el('select'); to.id = 'water-draft-to';
+    const fromLabel = el('label', '移動或交換這座設施'); fromLabel.htmlFor = from.id;
+    const toLabel = el('label', '目的地'); toLabel.htmlFor = to.id;
+    function opt(label: string, value: string): HTMLOptionElement {
+      const child = el('option', label); child.value = value; return child;
+    }
+    from.append(opt('保留現在的排列', ''));
+    to.append(opt('選擇一格', ''));
+    const cells = new Map(tiles.map(t => [t.x + t.y * size, t]));
+    for (let j = 0; j < size * size; j++) {
+      const tile = cells.get(j), position = `第 ${Math.floor(j / size) + 1} 列・${j % size + 1} 格`;
+      const label = position + ' · ' + (tile ? TERRARIUM_CONFIG.facilities[tile.facilityId].levels[tile.level].name : '空格');
+      if (tile) from.append(opt(label, String(j)));
+      to.append(opt(label, String(j)));
+    }
+    inputs.append(fromLabel, from, toLabel, to);
+    const readPoint = (value: string) => value === '' ? undefined : { x: Number(value) % size, y: Math.floor(Number(value) / size) };
+    const draft = (): WaterDraft => ({
+      style: this.waterStyle, anchor, from: readPoint(from.value), to: from.value ? readPoint(to.value) : undefined
+    });
+    const actions = el('div', undefined, 'bg-festival-buttons');
+    const preview = button('免費試排', () => {
+      this.dialog.close();
+      this.options.previewWaterDesign(draft());
+    });
+    preview.dataset.ref = 'waterTrial';
+    const save = button('', () => {
+      if (!this.snap.waterDesignbook?.[bottle]?.[this.waterStyle] &&
+          !window.confirm(`花費 ${money(WATER_DESIGN_COST)} 保存這個版本？原本瓶景不會更動。`)) return;
+      void this.storeWaterDraft(draft());
+    });
+    save.dataset.ref = 'waterSave';
+    const replay = button('回看已存版本', () => {
+      this.dialog.close();
+      this.options.replayWaterDesign(this.waterStyle);
+    });
+    replay.dataset.ref = 'waterReplay';
+
+    const refresh = () => {
+      const style = this.waterStyle;
+      for (const btn of variants.querySelectorAll<HTMLButtonElement>('button')) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.waterStyle === style));
+      }
+      const existing = this.snap.waterDesignbook?.[bottle]?.[style];
+      const proposal = makeWaterDesign(tiles, draft(), size);
+      to.disabled = !from.value;
+      preview.disabled = !proposal || this.busy;
+      save.disabled = !proposal || !this.snap.commissions?.rain || (!existing && balance < WATER_DESIGN_COST) || this.busy;
+      replay.hidden = !existing;
+      save.textContent = existing ? '免費更新版本' : '保存版本 · ' + money(WATER_DESIGN_COST);
+      setTitle.textContent = !this.snap.commissions?.rain ? '可先免費試排；委託雨泉水鏡後可保存。'
+        : existing ? '這個版本已保存。可在此免費更新或回看。' : '每瓶可各存兩種版本，首次保存付費，修改不重複收費。';
+      if (!proposal) {
+        describe.textContent = tiles.some(t => t.facilityId === 'spring') ? '請選不同的起點格和目的格。' : '這瓶至少要有一座泉眼才能試排。';
+      } else {
+        const plan = planWaterDesign(proposal, size);
+        describe.textContent = style === 'relay' ? `有 ${plan.lamps.length} 座泉眼依序亮起。`
+          : `有 ${plan.waveGroups?.length ?? 0} 組泉眼，彼此相近的泉眼會同時亮起。`;
+      }
+    };
+    for (const [style, label] of Object.entries(WATER_STYLES) as [WaterStyle, string][]) {
+      const btn = button(label, () => { this.waterStyle = style; refresh(); });
+      btn.dataset.waterStyle = style;
+      variants.append(btn);
+    }
+    from.onchange = to.onchange = refresh;
+    actions.append(preview, save, replay);
+    section.append(variants, inputs, describe, actions, setTitle);
+    this.content.append(section);
+    refresh();
+  }
+
+  private async storeWaterDraft(draft: WaterDraft): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      this.notice = await this.options.saveWaterDesign(draft) ? '版本已保存，原本的箱庭沒有變更。' : '沒有保存。請確認泉眼、BE 或格子。';
+    } catch {
+      this.notice = '存檔未完成，沒有扣 BE。';
+    } finally {
+      this.busy = false;
+      if (this.dialog.open) this.render();
+    }
   }
 
   private async chooseFestivalBottle(bottle: BottleId): Promise<void> {

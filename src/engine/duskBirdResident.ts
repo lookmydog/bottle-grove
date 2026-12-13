@@ -5,6 +5,15 @@ import type { PlacedTile } from '@/engine/terrariumCalculator';
 export type BirdPoint = Pick<PlacedTile, 'x' | 'y'>;
 export type DuskBirdResident = { bottle: BottleId; home: BirdPoint };
 export type BirdActivity = 'preen' | 'bathe' | 'deliver' | 'roost' | 'shelter';
+export type BirdPhotoActivity = Extract<BirdActivity, 'deliver' | 'bathe'>;
+export const birdPhotoTitles: Record<BirdPhotoActivity, string> = { deliver: '暖燈送葉', bathe: '泉邊洗羽' };
+
+/** The photo waits for the displayed pose, not a timer measured from the tap. */
+export function isBirdPhotoMoment(activity: BirdActivity, flightMs: number, ageMs: number): boolean {
+  const pose = ageMs - flightMs;
+  return activity === 'deliver' ? pose >= 740 && pose <= 1550 : activity === 'bathe' && pose >= 145 && pose <= 405;
+}
+
 export type BirdStop = { activity: BirdActivity; at: BirdPoint; ms: number };
 export type BirdRoutine = { key: string; home: BirdPoint; rim: boolean; stops: BirdStop[] };
 
