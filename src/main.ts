@@ -1,5 +1,7 @@
 import { planResidentBird, type DuskBirdResident } from '@/engine/duskBirdResident';
-import { applyFestivalAction, planMistFestival, type FestivalAction, type FestivalPlan, type FestivalPoint } from '@/engine/mistFestival';
+import type { FestivalAction, FestivalPoint } from '@/engine/mistFestival';
+import { applyCommissionAction, commissionIds, COMMISSIONS, planCommission,
+  type CommissionId, type CommissionPlan } from '@/engine/gardenCommission';
 import { planBorrowedGlow } from '@/engine/borrowedGlow';
 import { sameMoonshadowKeepsake, visibleMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
 import { planFullGardenLight } from '@/engine/fullGardenLight';
@@ -99,7 +101,7 @@ async function bootstrap() {
   let pendingBird: DuskBirdResident | undefined;
   let homecomingArmed = false;
   let layoutMode: 'inspect' | 'build' | null = null;
-  let festivalPreview: FestivalPlan | undefined;
+  let festivalPreview: CommissionPlan | undefined;
   let preFestivalCamera: { x: number; y: number } | undefined;
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
   const pendingKeepsakes = new Map<BottleId, MoonshadowKeepsake>();
@@ -171,9 +173,12 @@ async function bootstrap() {
     workshop.setFestivalPreview();
   };
 
-  const playInstalledFestival = (frame = false) => {
-    const setting = save.mistFestival?.bottles[activeBottleId(save)];
-    if (setting?.enabled) grid.playMistFestival(planMistFestival(save.tiles, TERRARIUM_CONFIG.gridSize, setting.anchor), frame);
+  const commissionSave = (id: CommissionId) => id === 'mist' ? save.mistFestival : save.gardenCommissions?.[id];
+  const playInstalledFestival = (id?: CommissionId, frame = false) => {
+    const selected = id ?? commissionIds.find(id => COMMISSIONS[id].weather === save.ambience);
+    if (!selected) return;
+    const setting = commissionSave(selected)?.bottles[activeBottleId(save)];
+    if (setting?.enabled) grid.playMistFestival(planCommission(selected, save.tiles, TERRARIUM_CONFIG.gridSize, setting.anchor), frame);
   };
 
   const setLayoutMode = (mode: typeof layoutMode) => {
@@ -202,7 +207,8 @@ async function bootstrap() {
 
   const refreshWorkshop = (render: boolean) => workshop.update({
     bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
-    festival: save.mistFestival, tiles: save.tiles, hasSecond: Boolean(save.bottlePair)
+    festival: save.mistFestival, commissions: save.gardenCommissions, ambience: save.ambience,
+    tiles: save.tiles, hasSecond: Boolean(save.bottlePair)
   }, render);
 
   const updateResidentBird = () => {
@@ -212,7 +218,7 @@ async function bootstrap() {
   };
 
   const refreshAll = () => {
-    if (festivalPreview && planMistFestival(save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
+    if (festivalPreview && planCommission(festivalPreview.commission, save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
     if (homecomingArmed && homecomingStage(save, TERRARIUM_CONFIG.gridSize) !== 'ready') {
       setHomecomingArmed(false);
     }
@@ -259,16 +265,19 @@ async function bootstrap() {
     }
     resetBottleView();
     refreshAll();
-    if (save.ambience === 'dusk') playInstalledFestival();
+    playInstalledFestival();
     sound.playSoftClick();
     return true;
   });
 
-  const editFestival = exclusive(async (action: FestivalAction) => {
-    const result = applyFestivalAction(save.mistFestival, save.resources.bioEssence, activeBottleId(save), save.tiles, action);
+  const editFestival = exclusive(async (id: CommissionId, action: FestivalAction) => {
+    const result = applyCommissionAction(id, commissionSave(id), save.resources.bioEssence, activeBottleId(save), save.tiles, action);
     if (!result) return false;
     save = await saveGameToIndexedDB({
-      ...backupSnapshot(), mistFestival: result.festival, resources: { ...save.resources, bioEssence: result.balance }
+      ...backupSnapshot(),
+      ...(id === 'mist' ? { mistFestival: result.festival } :
+        { gardenCommissions: { ...save.gardenCommissions, [id]: result.festival } }),
+      resources: { ...save.resources, bioEssence: result.balance }
     });
     stopFestival();
     refreshAll();
@@ -276,9 +285,9 @@ async function bootstrap() {
     return true;
   });
 
-  const previewFestival = (anchor?: FestivalPoint) => {
+  const previewFestival = (id: CommissionId, anchor?: FestivalPoint) => {
     hud.closeDrawerForScene();
-    const plan = planMistFestival(save.tiles, TERRARIUM_CONFIG.gridSize, anchor);
+    const plan = planCommission(id, save.tiles, TERRARIUM_CONFIG.gridSize, anchor);
     preFestivalCamera ??= grid.getBoardCamera();
     festivalPreview = plan;
     grid.playMistFestival(plan, true);
@@ -393,7 +402,7 @@ async function bootstrap() {
         save = await saveGameToIndexedDB({ ...save, ambience });
         if (previous !== ambience) stopFestival();
         refreshAll();
-        if (previous !== 'dusk' && ambience === 'dusk') playInstalledFestival();
+        if (previous !== ambience) playInstalledFestival();
         if (previous === 'rain_night' && ambience === 'day') {
           grid.showAfterRain(planAfterRain(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
         }
@@ -692,9 +701,9 @@ async function bootstrap() {
     festivalEdit: editFestival,
     previewFestival,
     stopFestivalPreview: stopFestival,
-    replayFestival: () => {
-      hud.closeDrawerForScene();
-      playInstalledFestival(true);
+    replayFestival: (id) => {
+      const setting = commissionSave(id)?.bottles[activeBottleId(save)];
+      if (setting?.enabled) previewFestival(id, setting.anchor);
     },
     setTool: tool => {
       decorTool = tool;

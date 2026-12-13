@@ -1,6 +1,8 @@
 import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
-import { festivalLanterns, MIST_FESTIVAL_COST, planMistFestival, type FestivalAction, type FestivalPlan, type FestivalPoint, type MistFestival } from '@/engine/mistFestival';
+import type { FestivalAction, FestivalPlan, FestivalPoint, MistFestival } from '@/engine/mistFestival';
+import { COMMISSIONS, commissionIds, commissionAnchors, planCommission,
+  type CommissionId, type CommissionPlan, type GardenCommissions } from '@/engine/gardenCommission';
 import { BASES, FRAMES, ORNAMENTS, POSTCARD_COST, MAX_SCENE_CARDS, type BottleDecor, type DecorAction, type SceneCard } from '@/engine/bottleDecor';
 import type { BottleId } from '@/engine/bottleSystem';
 import { saveScenePhoto } from '@/render/sceneCamera';
@@ -10,7 +12,8 @@ type Tab = 'looks' | 'ornaments' | 'photos' | 'festival';
 export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | null;
 type Snapshot = {
   bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
-  tiles: readonly PlacedTile[]; hasSecond: boolean;
+  tiles: readonly PlacedTile[]; hasSecond: boolean; commissions?: GardenCommissions;
+  ambience: string;
 };
 interface Options {
   edit: (action: DecorAction) => Promise<boolean | undefined>;
@@ -18,10 +21,10 @@ interface Options {
   capture: (homecoming?: boolean) => SceneCard;
   toast: (message: string) => void;
   switchBottle: (bottle: BottleId) => Promise<boolean | undefined>;
-  festivalEdit: (action: FestivalAction) => Promise<boolean | undefined>;
-  previewFestival: (anchor?: FestivalPoint) => void;
+  festivalEdit: (id: CommissionId, action: FestivalAction) => Promise<boolean | undefined>;
+  previewFestival: (id: CommissionId, anchor?: FestivalPoint) => void;
   stopFestivalPreview: () => void;
-  replayFestival: () => void;
+  replayFestival: (id: CommissionId) => void;
 }
 
 export const bottleNames: Record<BottleId, string> = { original: '原始瓶', second: '第二瓶' };
@@ -62,8 +65,9 @@ export class BottleWorkshop {
   private readonly festivalTransportButton: HTMLButtonElement;
   private readonly festivalCloseButton: HTMLButtonElement;
   private festivalSelection = '';
+  private commission: CommissionId = 'mist';
   private syncFestivalSelection = false;
-  private festivalPreview?: FestivalPlan;
+  private festivalPreview?: CommissionPlan;
   private snap!: Snapshot;
   private tab: Tab = 'looks';
   private draft: SceneCard | null = null;
@@ -86,13 +90,16 @@ export class BottleWorkshop {
     this.homecomingButton.dataset.ref = 'homecomingPhoto';
     toolbar.append(this.featured, this.homecomingButton);
     this.festivalTransportButton = button('重播', () => {
-      if (this.festivalPreview) this.options.previewFestival(this.festivalPreview.anchor);
-      else this.options.replayFestival();
+      if (this.festivalPreview) this.options.previewFestival(this.festivalPreview.commission, this.festivalPreview.anchor);
+      else {
+        const id = this.activeCommission();
+        if (id) this.options.replayFestival(id);
+      }
     });
     this.festivalTransportButton.dataset.ref = 'festivalReplay';
     this.festivalCloseButton = button('結束試景', () => this.options.stopFestivalPreview());
     this.festivalCloseButton.dataset.ref = 'festivalExit';
-    const design = button('換起燈', () => this.open('festival'));
+    const design = button('委託', () => this.open('festival'));
     this.festivalRow.append(this.festivalCaption, this.festivalTransportButton, design, this.festivalCloseButton);
     this.festivalRow.hidden = true;
     this.festivalRow.dataset.ref = 'festivalTransport';
@@ -114,7 +121,8 @@ export class BottleWorkshop {
   update(snap: Snapshot, render = true): void {
     if (this.syncFestivalSelection || !this.snap || this.snap.bottle !== snap.bottle) {
       this.syncFestivalSelection = false;
-      const point = snap.festival?.bottles[snap.bottle]?.anchor;
+      const existing = this.commission === 'mist' ? snap.festival : snap.commissions?.[this.commission];
+      const point = existing?.bottles[snap.bottle]?.anchor;
       this.festivalSelection = point ? `${point.x},${point.y}` : '';
     }
     this.snap = snap;
@@ -146,18 +154,28 @@ export class BottleWorkshop {
 
   isOpen(): boolean { return this.dialog.open; }
 
-  setFestivalPreview(plan?: FestivalPlan): void {
+  setFestivalPreview(plan?: CommissionPlan): void {
     this.festivalPreview = plan;
     this.updateFestivalTransport();
+  }
+
+  private activeCommission(): CommissionId | undefined {
+    const ids = commissionIds.filter(id => this.commissionSave(id)?.bottles[this.snap.bottle]?.enabled);
+    return ids.find(id => COMMISSIONS[id].weather === this.snap.ambience) ??
+      ids.find(id => id === this.commission) ?? ids[0];
+  }
+
+  private commissionSave(id: CommissionId): MistFestival | undefined {
+    return id === 'mist' ? this.snap.festival : this.snap.commissions?.[id];
   }
 
   private updateFestivalTransport(): void {
     if (!this.snap) return;
     const preview = this.festivalPreview;
-    const active = this.snap.festival?.bottles[this.snap.bottle]?.enabled ?? false;
+    const active = this.activeCommission();
     this.festivalRow.hidden = !preview && !active;
     this.festivalCloseButton.hidden = !preview;
-    const text = preview ? '試景 · ' + openingNames[preview.opening] : '霧港燈會';
+    const text = preview ? '試景 · ' + COMMISSIONS[preview.commission].title : active ? COMMISSIONS[active].title : '';
     if (this.festivalCaption.textContent !== text) this.festivalCaption.textContent = text;
   }
 
@@ -313,11 +331,30 @@ export class BottleWorkshop {
   }
 
   private renderFestival(): void {
-    const { bottle, hasSecond, festival, tiles, balance } = this.snap;
+    const { bottle, hasSecond, tiles, balance } = this.snap;
+    const id = this.commission;
+    const def = COMMISSIONS[id];
+    const festival = this.commissionSave(id);
     const current = festival?.bottles[bottle];
+    const picker = el('div', undefined, 'bg-festival-buttons');
+    picker.setAttribute('role', 'group');
+    picker.setAttribute('aria-label', '選擇委託');
+    for (const choice of commissionIds) {
+      const select = button(COMMISSIONS[choice].title, () => {
+        this.commission = choice;
+        const anchor = this.commissionSave(choice)?.bottles[bottle]?.anchor;
+        this.festivalSelection = anchor ? `${anchor.x},${anchor.y}` : '';
+        this.notice = '';
+        this.updateFestivalTransport();
+        this.render();
+      }, this.busy);
+      select.dataset.commission = choice;
+      select.setAttribute('aria-pressed', String(choice === id));
+      picker.append(select);
+    }
     const panel = el('section', undefined, 'bg-festival-panel');
-    panel.append(el('p', '工坊委託 · 01', 'bg-festival-kicker'), el('h3', '霧港燈會'),
-      el('p', '讓現有的燈一盞盞亮起。試著換一盞起燈，看看水面或樹冠會不會先亮。'));
+    panel.append(picker, el('p', `工坊委託 · 0${commissionIds.indexOf(id) + 1} · ${def.weatherName}`, 'bg-festival-kicker'),
+      el('h3', def.title), el('p', def.description));
     if (hasSecond) {
       const bottles = el('div', undefined, 'bg-festival-buttons');
       bottles.setAttribute('role', 'group');
@@ -331,30 +368,34 @@ export class BottleWorkshop {
       panel.append(bottles);
     }
 
-    const lamps = festivalLanterns(tiles);
+    const anchors = commissionAnchors(id, tiles);
     const select = el('select');
     select.id = 'festival-anchor';
     const options = new Map<string, FestivalPoint>();
-    const fallback = el('option', lamps.length ? '自動選起燈' : '沒有暖燈，以霧光開場');
+    const fallback = el('option', anchors.length ? '自動選起點' : '沒有' + def.anchorName + '，可試看開場');
     fallback.value = '';
     select.append(fallback);
-    for (const lamp of lamps) {
+    for (const lamp of anchors) {
       const key = `${lamp.x},${lamp.y}`;
       options.set(key, lamp);
-      const plan = planMistFestival(tiles, TERRARIUM_CONFIG.gridSize, lamp);
-      const item = el('option', `第 ${lamp.y + 1} 列・第 ${lamp.x + 1} 格 · ${openingNames[plan.opening]}`);
+      const plan = planCommission(id, tiles, TERRARIUM_CONFIG.gridSize, lamp);
+      const item = el('option', `第 ${lamp.y + 1} 列・第 ${lamp.x + 1} 格${id === 'mist' ? ' · ' + openingNames[plan.opening] : ''}`);
       item.value = key;
       select.append(item);
     }
     select.value = options.has(this.festivalSelection) ? this.festivalSelection : '';
-    const label = el('label', '哪一盞先亮？');
+    const label = el('label', id === 'mist' ? '哪一盞先亮？' : '從哪一格開始？');
     label.htmlFor = select.id;
     const detail = el('p', undefined, 'bg-festival-opening');
     detail.dataset.ref = 'festivalOpening';
     const refresh = () => {
       this.festivalSelection = select.value;
-      const plan = planMistFestival(tiles, TERRARIUM_CONFIG.gridSize, options.get(select.value));
-      detail.textContent = openingNames[plan.opening] + (lamps.length ? `，接著亮起 ${lamps.length} 盞暖燈。` : '。空瓶也能試看。');
+      const plan = planCommission(id, tiles, TERRARIUM_CONFIG.gridSize, options.get(select.value));
+      detail.textContent = id === 'mist'
+        ? openingNames[plan.opening] + (anchors.length ? `，接著亮起 ${anchors.length} 盞暖燈。` : '。空瓶也能試看。')
+        : !anchors.length ? '這瓶沒有' + def.anchorName + '，先試看基本開場。'
+          : id === 'rain' ? `會依序點亮 ${plan.lamps.length} 座泉眼。`
+          : plan.links.length ? `有 ${plan.links.length} 條光孢路線，每叢蘑菇找到最近的古樹。` : '放一棵古樹，光孢就有地方落下。';
     };
     select.onchange = refresh;
     refresh();
@@ -363,26 +404,31 @@ export class BottleWorkshop {
     const actions = el('div', undefined, 'bg-festival-buttons');
     const preview = button('免費試景', () => {
       this.dialog.close();
-      this.options.previewFestival(options.get(select.value));
+      this.options.previewFestival(id, options.get(select.value));
     });
     preview.dataset.ref = 'festivalTry';
     const edit = festival
-      ? button(current?.enabled ? '儲存起燈' : '免費套用到這瓶', () => void this.saveFestival(
+      ? button(current?.enabled ? '儲存起點' : '免費套用到這瓶', () => void this.saveFestival(id,
         { type: 'apply', anchor: options.get(select.value) }, '已套用。可在瓶架重播。'), this.busy)
-      : button('委託 · ' + money(MIST_FESTIVAL_COST), () => {
-        if (!window.confirm(`花費 ${money(MIST_FESTIVAL_COST)} 解鎖霧港燈會？兩瓶都能使用，不會重複收費。`)) return;
-        void this.saveFestival({ type: 'buy', anchor: options.get(select.value) }, '委託完成，另一瓶也能免費套用。');
-      }, this.busy || balance < MIST_FESTIVAL_COST);
+      : button('委託 · ' + money(def.cost), () => {
+        if (!window.confirm(`花費 ${money(def.cost)} 解鎖「${def.title}」？兩瓶都能使用，不會重複收費。`)) return;
+        void this.saveFestival(id, { type: 'buy', anchor: options.get(select.value) }, '委託完成，另一瓶也能免費套用。');
+      }, this.busy || balance < def.cost);
     edit.dataset.ref = 'festivalApply';
     actions.append(preview, edit);
     if (current?.enabled) {
-      const off = button('回到原景', () => void this.saveFestival({ type: 'disable' }, '這瓶已回到原景。'), this.busy);
+      const off = button('回到原景', () => void this.saveFestival(id, { type: 'disable' }, '這瓶已回到原景。'), this.busy);
       off.dataset.ref = 'festivalDisable';
-      actions.append(off);
+      const replay = button('重播這場', () => {
+        this.dialog.close();
+        this.options.replayFestival(id);
+      });
+      replay.dataset.ref = 'commissionReplay';
+      actions.append(replay, off);
     }
-    const policy = !festival && balance < MIST_FESTIVAL_COST
-      ? `還差 ${money(MIST_FESTIVAL_COST - balance)}。可以先免費試看。`
-      : '只改演出，不占格、不改產量。解鎖後能在兩瓶免費換起燈、重播或關閉。';
+    const policy = !festival && balance < def.cost
+      ? `還差 ${money(def.cost - balance)}。可以先免費試看。`
+      : `只改演出，不占格、不改產量。套用後切到${def.weatherName}會演一次，也可免費重播。`;
     panel.append(actions, el('p', policy));
     this.content.append(panel);
   }
@@ -401,12 +447,12 @@ export class BottleWorkshop {
     }
   }
 
-  private async saveFestival(action: FestivalAction, success: string): Promise<void> {
+  private async saveFestival(id: CommissionId, action: FestivalAction, success: string): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.render();
     try {
-      this.notice = await this.options.festivalEdit(action) ? success : '委託尚未變更。請確認 BE 或起燈位置後再試。';
+      this.notice = await this.options.festivalEdit(id, action) ? success : '委託尚未變更。請確認 BE 或起點後再試。';
     } catch {
       this.notice = '存檔未完成，沒有扣 BE。';
     } finally {

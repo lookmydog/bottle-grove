@@ -39,6 +39,10 @@ test('read-only verification handles both bottles and six large photos without I
     moonshadowKeepsakes: { original: { kind: 'leaf', lodge: { x: 2, y: 1 } }, second: { kind: 'stone', lodge: { x: 3, y: 2 } } },
     mistFestival: { owned: true, bottles: { original: { enabled: true, anchor: { x: 3, y: 3 } }, second: { enabled: false } } },
     duskBirdResident: { bottle: 'second', home: { x: 3, y: 3 } },
+    gardenCommissions: {
+      rain: { owned: true, bottles: { original: { enabled: true, anchor: { x: 5, y: 4 } } } },
+      spores: { owned: true, bottles: { second: { enabled: true } } }
+    },
     firstDiscoveryDismissed: true, tiles: [], resources: { bioEssence: 843205 },
     bottlePair: { active: 'second', parked: { tiles: initial.tiles, ambience: 'day' } },
     decor: { cards: photos }, unlockedPostcardIds: ['encounter'],
@@ -50,6 +54,7 @@ test('read-only verification handles both bottles and six large photos without I
   assert.equal(verified.firstDiscoveryDismissed, true);
   assert.deepEqual(verified.duskBirdResident, save.duskBirdResident);
   assert.deepEqual(verified.mistFestival, save.mistFestival);
+  assert.deepEqual(verified.gardenCommissions, save.gardenCommissions);
   assert.deepEqual(verified.moonshadowKeepsakes, save.moonshadowKeepsakes);
   assert.deepEqual(verified.decor.cards, photos);
   assert.deepEqual(backup.summarizeSaveBackup(verified), {

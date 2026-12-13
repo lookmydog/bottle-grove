@@ -65,3 +65,10 @@
 .bg-festival-transport span { font-size: 12px; }
 .bg-festival-transport button { min-height: 34px; padding: 4px 7px; font-size: 12px; }
 .bg-festival-transport [hidden] { display: none; }
+
+.bg-festival-panel [data-commission] { min-height: 44px; background: #233e34; }
+.bg-festival-panel [data-commission][aria-pressed=true] {
+  background: #41654f;
+  border-color: #b5d7b0;
+}
+.bg-festival-panel .bg-festival-buttons + .bg-festival-kicker { margin-top: 11px; }
