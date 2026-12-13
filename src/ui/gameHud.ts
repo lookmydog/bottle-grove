@@ -1,4 +1,4 @@
-import { birdRoutineText, planResidentBird } from '@/engine/duskBirdResident';
+import { birdPhotoTitles, birdRoutineText, planResidentBird, type BirdPhotoActivity } from '@/engine/duskBirdResident';
 import {
   CAT_CARD, isResonanceCard, MOONLIT_SPRING_VOICE, readyResonanceRecipe, RESONANCE_RECIPES,
   RESONANCE_SLOT_LIMIT, type ResonanceCard
@@ -46,6 +46,7 @@ export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
   onFindBird: () => void;
+  onArmBirdPhoto: (activity: BirdPhotoActivity) => void;
   onPlayUiTap?: () => void;
   onCollectNextVisitor: () => void;
   onBuyBottle: () => Promise<void>;
@@ -312,6 +313,11 @@ export class BottleGroveHud {
                 <h3>🐦 拾光雀的小日子</h3>
                 <p data-ref="residentBirdText"></p>
                 <button type="button" class="bg-album-tab" data-ref="findResidentBird">回瓶景找牠</button>
+                <p data-ref="birdPhotoHint" hidden>選一個當前可見的活動，牠到位時就會免費拍下生活照。</p>
+                <div data-ref="birdPhotoChoices" hidden>
+                  <button type="button" class="bg-album-tab" data-bird-photo="deliver">拍暖燈送葉</button>
+                  <button type="button" class="bg-album-tab" data-bird-photo="bathe">拍泉邊洗羽</button>
+                </div>
               </article>
               ${HOMECOMING_MARKUP}
               ${observationEntries}
@@ -438,6 +444,11 @@ export class BottleGroveHud {
   }
 
   private bindEvents(): void {
+    for (const activity of Object.keys(birdPhotoTitles) as BirdPhotoActivity[]) {
+      this.rootEl.querySelector('[data-bird-photo="' + activity + '"]')?.addEventListener('click', () => {
+        this.callbacks.onArmBirdPhoto(activity);
+      });
+    }
     this.rootEl.querySelector('[data-ref="findResidentBird"]')?.addEventListener('click', () => {
       const save = this.latestSave;
       if (!save?.duskBirdResident) return;
@@ -886,6 +897,12 @@ export class BottleGroveHud {
       setText(residentNote.querySelector('[data-ref="residentBirdText"]')!,
         `住在${home}。` + (routine ? birdRoutineText(routine) : '牠沒有跟過來，回原本那瓶就能看牠。'));
       setText(residentNote.querySelector('[data-ref="findResidentBird"]')!, routine ? '回瓶景找牠' : '切到' + home);
+      residentNote.querySelector<HTMLElement>('[data-ref="birdPhotoHint"]')!.hidden = !routine;
+      residentNote.querySelector<HTMLElement>('[data-ref="birdPhotoChoices"]')!.hidden = !routine;
+      for (const activity of Object.keys(birdPhotoTitles) as BirdPhotoActivity[]) {
+        const button = residentNote.querySelector<HTMLButtonElement>('[data-bird-photo="' + activity + '"]')!;
+        button.disabled = !routine?.stops.some(stop => stop.activity === activity);
+      }
     }
 
     for (const note of OBSERVATION_NOTES) {

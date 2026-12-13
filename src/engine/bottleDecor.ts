@@ -11,12 +11,14 @@ export interface BottleDecor {
 }
 export const BASES: readonly Item[] = [
   { id: 'none', label: '原始底座', cost: 0 }, { id: 'wood', label: '深色木座', cost: 1200 }, { id: 'stone', label: '青石底座', cost: 2000 },
-  { id: 'porcelain', label: '青釉陶座', cost: 1800 }, { id: 'rootwood', label: '盤根木座', cost: 2600 }
+  { id: 'porcelain', label: '青釉陶座', cost: 1800 }, { id: 'rootwood', label: '盤根木座', cost: 2600 },
+  { id: 'gilt_basalt', label: '金繕玄岩座', cost: 3600 }, { id: 'tidal_sandstone', label: '潮紋砂岩座', cost: 3100 }
 ];
 export const FRAMES: readonly Item[] = [
   { id: 'none', label: '原始瓶框', cost: 0 }, { id: 'mist', label: '霧面瓶框', cost: 1600 }, { id: 'moon', label: '月紋瓶框', cost: 2800 },
   { id: 'amber', label: '琥珀瓶框', cost: 2400 },
-  { id: 'ivy', label: '藤蔓瓶框', cost: 1900 }, { id: 'prism', label: '稜光瓶框', cost: 3400 }
+  { id: 'ivy', label: '藤蔓瓶框', cost: 1900 }, { id: 'prism', label: '稜光瓶框', cost: 3400 },
+  { id: 'dew_rim', label: '凝露瓶框', cost: 3200 }, { id: 'maple_rim', label: '楓影瓶框', cost: 2900 }
 ];
 export const ORNAMENTS: readonly Ornament[] = [
   { id: 'step', label: '踏石', cost: 90, icon: '🪨' },
@@ -30,7 +32,11 @@ export const ORNAMENTS: readonly Ornament[] = [
   { id: 'ceramic_basin', label: '青釉水缽', cost: 260, icon: '💧', crafted: true },
   { id: 'wind_chimes', label: '竹風鈴', cost: 280, icon: '🎐', crafted: true },
   { id: 'mushroom_stones', label: '菌菇石景', cost: 340, icon: '🍄', crafted: true },
-  { id: 'paper_lantern', label: '星紙燈', cost: 420, icon: '🏮', crafted: true }
+  { id: 'paper_lantern', label: '星紙燈', cost: 420, icon: '🏮', crafted: true },
+  { id: 'blue_hydrangea', label: '森藍繡球', cost: 380, icon: '🪻', crafted: true },
+  { id: 'rain_gauge', label: '銅杯雨量器', cost: 520, icon: '🌧️', crafted: true },
+  { id: 'acorn_feeder', label: '橡果鳥食盤', cost: 460, icon: '🌰', crafted: true },
+  { id: 'driftwood_boat', label: '漂木小舟', cost: 560, icon: '⛵', crafted: true }
 ];
 export const POSTCARD_COST = 600;
 export const MAX_SCENE_CARDS = 6;

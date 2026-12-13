@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 let vite, backup;
 const now = 1_732_000_000_000;
 before(async () => {
-  vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   backup = await vite.ssrLoadModule('/src/storage/saveStorage.ts');
 });
 after(async () => { await vite?.close(); });
@@ -39,6 +39,7 @@ test('read-only verification handles both bottles and six large photos without I
     moonshadowKeepsakes: { original: { kind: 'leaf', lodge: { x: 2, y: 1 } }, second: { kind: 'stone', lodge: { x: 3, y: 2 } } },
     mistFestival: { owned: true, bottles: { original: { enabled: true, anchor: { x: 3, y: 3 } }, second: { enabled: false } } },
     duskBirdResident: { bottle: 'second', home: { x: 3, y: 3 } },
+    waterDesignbook: { original: { chorus: { style: 'chorus', tiles: initial.tiles } } },
     gardenCommissions: {
       rain: { owned: true, bottles: { original: { enabled: true, anchor: { x: 5, y: 4 } } } },
       spores: { owned: true, bottles: { second: { enabled: true } } }
@@ -55,6 +56,7 @@ test('read-only verification handles both bottles and six large photos without I
   assert.deepEqual(verified.duskBirdResident, save.duskBirdResident);
   assert.deepEqual(verified.mistFestival, save.mistFestival);
   assert.deepEqual(verified.gardenCommissions, save.gardenCommissions);
+  assert.deepEqual(verified.waterDesignbook, save.waterDesignbook);
   assert.deepEqual(verified.moonshadowKeepsakes, save.moonshadowKeepsakes);
   assert.deepEqual(verified.decor.cards, photos);
   assert.deepEqual(backup.summarizeSaveBackup(verified), {

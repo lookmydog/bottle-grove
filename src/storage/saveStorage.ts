@@ -1,3 +1,4 @@
+import { cleanWaterDesignbook, type WaterDesignbook } from '@/engine/waterDesign';
 import { cleanGardenCommissions, type GardenCommissions } from '@/engine/gardenCommission';
 import { cleanDuskBird, type DuskBirdResident } from '@/engine/duskBirdResident';
 import { cleanMistFestival, type MistFestival } from '@/engine/mistFestival';
@@ -36,6 +37,7 @@ export interface GameSaveData {
   moonshadowKeepsakes?: MoonshadowKeepsakes;
   mistFestival?: MistFestival;
   gardenCommissions?: GardenCommissions;
+  waterDesignbook?: WaterDesignbook;
   duskBirdResident?: DuskBirdResident;
   cards: Record<string, CardProgressState>;
   unlockedBlueprintIds: string[];
@@ -158,6 +160,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
   const cardResonance = normalizeCardResonance(raw.cardResonance, mergedCards, Boolean(bottlePair));
   const observations = normalizeObservations(raw.observations);
   const duskBirdResident = cleanDuskBird(raw.duskBirdResident, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
+  const waterDesignbook = cleanWaterDesignbook(raw.waterDesignbook, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
   const gardenCommissions = cleanGardenCommissions(raw.gardenCommissions, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
   const mistFestival = cleanMistFestival(raw.mistFestival, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
   const moonshadowKeepsakes = normalizeMoonshadowKeepsakes(raw.moonshadowKeepsakes, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
@@ -188,6 +191,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     ...(moonshadowKeepsakes ? { moonshadowKeepsakes } : {}),
     ...(mistFestival ? { mistFestival } : {}),
     ...(gardenCommissions ? { gardenCommissions } : {}),
+    ...(waterDesignbook ? { waterDesignbook } : {}),
     ...(duskBirdResident ? { duskBirdResident } : {}),
     ...(cardResonance ? { cardResonance } : {}),
     ...(decor ? { decor } : {}),

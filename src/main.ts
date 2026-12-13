@@ -1,4 +1,6 @@
-import { planResidentBird, type DuskBirdResident } from '@/engine/duskBirdResident';
+import { makeWaterDesign, planWaterDesign, storeWaterDesign, WATER_STYLES,
+  type WaterDesign, type WaterDraft, type WaterStyle } from '@/engine/waterDesign';
+import { birdPhotoTitles, planResidentBird, type BirdPhotoActivity, type DuskBirdResident } from '@/engine/duskBirdResident';
 import type { FestivalAction, FestivalPoint } from '@/engine/mistFestival';
 import { applyCommissionAction, commissionIds, COMMISSIONS, planCommission,
   type CommissionId, type CommissionPlan } from '@/engine/gardenCommission';
@@ -99,9 +101,11 @@ async function bootstrap() {
   let decorTool: DecorTool = null;
   let pendingMoonlitSpring = false;
   let pendingBird: DuskBirdResident | undefined;
+  let birdPhotoRequest: { activity: BirdPhotoActivity; routineKey: string } | undefined;
   let homecomingArmed = false;
   let layoutMode: 'inspect' | 'build' | null = null;
   let festivalPreview: CommissionPlan | undefined;
+  let waterDesignExhibit: WaterDesign | undefined;
   let preFestivalCamera: { x: number; y: number } | undefined;
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
   const pendingKeepsakes = new Map<BottleId, MoonshadowKeepsake>();
@@ -167,6 +171,8 @@ async function bootstrap() {
 
   const stopFestival = () => {
     festivalPreview = undefined;
+    waterDesignExhibit = undefined;
+    grid.exhibitCommission();
     grid.clearMistFestival();
     if (preFestivalCamera) grid.setBoardCamera(preFestivalCamera);
     preFestivalCamera = undefined;
@@ -182,12 +188,17 @@ async function bootstrap() {
   };
 
   const setLayoutMode = (mode: typeof layoutMode) => {
+    if (mode) {
+      birdPhotoRequest = undefined;
+      if (waterDesignExhibit) stopFestival();
+    }
     layoutMode = mode;
     grid.setLayoutEditing(mode !== null);
     hud.setLayoutEditing(mode !== null);
   };
 
   const resetBottleView = (restoring = false) => {
+    birdPhotoRequest = undefined;
     setLayoutMode(null);
     stopFestival();
     setHomecomingArmed(false);
@@ -207,18 +218,19 @@ async function bootstrap() {
 
   const refreshWorkshop = (render: boolean) => workshop.update({
     bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
-    festival: save.mistFestival, commissions: save.gardenCommissions, ambience: save.ambience,
+    festival: save.mistFestival, commissions: save.gardenCommissions, ambience: save.ambience, waterDesignbook: save.waterDesignbook,
     tiles: save.tiles, hasSecond: Boolean(save.bottlePair)
   }, render);
 
   const updateResidentBird = () => {
     const resident = pendingBird ?? save.duskBirdResident;
-    grid.setResidentBird(Boolean(resident),
-      planResidentBird(resident, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize));
+    const routine = planResidentBird(resident, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
+    if (birdPhotoRequest && birdPhotoRequest.routineKey !== routine?.key) birdPhotoRequest = undefined;
+    grid.setResidentBird(Boolean(resident), routine);
   };
 
   const refreshAll = () => {
-    if (festivalPreview && planCommission(festivalPreview.commission, save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
+    if (festivalPreview && !waterDesignExhibit && planCommission(festivalPreview.commission, save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
     if (homecomingArmed && homecomingStage(save, TERRARIUM_CONFIG.gridSize) !== 'ready') {
       setHomecomingArmed(false);
     }
@@ -286,6 +298,8 @@ async function bootstrap() {
   });
 
   const previewFestival = (id: CommissionId, anchor?: FestivalPoint) => {
+    if (waterDesignExhibit) stopFestival();
+    birdPhotoRequest = undefined;
     hud.closeDrawerForScene();
     const plan = planCommission(id, save.tiles, TERRARIUM_CONFIG.gridSize, anchor);
     preFestivalCamera ??= grid.getBoardCamera();
@@ -293,6 +307,42 @@ async function bootstrap() {
     grid.playMistFestival(plan, true);
     workshop.setFestivalPreview(plan);
   };
+
+  const previewSavedWaterDesign = (design: WaterDesign) => {
+    if (layoutMode) {
+      setLayoutMode(null);
+      pendingMoveSource = null;
+      grid.setPreviewPlacement(null);
+      hud.setInspectedTile(null);
+    }
+    hud.closeDrawerForScene();
+    birdPhotoRequest = undefined;
+    preFestivalCamera ??= grid.getBoardCamera();
+    const plan = planWaterDesign(design, TERRARIUM_CONFIG.gridSize);
+    waterDesignExhibit = design;
+    festivalPreview = plan;
+    grid.exhibitCommission(design.tiles);
+    grid.playMistFestival(plan, true);
+    workshop.setFestivalPreview(plan, WATER_STYLES[design.style], () => previewSavedWaterDesign(design));
+  };
+
+  const previewWaterDraft = (draft: WaterDraft) => {
+    const design = makeWaterDesign(save.tiles, draft, TERRARIUM_CONFIG.gridSize);
+    if (design) previewSavedWaterDesign(design);
+  };
+
+  const saveWaterDraft = exclusive(async (draft: WaterDraft) => {
+    const design = makeWaterDesign(save.tiles, draft, TERRARIUM_CONFIG.gridSize);
+    if (!design) return false;
+    const result = storeWaterDesign(save.waterDesignbook, save.resources.bioEssence,
+      activeBottleId(save), Boolean(save.gardenCommissions?.rain), design);
+    if (!result) return false;
+    save = await saveGameToIndexedDB({
+      ...backupSnapshot(), waterDesignbook: result.book, resources: { ...save.resources, bioEssence: result.balance }
+    });
+    refreshAll();
+    return true;
+  });
 
   const changeDecor = async (action: DecorAction) => {
     if (action.type === 'place' && save.tiles.some(t => t.x === action.x && t.y === action.y)) {
@@ -412,6 +462,21 @@ async function bootstrap() {
       }),
       onToggleSound: () => sound.toggleEnabled(),
       onFindBird: () => grid.findResidentBird(),
+      onArmBirdPhoto: (activity) => {
+        const routine = planResidentBird(save.duskBirdResident, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
+        if (!routine?.stops.some(stop => stop.activity === activity)) {
+          hud.showToast('這瓶目前沒有這個活動，可先調整氛圍或設施。');
+          return;
+        }
+        stopFestival();
+        setLayoutMode(null);
+        pendingMoveSource = null;
+        grid.setPreviewPlacement(null);
+        hud.setInspectedTile(null);
+        hud.closeDrawerForScene();
+        birdPhotoRequest = { activity, routineKey: routine.key };
+        hud.showToast('等拾光雀' + birdPhotoTitles[activity] + '，到位就會拍下來。');
+      },
       onPlayUiTap: () => sound.playSoftClick(),
       onCollectNextVisitor: () => {
         const next = activeBubbles.find((bubble) => bubble.expiresAt > Date.now());
@@ -608,6 +673,10 @@ async function bootstrap() {
     tileWidth: 64,
     tileHeight: 32,
     onTileTap: exclusive(async (coord, existingTile) => {
+      if (waterDesignExhibit) {
+        stopFestival();
+        return;
+      }
       if (decorTool) {
         const action: DecorAction = decorTool.type === 'place'
           ? { type: 'place', id: decorTool.id, ...coord }
@@ -674,6 +743,21 @@ async function bootstrap() {
       return true;
     },
     isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen(),
+    onBirdPhotoFrame: () => {
+      const request = birdPhotoRequest;
+      if (!request || !workshop || document.hidden || workshop.isOpen() || !hud.isWatchingBottle() ||
+          !grid.isBirdPhotoReady(request.activity)) return;
+      birdPhotoRequest = undefined;
+      try {
+        const bottle = activeBottleId(save);
+        workshop.setBirdPhoto(request.activity, {
+          id: crypto.randomUUID(), bottle, bottleName: bottleNames[bottle], takenAt: Date.now(), image: grid.captureBirdPhoto()
+        });
+        hud.showToast('拍到了！到瓶架點「查看拾光雀生活照」。');
+      } catch {
+        hud.showToast('這次沒拍到，回手札再試一次。');
+      }
+    },
     onDuskBirdSettles: (home) => {
       if (save.ambience !== 'dusk' || save.duskBirdResident || pendingBird) return;
       pendingBird = { bottle: activeBottleId(save), home };
@@ -700,6 +784,12 @@ async function bootstrap() {
     switchBottle: switchActiveBottle,
     festivalEdit: editFestival,
     previewFestival,
+    previewWaterDesign: previewWaterDraft,
+    replayWaterDesign: (style: WaterStyle) => {
+      const design = save.waterDesignbook?.[activeBottleId(save)]?.[style];
+      if (design) previewSavedWaterDesign(design);
+    },
+    saveWaterDesign: saveWaterDraft,
     stopFestivalPreview: stopFestival,
     replayFestival: (id) => {
       const setting = commissionSave(id)?.bottles[activeBottleId(save)];

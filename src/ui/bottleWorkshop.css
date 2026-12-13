@@ -72,3 +72,10 @@
   border-color: #b5d7b0;
 }
 .bg-festival-panel .bg-festival-buttons + .bg-festival-kicker { margin-top: 11px; }
+.bg-water-design { margin-top: 12px; }
+.bg-water-design [data-water-style][aria-pressed=true] { background: #41654f; border-color: #b5d7b0; }
+.bg-water-design select { min-height: 44px; }
+.bg-workshop-swatch[data-style="gilt_basalt"] { background: linear-gradient(128deg, #3c3545 31%, #d9ab55 34%, #332f3c 39%, #4e4655 68%, #efc270 70%, #302a37 74%); }
+.bg-workshop-swatch[data-style="tidal_sandstone"] { background: linear-gradient(#e0bc8c 22%, #a77554 41%, #84cabc 54%, #cb9a70 66%, #936852); }
+.bg-workshop-swatch[data-style="dew_rim"] { background: radial-gradient(ellipse at 60% 35%, #f2fff5 6%, #89d9cf 19%, #326e72 50%, #214c4b 72%); }
+.bg-workshop-swatch[data-style="maple_rim"] { background: linear-gradient(35deg, #84462f, #d87548 37%, #f1ba72 55%, #b75b38 72%); }
