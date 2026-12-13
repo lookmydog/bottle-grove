@@ -87,7 +87,7 @@ export function plateClue(kind: ObservationKind): string {
 export function plateMarkup(kind: ObservationKind): string {
   if (!plates[kind]) return '';
   return '<details class="bg-observation-plate" data-ref="observationPlate" hidden>' +
-    '<summary><img width="48" height="32" alt="" decoding="async"> <span>展開手札插圖</span></summary>' +
+    '<summary><img width="48" height="32" alt="" loading="lazy" decoding="async"> <span>展開手札插圖</span></summary>' +
     '<figure><img width="640" height="380" loading="lazy" decoding="async"></figure></details>';
 }
 
@@ -102,11 +102,20 @@ export function renderPlate(card: HTMLElement, note: { kind: ObservationKind; ic
   const details = card.querySelector<HTMLDetailsElement>('[data-ref="observationPlate"]')!;
   details.hidden = !recorded;
   if (!recorded) details.open = false;
-  const url = (import.meta.env?.BASE_URL ?? '/') + 'art/observations/' + plate.slug + '.svg';
+  const stem = (import.meta.env?.BASE_URL ?? '/') + 'art/observations/' + plate.slug;
+  const url = stem + '.webp';
+  const fallback = stem + '.svg';
   const [thumbnail, full] = details.querySelectorAll<HTMLImageElement>('img');
   full.alt = plate.alt;
   for (const image of [thumbnail, full]) {
-    if (recorded && image.getAttribute('src') !== url) image.src = url;
-    else if (!recorded && image.hasAttribute('src')) image.removeAttribute('src');
+    if (!recorded) {
+      image.onerror = null;
+      if (image.hasAttribute('src')) image.removeAttribute('src');
+    } else if (![url, fallback].includes(image.getAttribute('src') ?? '')) {
+      image.onerror = () => {
+        if (image.getAttribute('src') === url) image.src = fallback;
+      };
+      image.src = url;
+    }
   }
 }

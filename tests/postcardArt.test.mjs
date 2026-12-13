@@ -26,10 +26,10 @@ test('every collected postcard can flip; only previously open cards restore as o
   assert.equal(postcardArtMarkup('unknown', false, false), '');
 });
 
-test('every plate is a distinct local landscape SVG, fetched only when flipped', () => {
+test('every plate is a distinct local landscape WebP, fetched only when flipped', () => {
   const urls = new Set();
   for (const id of catalogIds) {
-    const image = { hasAttribute: (name) => Boolean(image[name]) };
+    const image = { hasAttribute: (name) => Boolean(image[name]), getAttribute: (name) => image[name] };
     const entry = {
       open: false,
       dataset: { postcardArt: id },
@@ -40,10 +40,16 @@ test('every plate is a distinct local landscape SVG, fetched only when flipped',
     assert.equal(image.src, undefined);
     entry.open = true;
     entry.flip();
-    assert.match(image.src, /^\/game\/art\/postcards\/[a-z-]+\.svg$/);
+    assert.match(image.src, /^\/game\/art\/postcards\/[a-z-]+\.webp$/);
+    const url = image.src;
+    const webp = readFileSync(new URL('../public' + url.slice(5), import.meta.url));
+    assert.equal(webp.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(webp.byteLength < 160_000);
+    image.onerror();
+    assert.equal(image.src, url.replace(/\.webp$/, '.svg'));
     const svg = readFileSync(new URL('../public' + image.src.slice(5), import.meta.url), 'utf8');
     assert.match(svg, /viewBox="0 0 720 420"/);
-    urls.add(image.src);
+    urls.add(url);
   }
   assert.equal(urls.size, catalogIds.length);
 });

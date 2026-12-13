@@ -37,20 +37,28 @@ test('every observation has a unique local illustration; locked plates disclose 
     assert.notEqual(title, 'missing');
     assert.match(plateClue(note.kind), /bg-observation-motif/);
     assert.match(plateMarkup(note.kind), /<details[^>]* hidden>/);
-    assert.doesNotMatch(plateMarkup(note.kind), /\bsrc=|\.svg/);
+    assert.doesNotMatch(plateMarkup(note.kind), /\bsrc=|\.svg|\.webp/);
     const { card, images, label, details, motif } = fixture();
 
     // A newly loaded save can reveal any already-recorded observation.
     renderPlate(card, note, true);
     const url = images[1].getAttribute('src');
-    assert.match(url, /^\/art\/observations\/[a-z-]+\.svg$/);
+    assert.match(url, /^\/art\/observations\/[a-z-]+\.webp$/);
     assert.equal(images[0].getAttribute('src'), url);
     assert.equal(label.textContent, note.icon + ' ' + note.title);
     assert.equal(details.hidden, false);
     assert.equal(motif.revealed, true);
     assert.equal(details.open, true);
     assert.ok(images[1].alt);
-    const svg = readFileSync(new URL('../public' + url, import.meta.url), 'utf8');
+    const webp = readFileSync(new URL('../public' + url, import.meta.url));
+    assert.equal(webp.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(webp.byteLength < 160_000);
+    images[1].onerror();
+    const fallback = url.replace(/\.webp$/, '.svg');
+    assert.equal(images[1].getAttribute('src'), fallback);
+    renderPlate(card, note, true);
+    assert.equal(images[1].getAttribute('src'), fallback);
+    const svg = readFileSync(new URL('../public' + fallback, import.meta.url), 'utf8');
     assert.match(svg, /viewBox="0 0 640 380"/);
     assert.doesNotMatch(svg, /<script|<image|\bhref="[^#]/);
 
