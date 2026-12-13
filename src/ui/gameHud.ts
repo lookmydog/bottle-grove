@@ -57,6 +57,7 @@ export interface GameHudCallbacks {
   onDismissFirstDiscovery: () => Promise<void | undefined>;
   onWatchHomecoming: () => Promise<void | undefined>;
   onClaimOfflineReward: () => Promise<void> | void;
+  onToggleLayoutEditing: () => void;
   onSelectBuildFacility: (facilityId: FacilityId) => void;
   onUpgradeTile: (tile: PlacedTile) => Promise<void> | void;
   onStartMoveTile: (tile: PlacedTile) => void;
@@ -104,6 +105,7 @@ export class BottleGroveHud {
   private removeTileBtnEl!: HTMLButtonElement;
   private cancelInspectBtnEl!: HTMLButtonElement;
   private buildBarEl!: HTMLElement;
+  private layoutModeBtnEl!: HTMLButtonElement;
   private undoBtnEl!: HTMLButtonElement;
 
   private drawerEl!: HTMLElement;
@@ -173,6 +175,12 @@ export class BottleGroveHud {
     bindSaveBackup(this.backupSectionEl, callbacks.onBackupSnapshot, callbacks.onRestoreSave);
     this.updateSoundButtonState(initialSoundEnabled);
     this.bindEvents();
+  }
+
+  public setLayoutEditing(active: boolean): void {
+    this.layoutModeBtnEl.textContent = active ? '完成' : '整理';
+    this.layoutModeBtnEl.setAttribute('aria-label', active ? '完成整理' : '整理瓶景');
+    this.layoutModeBtnEl.setAttribute('aria-pressed', String(active));
   }
 
   public closeDrawerForScene(): void {
@@ -272,6 +280,7 @@ export class BottleGroveHud {
 
         <div class="bg-build-row">
           <div class="bg-build-bar" data-ref="buildBar"></div>
+          <button type="button" class="bg-undo-btn bg-layout-mode" data-ref="layoutMode" aria-label="整理瓶景" aria-pressed="false">整理</button>
           <button type="button" class="bg-undo-btn" data-ref="undoBtn" disabled>↩️ 撤回</button>
         </div>
 
@@ -394,6 +403,7 @@ export class BottleGroveHud {
     this.removeTileBtnEl = q<HTMLButtonElement>('removeTileBtn');
     this.cancelInspectBtnEl = q<HTMLButtonElement>('cancelInspectBtn');
     this.buildBarEl = q('buildBar');
+    this.layoutModeBtnEl = q<HTMLButtonElement>('layoutMode');
     this.undoBtnEl = q<HTMLButtonElement>('undoBtn');
 
     this.drawerEl = q('drawer');
@@ -502,6 +512,8 @@ export class BottleGroveHud {
       this.callbacks.onPlayUiTap?.();
       this.setInspectedTile(null);
     });
+
+    this.layoutModeBtnEl.addEventListener('click', () => this.callbacks.onToggleLayoutEditing());
 
     this.undoBtnEl.addEventListener('click', async () => {
       await this.callbacks.onUndo();
