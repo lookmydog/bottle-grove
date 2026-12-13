@@ -15,6 +15,8 @@ export function boardPointToCell(
 export function layoutArtOpacity(facility: string, level: number, editing: boolean, selected: boolean): number {
   if (!editing) return 1;
   if (facility === 'ancient_tree') return selected ? 0.63 : level === 1 ? 0.56 : 0.35;
+  if (facility === 'sanctuary') return selected ? 0.72 : level === 1 ? 0.58 : 0.36;
+  if (facility === 'bp_hollow_oak_lodge') return selected ? 0.72 : 0.4;
   if (facility === 'lantern' && level === 3) return selected ? 0.88 : 0.69;
   return selected ? 1 : 0.84;
 }

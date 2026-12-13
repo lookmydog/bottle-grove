@@ -27,9 +27,18 @@ test('edit mode prioritizes grid visibility without changing normal art', () => 
   assert.ok(layoutArtOpacity('spring', 3, true, false) > 0.8);
 });
 
-test('the nine facilities share one small WebP sheet', () => {
-  const img = readFileSync(new URL('../public/art/facilities/grove-facilities-v1.webp', import.meta.url));
+test('painted facilities share one small WebP sheet', () => {
+  const img = readFileSync(new URL('../public/art/facilities/grove-facilities-v2.webp', import.meta.url));
   assert.equal(img.subarray(0, 4).toString(), 'RIFF');
   assert.equal(img.subarray(8, 12).toString(), 'WEBP');
   assert.ok(img.byteLength < 180_000);
+});
+
+test('painted cottages and tree lodges do not hide back tiles while arranging', () => {
+  for (const facility of ['sanctuary', 'bp_hollow_oak_lodge']) {
+    assert.equal(layoutArtOpacity(facility, 3, false, false), 1);
+    assert.ok(layoutArtOpacity(facility, 3, true, false) < 0.5);
+    assert.ok(layoutArtOpacity(facility, 3, true, true) >= 0.7);
+  }
+  assert.ok(layoutArtOpacity('bp_glowshroom_cluster', 1, true, false) > 0.8);
 });

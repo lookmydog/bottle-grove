@@ -632,12 +632,16 @@ export class IsoTerrariumGrid {
       const house = toBoard(plan.home.lodge);
       const doorstep = { x: house.x, y: house.y + 4 };
       const glow = new Graphics();
-      glow.position.set(house.x + 10, house.y - 1);
+      const paintedLodge = Boolean(this.facilityTextures);
+      glow.position.set(house.x + (paintedLodge ? this.tileWidth * 0.21 : 10),
+        house.y - (paintedLodge ? this.tileHeight * 0.23 : 1));
       glow.ellipse(0, 0, 15, 10).fill({ color: 0xf59e0b, alpha: 0.16 });
       glow.ellipse(0, 0, 9, 6).fill({ color: 0xfbbf24, alpha: 0.32 });
-      glow.roundRect(-3.5, -4, 7, 8, 2).fill(0xffdf93);
-      glow.moveTo(0, -3).lineTo(0, 3).moveTo(-2.5, 0).lineTo(2.5, 0)
-        .stroke({ color: 0xae6635, width: 0.7 });
+      if (!paintedLodge) {
+        glow.roundRect(-3.5, -4, 7, 8, 2).fill(0xffdf93);
+        glow.moveTo(0, -3).lineTo(0, 3).moveTo(-2.5, 0).lineTo(2.5, 0)
+          .stroke({ color: 0xae6635, width: 0.7 });
+      }
       glow.alpha = 0;
       root.addChild(glow);
       home = {
@@ -943,9 +947,11 @@ export class IsoTerrariumGrid {
       if (art) {
         const node = new Container();
         node.eventMode = 'none';
-        if (tile.facilityId === 'lantern' && (isDarkMode || this.ambience === 'dusk')) {
+        const lamp = tile.facilityId === 'lantern';
+        const mushroom = tile.facilityId === 'bp_glowshroom_cluster';
+        if ((lamp || mushroom) && (isDarkMode || this.ambience === 'dusk')) {
           const halo = new Graphics();
-          halo.ellipse(x, y, halfW * 0.9, halfH * 0.68).fill({ color: 0xfac773, alpha: 0.16 });
+          halo.ellipse(x, y, halfW * 0.9, halfH * 0.68).fill({ color: lamp ? 0xfac773 : 0x65e4dd, alpha: lamp ? 0.16 : 0.23 });
           node.addChild(halo);
         }
         node.addChild(art);
