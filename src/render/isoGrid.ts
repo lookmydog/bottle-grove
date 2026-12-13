@@ -2,7 +2,7 @@ import { createFacilitySprite, loadFacilityArt } from '@/render/facilityArt';
 import { boardPointToCell, layoutArtOpacity } from '@/render/isoGround';
 import { duskBirdBranch, type BirdPoint, type BirdRoutine } from '@/engine/duskBirdResident';
 import { ResidentBirdLayer } from '@/render/residentBirdLayer';
-import type { FestivalPlan } from '@/engine/mistFestival';
+import type { CommissionPlan } from '@/engine/gardenCommission';
 import { MistFestivalLayer } from '@/render/mistFestivalLayer';
 import type { BorrowedGlowPlan } from '@/engine/borrowedGlow';
 import { planFullGardenLight, type FullGardenLightPlan } from '@/engine/fullGardenLight';
@@ -440,7 +440,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.position.set(camera.x, camera.y);
   }
 
-  public playMistFestival(plan: FestivalPlan, frame = false): void {
+  public playMistFestival(plan: CommissionPlan, frame = false): void {
     if (frame) {
       this.centerBoard();
       const p = this.boardContainer.toGlobal(this.placeScene(plan.focus.x, plan.focus.y));
