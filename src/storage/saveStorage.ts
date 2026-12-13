@@ -252,7 +252,7 @@ export async function saveGameToIndexedDB(
       db.close();
       resolve(normalized);
     };
-    tx.onerror = () => {
+    tx.onabort = tx.onerror = () => {
       db.close();
       reject(tx.error ?? new Error('寫入 IndexedDB 存檔失敗'));
     };
@@ -298,10 +298,9 @@ export function previewOfflineReward(
 
 export async function claimOfflineReward(
   save: GameSaveData,
-  now = Date.now(),
-  extraFlatBePerMin = 0
-): Promise<{ updatedSave: GameSaveData; offlineResult: OfflineRewardResult }> {
-  const offlineResult = previewOfflineReward(save, now, extraFlatBePerMin);
+  offlineResult: OfflineRewardResult,
+  now = Date.now()
+): Promise<GameSaveData> {
   const nextSave: GameSaveData = {
     ...save,
     lastActiveAt: now,
@@ -311,8 +310,7 @@ export async function claimOfflineReward(
     }
   };
 
-  const updatedSave = await saveGameToIndexedDB(nextSave, now);
-  return { updatedSave, offlineResult };
+  return saveGameToIndexedDB(nextSave, now);
 }
 
 export function exportSaveToBase64(save: GameSaveData): string {

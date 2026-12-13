@@ -596,6 +596,7 @@ export class BottleGroveHud {
     });
 
     this.claimBtnEl.addEventListener('click', async () => {
+      if (this.claimBtnEl.disabled) return;
       this.callbacks.onPlayUiTap?.();
       if (this.claimBtnEl.dataset.mode === 'unlock') {
         this.claimBtnEl.dataset.mode = 'offline';
@@ -606,8 +607,17 @@ export class BottleGroveHud {
         this.hideOfflineModal();
         return;
       }
-      this.hideOfflineModal();
-      await this.callbacks.onClaimOfflineReward();
+      this.claimBtnEl.disabled = true;
+      this.claimBtnEl.textContent = '儲存中…';
+      try {
+        await this.callbacks.onClaimOfflineReward();
+      } catch (err) {
+        console.warn('離線精華領取失敗:', err);
+        this.claimBtnEl.textContent = '未入帳，點此重試';
+      } finally {
+        this.claimBtnEl.disabled = false;
+        if (this.claimBtnEl.textContent === '儲存中…') this.claimBtnEl.textContent = '收下精華';
+      }
     });
   }
 

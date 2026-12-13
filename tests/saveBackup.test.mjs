@@ -62,3 +62,49 @@ test('read-only verification handles both bottles and six large photos without I
   assert.throws(() => backup.verifySaveBackup('a'.repeat(backup.MAX_BACKUP_CHARS + 1)), /太大/);
   assert.throws(() => backup.verifySaveBackup(pack({ ...unpack(code), v: 2 })), /版本不相容/);
 });
+
+test('claim credits the shown offline amount, not a recalculation at the time of the tap', async () => {
+  const openedAt = now + 214 * 60_000;
+  const save = backup.createInitialSaveData(now);
+  const shown = backup.previewOfflineReward(save, openedAt);
+  assert.ok(shown.rewardBe > 0);
+  const tappedAt = openedAt + 60 * 60_000;
+  assert.ok(backup.previewOfflineReward(save, tappedAt).rewardBe > shown.rewardBe);
+
+  let stored;
+  let fail = true;
+  const original = globalThis.indexedDB;
+  globalThis.indexedDB = {
+    open() {
+      const req = { result: {
+        close() {},
+        transaction() {
+          const tx = { objectStore: () => ({
+            put(value) {
+              queueMicrotask(() => {
+                if (fail) tx.onabort();
+                else { stored = value; tx.oncomplete(); }
+              });
+            }
+          }) };
+          return tx;
+        }
+      } };
+      queueMicrotask(() => req.onsuccess());
+      return req;
+    }
+  };
+  try {
+    await assert.rejects(backup.claimOfflineReward(save, shown, tappedAt), /寫入 IndexedDB 存檔失敗/);
+    assert.equal(stored, undefined);
+    fail = false;
+    const credited = await backup.claimOfflineReward(save, shown, tappedAt);
+    assert.equal(credited.resources.bioEssence, save.resources.bioEssence + shown.rewardBe);
+    assert.equal(credited.lastActiveAt, tappedAt);
+    assert.equal(backup.previewOfflineReward(credited, tappedAt).rewardBe, 0);
+    assert.deepEqual(credited, stored);
+  } finally {
+    if (original === undefined) delete globalThis.indexedDB;
+    else globalThis.indexedDB = original;
+  }
+});
