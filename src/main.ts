@@ -33,7 +33,8 @@ import {
   aggregateCardAndAlbumModifiers,
   calculateBePerMinute,
   calculateEnvironmentStats,
-  PlacedTile
+  PlacedTile,
+  type OfflineRewardResult
 } from '@/engine/terrariumCalculator';
 import {
   popUndoSnapshot,
@@ -88,6 +89,7 @@ async function bootstrap() {
   let undoStack: UndoSnapshot[] = [];
   let passiveBeAccumulator = 0;
   let saveBusy = false;
+  let pendingOffline: OfflineRewardResult | undefined;
 
   let grid!: IsoTerrariumGrid;
   let hud!: BottleGroveHud;
@@ -103,9 +105,11 @@ async function bootstrap() {
   const pendingKeepsakes = new Map<BottleId, MoonshadowKeepsake>();
 
   // Keep bottle swaps, wallet changes and IndexedDB writes from interleaving.
-  const exclusive = <Args extends unknown[], Result>(action: (...args: Args) => Promise<Result>) =>
+  const exclusive = <Args extends unknown[], Result>(
+    action: (...args: Args) => Promise<Result>, allowWhileClaimPending = false
+  ) =>
     async (...args: Args): Promise<Result | undefined> => {
-      if (saveBusy) return undefined;
+      if (saveBusy || (pendingOffline && !allowWhileClaimPending)) return undefined;
       saveBusy = true;
       try {
         return await action(...args);
@@ -485,30 +489,37 @@ async function bootstrap() {
         return true;
       }),
       onClaimOfflineReward: exclusive(async () => {
-        const postcardBonus = getPostcardBonusBePerMin(save);
-        const claimed = await claimOfflineReward(save, Date.now(), postcardBonus);
-        save = claimed.updatedSave;
-
-        const pcRoll = rollOfflinePostcard(save, claimed.offlineResult);
-        if (pcRoll.dropped && pcRoll.postcard) {
-          save = await saveGameToIndexedDB(pcRoll.updatedSave);
-          sound.playUnlockFanfare();
-          if (pcRoll.isFirstTime) {
-            hud.showUnlockModal({
-              title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
-              badge: pcRoll.postcard.code,
-              description: pcRoll.postcard.caption,
-              rewardText: `+${pcRoll.postcard.bonusBePerMin.toFixed(2)} BE/分`
-            });
-          } else {
-            hud.showToast(
-              `+${claimed.offlineResult.rewardBe} BE · ✉️ 奇遇明信片「${pcRoll.postcard.title}」！`
-            );
-          }
-        }
-
+        // Claim the amount the modal showed, without reading a newer activity clock.
+        if (!pendingOffline) return;
+        const reward = pendingOffline;
+        save = await claimOfflineReward(save, reward);
+        pendingOffline = undefined;
+        hud.hideOfflineModal();
         refreshAll();
-      }),
+        hud.showToast(`已領取 +${reward.rewardBe.toLocaleString()} BE`);
+
+        // A failed bonus postcard write must not invalidate an already committed BE claim.
+        try {
+          const pcRoll = rollOfflinePostcard(save, reward);
+          if (pcRoll.dropped && pcRoll.postcard) {
+            save = await saveGameToIndexedDB(pcRoll.updatedSave);
+            sound.playUnlockFanfare();
+            if (pcRoll.isFirstTime) {
+              hud.showUnlockModal({
+                title: `✉️ 新奇遇明信片：${pcRoll.postcard.title}`,
+                badge: pcRoll.postcard.code,
+                description: pcRoll.postcard.caption,
+                rewardText: `+${pcRoll.postcard.bonusBePerMin.toFixed(2)} BE/分`
+              });
+            } else {
+              hud.showToast(`已領取 +${reward.rewardBe.toLocaleString()} BE · ✉️ 奇遇明信片「${pcRoll.postcard.title}」！`);
+            }
+            refreshAll();
+          }
+        } catch (err) {
+          console.warn('離線明信片儲存失敗:', err);
+        }
+      }, true),
       onToggleLayoutEditing: () => {
         if (layoutMode) {
           workshop.cancelTool();
@@ -715,8 +726,9 @@ async function bootstrap() {
 
   refreshAll();
 
-  const pendingOffline = previewOfflineReward(save, Date.now(), getPostcardBonusBePerMin(save));
-  if (pendingOffline.rewardBe > 0) {
+  const offlinePreview = previewOfflineReward(save, Date.now(), getPostcardBonusBePerMin(save));
+  if (offlinePreview.rewardBe > 0) {
+    pendingOffline = offlinePreview;
     hud.showOfflineModal(pendingOffline);
   }
 
