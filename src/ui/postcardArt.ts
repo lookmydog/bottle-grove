@@ -63,7 +63,12 @@ export function bindPostcardArt(section: HTMLElement, baseUrl = import.meta.env.
     if (!art || !image) continue;
     const reveal = () => {
       if (details.open && !image.hasAttribute('src')) {
-        image.src = baseUrl + 'art/postcards/' + art.slug + '.svg';
+        const stem = baseUrl + 'art/postcards/' + art.slug;
+        image.onerror = () => {
+          image.onerror = null;
+          if (image.getAttribute('src') === stem + '.webp') image.src = stem + '.svg';
+        };
+        image.src = stem + '.webp';
       }
     };
     details.addEventListener('toggle', reveal);
