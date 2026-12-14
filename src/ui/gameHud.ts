@@ -1,3 +1,6 @@
+import { BottleDraftPanel } from '@/ui/bottleDraftPanel';
+import { DiscoveryTracker, TRACKER_MARKUP, FROG_GOAL_MARKUP } from '@/ui/discoveryTracker';
+import type { BottleDraft } from '@/engine/bottleDraft';
 import { CollectionFilter, COLLECTION_FILTER_MARKUP } from '@/ui/collectionFilter';
 import type { SeasonalAction, SolarTermFrameId } from '@/engine/seasonalCollection';
 import { SeasonalCollectionPanel, SEASONAL_COLLECTION_MARKUP } from '@/ui/seasonalCollectionPanel';
@@ -50,6 +53,7 @@ import { BottleJourneyPanel, FIRST_DISCOVERY_MARKUP, HOMECOMING_MARKUP } from '@
 import { getMaxStarArt, type MaxStarArtState } from '@/ui/maxStarArt';
 
 export interface GameHudCallbacks {
+  onApplyBottleDraft: (draft: BottleDraft) => Promise<boolean | undefined>;
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
   onFindBird: () => void;
@@ -137,6 +141,8 @@ export class BottleGroveHud {
   private readonly postcardFilter: CollectionFilter;
   private readonly memoryFilter: CollectionFilter;
   private readonly journey: BottleJourneyPanel;
+  private readonly draftPanel: BottleDraftPanel;
+  private readonly tracker: DiscoveryTracker;
   private readonly seasonalCollection: SeasonalCollectionPanel;
   private homecomingArmed = false;
 
@@ -172,6 +178,12 @@ export class BottleGroveHud {
     container.appendChild(this.rootEl);
 
     this.bindElements();
+    this.draftPanel = new BottleDraftPanel(this.rootEl, async draft => Boolean(await callbacks.onApplyBottleDraft(draft)));
+    this.tracker = new DiscoveryTracker(this.rootEl, {
+      draft: (from, goal) => { if (this.latestSave) this.draftPanel.open(this.latestSave, from, goal); },
+      rain: () => void callbacks.onChangeAmbience('rain_night'),
+      collapse: () => this.setDrawerCollapsed(true)
+    });
     this.observationFilter = new CollectionFilter(this.observationSectionEl, '[data-observation-kind]',
       entry => entry.classList.contains('is-observed'));
     this.postcardFilter = new CollectionFilter(this.postcardsSectionEl, '[data-postcard-id]',
@@ -213,7 +225,7 @@ export class BottleGroveHud {
 
   public isWatchingBottle(): boolean {
     return this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden') &&
-      document.querySelector('.bg-tidal-panel[open]') === null;
+      document.querySelector('.bg-tidal-panel[open], .bg-draft[open]') === null;
   }
 
   private buildTemplate(): string {
@@ -241,6 +253,7 @@ export class BottleGroveHud {
         </details>
         <p data-ref="observationSighting" hidden>${note.sighting}</p>
         <p class="bg-observation-meta" data-ref="observationMeta" hidden></p>
+        <button type="button" class="bg-album-tab bg-track-entry" data-track-kind="note" data-track-id="${note.kind}">追蹤這則觀察</button>
         ${plateMarkup(note.kind)}
       </article>
     `).join('');
@@ -286,6 +299,7 @@ export class BottleGroveHud {
           <button type="button" class="bg-bottle-btn bg-visitor-collect" data-ref="collectVisitor" hidden></button>
         </div>
         ${FIRST_DISCOVERY_MARKUP}
+        ${TRACKER_MARKUP}
       </header>
 
       <div class="bg-bottom-dock">
@@ -306,6 +320,7 @@ export class BottleGroveHud {
 
         <div class="bg-build-row">
           <div class="bg-build-bar" data-ref="buildBar"></div>
+          <button type="button" class="bg-undo-btn" data-open-draft aria-haspopup="dialog">草稿</button>
           <button type="button" class="bg-undo-btn bg-layout-mode" data-ref="layoutMode" aria-label="整理瓶景" aria-pressed="false">整理</button>
           <button type="button" class="bg-undo-btn" data-ref="undoBtn" disabled>↩️ 撤回</button>
         </div>
@@ -364,6 +379,7 @@ export class BottleGroveHud {
                   <button type="button" class="bg-album-tab" data-bird-photo="bathe">拍泉邊洗羽</button>
                 </div>
               </article>
+              ${FROG_GOAL_MARKUP}
               ${HOMECOMING_MARKUP}
               ${COLLECTION_FILTER_MARKUP}
               ${observationEntries}
@@ -771,6 +787,7 @@ export class BottleGroveHud {
     );
     this.statHarmonyEl.textContent = `${params.envStats.harmony} (+${harmonyBonusPct}%)`;
 
+    this.tracker.render(params.save);
     this.undoBtnEl.disabled = !params.canUndo;
     this.collectVisitorBtn.hidden = params.visitorCount === 0;
     this.collectVisitorBtn.textContent = `✨ 收氣泡 ${params.visitorCount}`;
@@ -1132,6 +1149,7 @@ export class BottleGroveHud {
                 </div>
                 <div class="bg-card-desc">${card.trigger.description}</div>
                 ${conditionLine}
+                ${!state.unlocked ? `<button type="button" class="bg-album-tab bg-track-entry" data-track-kind="card" data-track-id="${card.id}">追蹤此卡</button>` : ''}
                 ${flavorQuoteHtml}
                 ${starArtHint}
                 <div class="bg-card-footer">

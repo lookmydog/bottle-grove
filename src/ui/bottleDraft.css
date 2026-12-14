@@ -1,0 +1,64 @@
+.bg-draft {
+  width: min(500px, calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+  box-sizing: border-box;
+  max-width: none;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  margin: auto;
+  inset: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  padding: 0;
+  background: #21342b;
+  color: #f4ecd8;
+  border: 1px solid #819680;
+  border-radius: 16px;
+  overflow: auto;
+}
+.bg-draft::backdrop { background: #0b1816c9; }
+.bg-draft header { display:flex; justify-content:space-between; align-items:center; gap:8px; padding: 9px 12px; background:#293e32; position:sticky; top:0; z-index:1 }
+.bg-draft header span { font-size: 11px; color:#c9d6a8; }
+.bg-draft h2 { margin:0; font-size:1.14rem; }
+.bg-draft-body { padding:10px 12px; }
+.bg-draft-switch,.bg-draft-controls,.bg-draft footer,.bg-discovery-track-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.bg-draft-switch button,.bg-draft footer button { flex:1; }
+.bg-draft [data-draft-board-hint] { margin:7px 0; font-size:13px; line-height:1.4; }
+.bg-draft-controls label { display:flex; flex-direction:column; color:#dbe1c8; font-size:12px; flex:1; min-width:112px; }
+.bg-draft button,.bg-draft select,.bg-discovery-track-actions button {
+  background:#31493a; border:1px solid #758871; border-radius:8px; color:#f7ebd3;
+  font:inherit; font-size:13px; min-height:44px; padding:3px 8px; cursor:pointer;
+}
+.bg-draft button[aria-pressed="true"],.bg-draft [data-draft-accept] {
+  background:#ead6a2; color:#20352b; border-color:#ead6a2; font-weight:700;
+}
+.bg-draft button:disabled { opacity:.5; cursor:default; }
+.bg-draft button:focus-visible,.bg-draft select:focus-visible,.bg-discovery-track button:focus-visible {
+  outline:2px solid #eac98d; outline-offset:2px;
+}
+.bg-draft-grid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:2px; margin:8px 0; padding:4px; background:#182820; border-radius:10px; }
+.bg-draft-grid button[data-draft-cell] {
+  position:relative; display:grid; place-items:center; padding:0; min-width:0;
+  min-height:31px; aspect-ratio:1.05; border-color:#577060; border-radius:5px; font-weight:700;
+}
+.bg-draft-grid [data-terrain=empty] { color:#93a78b; background:#263d32; }
+.bg-draft-grid [data-terrain=spring] { color:#d0f8ff; background:#325766; }
+.bg-draft-grid [data-terrain=ancient_tree] { color:#deebbc; background:#45613e; }
+.bg-draft-grid [data-terrain=lantern] { color:#ffefc0; background:#6b5236; }
+.bg-draft-grid [data-terrain=sanctuary] { color:#f2d8e0; background:#5b4659; }
+.bg-draft-grid [data-terrain=bp_hollow_oak_lodge] { background:#5c4738; }
+.bg-draft-grid [data-terrain=bp_glowshroom_cluster] { background:#655e3b; }
+.bg-draft-grid small { position:absolute; bottom:0; right:3px; font-size:9px; opacity:.75; }
+.bg-draft-grid button[data-draft-cell][aria-pressed="true"] { border:2px solid #ffe6a4; color:#fff5d8; background:#756245; }
+.bg-draft-frog { position:absolute; font-size:15px; right:-1px; bottom:-3px; z-index:1; }
+.bg-draft-frog[data-habit=lantern] { animation:bg-draft-frog-croak 1.5s ease-in-out infinite; }
+.bg-draft-frog[data-habit=shelter] { filter:drop-shadow(0 0 3px #acd7ec); }
+@keyframes bg-draft-frog-croak { 25% { transform:translateY(-4px) scale(1.16); text-shadow:0 0 6px #f4d581; } }
+@media (prefers-reduced-motion:reduce) { .bg-draft-frog[data-habit=lantern] { animation:none } }
+.bg-draft-caption,.bg-draft-confirm { background:#192b24; padding:8px 9px; border-radius:7px; margin:7px 0; font-size:13px; line-height:1.4; }
+.bg-draft-confirm p { margin:0 0 6px; }
+.bg-discovery-track[hidden],.bg-discovery-track button[hidden],.bg-draft-confirm[hidden] { display:none; }
+.bg-discovery-track { margin-top:5px; border:1px solid #829a7182; border-radius:8px; background:#273e30ef; }
+.bg-discovery-track summary { cursor:pointer; padding:7px 10px; color:#f4e3aa; font-weight:700; font-size:13px; }
+.bg-discovery-track-body,.bg-frog-goals { padding:0 9px 8px; }
+.bg-discovery-track-body p { margin:0 0 6px; font-size:13px; line-height:1.4; }
+.bg-frog-goals { border-radius:9px; border:1px solid #718b638a; background:#2a3f33; padding:9px; margin-block:8px; }
+.bg-frog-goals h3 { margin:0; font-size:15px; }
+.bg-frog-goals p { margin:4px 0 7px; font-size:13px; }
+.bg-track-entry { min-height:44px; }

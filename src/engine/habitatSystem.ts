@@ -1,3 +1,4 @@
+import { frogRoutine, type FrogHabit } from './bottleDraft.ts';
 import { moonshadowResonance, type MoonshadowResonance, type ResonanceCard } from './cardResonance.ts';
 import type { AmbienceMode } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
@@ -12,6 +13,7 @@ export interface HabitatScene {
   feature: GridPoint;
   walk?: MoonshadowWalk;
   resonance?: MoonshadowResonance;
+  frog?: { habit: FrogHabit; perch: GridPoint };
 }
 
 // Clockwise priority makes a scene stable when multiple matching neighbors exist.
@@ -36,11 +38,14 @@ export function detectHabitats(tiles: readonly PlacedTile[], ambience: AmbienceM
       if (!match) return;
       const feature = { x: match.x, y: match.y };
       const resonance = kind === 'moonshadow_cat' ? moonshadowResonance(slots) : undefined;
+      const routine = kind === 'frog' ? frogRoutine(tiles, feature) : undefined;
+      const frog = routine?.habit === 'spring' ? undefined : routine;
       scenes.push({
-        id: `${kind}:${coordinateKey(tree)}:${coordinateKey(feature)}${resonance ? ':' + resonance : ''}`,
+        id: `${kind}:${coordinateKey(tree)}:${coordinateKey(feature)}${frog ? ':' + frog.habit + ':' + coordinateKey(frog.perch) : ''}${resonance ? ':' + resonance : ''}`,
         kind,
         tree,
         feature,
+        ...(frog ? { frog } : {}),
         ...(resonance ? { resonance } : {})
       });
     };
