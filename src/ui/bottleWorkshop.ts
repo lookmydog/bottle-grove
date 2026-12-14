@@ -6,17 +6,20 @@ import type { PlacedTile } from '@/engine/terrariumCalculator';
 import type { FestivalAction, FestivalPlan, FestivalPoint, MistFestival } from '@/engine/mistFestival';
 import { COMMISSIONS, commissionIds, commissionAnchors, planCommission,
   type CommissionId, type CommissionPlan, type GardenCommissions } from '@/engine/gardenCommission';
-import { BASES, FRAMES, ORNAMENTS, POSTCARD_COST, MAX_SCENE_CARDS, type BottleDecor, type DecorAction, type SceneCard } from '@/engine/bottleDecor';
+import { BASES, FRAMES, ORNAMENTS, FACILITY_SKINS, POSTCARD_COST, MAX_SCENE_CARDS, type BottleDecor, type DecorAction, type SceneCard } from '@/engine/bottleDecor';
 import type { BottleId } from '@/engine/bottleSystem';
 import { composeBirdDiptych, saveScenePhoto } from '@/render/sceneCamera';
+import type { DuskBirdResident } from '@/engine/duskBirdResident';
+import type { BirdInviteChoice } from '@/engine/birdInvitations';
+import { makeBirdInvitationPanel } from '@/ui/birdInvitationPanel';
 import './bottleWorkshop.css';
 
-type Tab = 'looks' | 'ornaments' | 'photos' | 'festival';
+type Tab = 'looks' | 'ornaments' | 'photos' | 'festival' | 'facility-skins';
 export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | null;
 type Snapshot = {
   bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
   tiles: readonly PlacedTile[]; hasSecond: boolean; commissions?: GardenCommissions;
-  ambience: string; waterDesignbook?: WaterDesignbook;
+  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident;
 };
 interface Options {
   edit: (action: DecorAction) => Promise<boolean | undefined>;
@@ -31,6 +34,7 @@ interface Options {
   previewWaterDesign: (draft: WaterDraft) => void;
   replayWaterDesign: (style: WaterStyle) => void;
   saveWaterDesign: (draft: WaterDraft) => Promise<boolean | undefined>;
+  playBirdInvitation: (choice: BirdInviteChoice) => Promise<boolean | undefined>;
 }
 
 export const bottleNames: Record<BottleId, string> = { original: '原始瓶', second: '第二瓶' };
@@ -81,6 +85,7 @@ export class BottleWorkshop {
   private waterStyle: WaterStyle = 'relay';
   private snap!: Snapshot;
   private tab: Tab = 'looks';
+  private birdInvitesOpen = false;
   private draft: SceneCard | null = null;
   private diptychId?: string;
   private homecomingDraft: SceneCard | null = null;
@@ -245,6 +250,7 @@ export class BottleWorkshop {
     if (!this.snap) return;
     this.cancelTool();
     if (!this.dialog.open) this.dialog.showModal();
+    this.birdInvitesOpen = false;
     this.tab = tab;
     this.notice = '';
     this.render();
@@ -294,15 +300,30 @@ export class BottleWorkshop {
     this.message.textContent = this.notice;
     this.message.hidden = !this.notice;
     const nav = el('nav', undefined, 'bg-workshop-tabs');
-    const tabs: [Tab, string][] = [['looks', '底座與瓶框'], ['ornaments', '庭園小物'], ['photos', '瓶景留影'], ['festival', '委託造景']];
+    const tabs: [Tab, string][] = [['looks', '底座與瓶框'], ['facility-skins', '設施外觀'], ['ornaments', '庭園小物'], ['photos', '瓶景留影'], ['festival', '委託造景']];
     for (const [key, label] of tabs) {
-      const b = button(label, () => { this.tab = key; this.notice = ''; this.render(); });
-      b.setAttribute('aria-pressed', String(this.tab === key));
+      const b = button(label, () => { this.birdInvitesOpen = false; this.tab = key; this.notice = ''; this.render(); });
+      b.setAttribute('aria-pressed', String(!this.birdInvitesOpen && this.tab === key));
       nav.append(b);
     }
+    const birdTab = button('訪客邀請', () => { this.birdInvitesOpen = true; this.notice = ''; this.render(); });
+    birdTab.setAttribute('aria-pressed', String(this.birdInvitesOpen));
+    nav.append(birdTab);
     this.content.replaceChildren(nav);
 
-    if (this.tab === 'festival') {
+    if (this.birdInvitesOpen) {
+      this.content.append(makeBirdInvitationPanel(this.snap, async choice => {
+        if (!await this.options.playBirdInvitation(choice)) return false;
+        this.dialog.close();
+        return true;
+      }, async bottle => {
+        if (await this.options.switchBottle(bottle)) {
+          this.open('looks');
+          this.birdInvitesOpen = true;
+          this.render();
+        }
+      }));
+    } else if (this.tab === 'festival') {
       this.renderFestival();
     } else if (this.tab === 'looks') {
       this.content.append(el('p', '底座和瓶框不占格。買過後兩瓶都能使用，也能免費換回。'));
@@ -323,6 +344,25 @@ export class BottleWorkshop {
         }
         this.content.append(list);
       }
+    } else if (this.tab === 'facility-skins') {
+      this.content.append(el('p', '同瓶的同類設施一起換裝，不改位置、等級、產量或生態。買過後可在不同瓶子各自免費套用或換回。'));
+      const list = el('div', undefined, 'bg-workshop-items');
+      for (const item of FACILITY_SKINS) {
+        const selected = style?.facilitySkins?.[item.facility] === item.id;
+        const owned = decor?.ownedFacilitySkins?.includes(item.id) ?? false;
+        const chip = el('div', undefined, 'bg-workshop-item');
+        const label = selected ? '換回原樣 · 免費' : owned ? '套用 · 免費' : '購買並套用 · ' + money(item.cost);
+        const b = button(label, () => void this.edit(
+          { type: 'facilitySkin', facility: item.facility, id: selected ? null : item.id },
+          selected ? '已換回原樣。' : '已換上' + item.label + '。'
+        ));
+        b.dataset.facilitySkin = item.id;
+        b.setAttribute('aria-label', item.label + '：' + label);
+        chip.append(el('span', item.icon, 'bg-workshop-swatch'),
+          el('strong', selected ? item.label + '（使用中）' : item.label), el('small', item.detail), b);
+        list.append(chip);
+      }
+      this.content.append(list);
     } else if (this.tab === 'ornaments') {
       this.content.append(el('p', '每放一件才扣 BE。小物不擋散步、倒影或建造；上面有設施時會暫時被蓋住。'));
       const groups = [

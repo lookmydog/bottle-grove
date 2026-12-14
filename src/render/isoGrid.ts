@@ -1,3 +1,4 @@
+import { createFacilitySkinArt } from '@/render/facilitySkinArt';
 import { createFacilitySprite, loadFacilityArt } from '@/render/facilityArt';
 import { boardPointToCell, layoutArtOpacity } from '@/render/isoGround';
 import { duskBirdBranch, type BirdPhotoActivity, type BirdPoint, type BirdRoutine } from '@/engine/duskBirdResident';
@@ -15,7 +16,7 @@ import { PairResonanceLayer } from '@/render/pairResonanceLayer';
 import type { ObservationKind } from '@/engine/observationJournal';
 import { BottleDecorLayer } from '@/render/bottleDecorLayer';
 import { captureSceneJpeg } from '@/render/sceneCamera';
-import type { BottleStyling } from '@/engine/bottleDecor';
+import type { BottleStyling, FacilitySkinStyle, FacilitySkinSlot } from '@/engine/bottleDecor';
 import { eligiblePuddles, type ReflectionPuddle } from '@/engine/afterRain';
 import { AfterRainLayer } from '@/render/afterRainLayer';
 import { planMossSnail } from '@/engine/mossSnail';
@@ -114,6 +115,7 @@ export class IsoTerrariumGrid {
   private readonly placeScene = (x: number, y: number) => this.gridToBoardLocal(x, y);
   private reportedMoonlitSpring = false;
   private readonly bottleDecor = new BottleDecorLayer();
+  private facilitySkins?: FacilitySkinStyle;
   private decorating = false;
   private readonly baseGridGraphics = new Graphics();
   private readonly frameGraphics = new Graphics();
@@ -215,7 +217,9 @@ export class IsoTerrariumGrid {
       this.afterRain.advance(ticker.deltaMS);
       this.mossSnail.advance(ticker.deltaMS);
       this.skyVisitor.advance(ticker.deltaMS);
-      this.residentBird.advance(ticker.deltaMS);
+      if (!this.residentBird.isInvited || (!document.hidden && this.isWatchingSecrets?.())) {
+        this.residentBird.advance(ticker.deltaMS);
+      }
       this.branchBird.advance(ticker.deltaMS);
       options.onBirdPhotoFrame?.();
       this.advanceBirdArrival(ticker.deltaMS);
@@ -267,6 +271,12 @@ export class IsoTerrariumGrid {
   }
 
   public setBottleDecor(style: BottleStyling | undefined): void {
+    const next = style?.facilitySkins;
+    const prev = this.facilitySkins;
+    this.facilitySkins = next;
+    if (prev?.spring !== next?.spring || prev?.ancient_tree !== next?.ancient_tree || prev?.lantern !== next?.lantern) {
+      this.renderTiles();
+    }
     const visible = style && {
       ...style,
       ornaments: style.ornaments.filter(piece => !this.tiles.some(tile => tile.x === piece.x && tile.y === piece.y))
@@ -403,10 +413,22 @@ export class IsoTerrariumGrid {
     this.birdIntro = undefined;
   }
 
+  public isResidentBirdInvitationDone(): boolean { return this.residentBird.completedInvitation; }
+
+  public focusBirdInvitation(destination: { x: number; y: number }): void {
+    this.residentBird.mark();
+    const local = this.placeScene(destination.x, destination.y);
+    this.keepBirdPointOnScreen(local);
+  }
+
   public findResidentBird(): void {
     const mark = this.residentBird.mark();
     if (!mark) return;
-    const { x, y } = this.boardContainer.toGlobal(mark);
+    this.keepBirdPointOnScreen(mark);
+  }
+
+  private keepBirdPointOnScreen(point: { x: number; y: number }): void {
+    const { x, y } = this.boardContainer.toGlobal(point);
     const { width, height } = this.app.screen;
     this.boardContainer.x += Math.max(35, Math.min(width - 35, x)) - x;
     this.boardContainer.y += Math.max(height * 0.39, Math.min(height * 0.73, y)) - y;
@@ -974,7 +996,9 @@ export class IsoTerrariumGrid {
       const elevation = 8 + tile.level * 5;
       const topY = y - elevation;
 
-      const art = createFacilitySprite(this.facilityTextures, tile, x, y, this.tileWidth, this.tileHeight, this.ambience);
+      const skin = this.facilitySkins?.[tile.facilityId as FacilitySkinSlot];
+      const art = skin ? createFacilitySkinArt(skin, tile, x, y, this.tileWidth, this.ambience)
+        : createFacilitySprite(this.facilityTextures, tile, x, y, this.tileWidth, this.tileHeight, this.ambience);
       if (art) {
         const node = new Container();
         node.eventMode = 'none';

@@ -1,3 +1,5 @@
+import { normalizeTidalBottle, type TidalBottle } from '@/engine/tidalBottle';
+import { normalizeSeasonalCollection, type SeasonalCollection } from '@/engine/seasonalCollection';
 import { normalizeExtraMemories, type ExtraMemories } from '@/engine/extraMemories';
 import { cleanWaterDesignbook, type WaterDesignbook } from '@/engine/waterDesign';
 import { cleanGardenCommissions, type GardenCommissions } from '@/engine/gardenCommission';
@@ -21,6 +23,7 @@ import {
 } from '@/engine/terrariumCalculator';
 
 export interface GameSaveData {
+  tidalBottle?: TidalBottle;
   schemaVersion: number;
   savedAt: number;
   lastActiveAt: number;
@@ -40,6 +43,7 @@ export interface GameSaveData {
   gardenCommissions?: GardenCommissions;
   waterDesignbook?: WaterDesignbook;
   extraMemories?: ExtraMemories;
+  seasonalCollection?: SeasonalCollection;
   duskBirdResident?: DuskBirdResident;
   cards: Record<string, CardProgressState>;
   unlockedBlueprintIds: string[];
@@ -160,8 +164,10 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
       : undefined;
 
   const cardResonance = normalizeCardResonance(raw.cardResonance, mergedCards, Boolean(bottlePair));
+  const seasonalCollection = normalizeSeasonalCollection(raw.seasonalCollection);
   const extraMemories = normalizeExtraMemories(raw.extraMemories, Boolean(bottlePair));
   const observations = normalizeObservations(raw.observations);
+  const tidalBottle = bottlePair ? normalizeTidalBottle(raw.tidalBottle) : undefined;
   const duskBirdResident = cleanDuskBird(raw.duskBirdResident, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
   const waterDesignbook = cleanWaterDesignbook(raw.waterDesignbook, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
   const gardenCommissions = cleanGardenCommissions(raw.gardenCommissions, TERRARIUM_CONFIG.gridSize, Boolean(bottlePair));
@@ -189,6 +195,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     },
     tiles: validTiles,
     ...(bottlePair ? { bottlePair } : {}),
+    ...(tidalBottle ? { tidalBottle } : {}),
     ...(raw.firstDiscoveryDismissed === true ? { firstDiscoveryDismissed: true as const } : {}),
     ...(observations ? { observations } : {}),
     ...(moonshadowKeepsakes ? { moonshadowKeepsakes } : {}),
@@ -196,6 +203,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     ...(gardenCommissions ? { gardenCommissions } : {}),
     ...(waterDesignbook ? { waterDesignbook } : {}),
     ...(extraMemories ? { extraMemories } : {}),
+    ...(seasonalCollection ? { seasonalCollection } : {}),
     ...(duskBirdResident ? { duskBirdResident } : {}),
     ...(cardResonance ? { cardResonance } : {}),
     ...(decor ? { decor } : {}),
@@ -242,9 +250,10 @@ export function withVisibleObservations(save: GameSaveData, now = Date.now()): G
 
 export async function saveGameToIndexedDB(
   data: Omit<GameSaveData, 'savedAt' | 'schemaVersion'>,
-  now = Date.now()
+  now = Date.now(),
+  recordVisible = true
 ): Promise<GameSaveData> {
-  const normalized = withVisibleObservations(normalizeSaveData(
+  const payload = normalizeSaveData(
     {
       ...data,
       schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -252,7 +261,8 @@ export async function saveGameToIndexedDB(
       lastActiveAt: typeof data.lastActiveAt === 'number' ? data.lastActiveAt : now
     },
     now
-  ), now);
+  );
+  const normalized = recordVisible ? withVisibleObservations(payload, now) : payload;
 
   const db = await openSaveDatabase();
   return new Promise((resolve, reject) => {
@@ -405,6 +415,8 @@ export function summarizeSaveBackup(save: GameSaveData) {
     balance: save.resources.bioEssence,
     originalTiles: second ? save.bottlePair!.parked.tiles.length : save.tiles.length,
     secondTiles: save.bottlePair ? (second ? save.tiles.length : save.bottlePair.parked.tiles.length) : null,
+    ...(save.tidalBottle ? { tidalTiles: save.tidalBottle.tiles.length } : {}),
+    ...(save.seasonalCollection ? { seasonalFrames: save.seasonalCollection.owned.length } : {}),
     cards: Object.values(save.cards).filter(card => card.unlocked).length,
     postcards: new Set(save.unlockedPostcardIds ?? []).size,
     photos: save.decor?.cards.length ?? 0

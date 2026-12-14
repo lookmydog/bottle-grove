@@ -1,0 +1,11 @@
+.bg-bird-invitation { display:grid; gap:8px; }
+.bg-bird-invitation h3, .bg-bird-invitation p { margin:0; }
+.bg-bird-invitation > div { display:grid; gap:9px; }
+.bg-bird-invitation label { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; }
+.bg-bird-invitation select { min-width:0; width:100%; min-height:42px; padding:6px; border:1px solid #86bba2; border-radius:8px; background:#19352d; color:#e4f3df; font:inherit; }
+.bg-bird-invitation button { min-height:44px; }
+.bg-bird-invite-map { display:grid; grid-template-columns:repeat(8,1fr); gap:3px; width:min(100%, 186px); margin-inline:auto; }
+.bg-bird-invite-map span { display:grid; place-items:center; aspect-ratio:1; border-radius:3px; background:#19322b; color:#111c18; font-size:11px; }
+.bg-bird-invite-map [data-cell=filled] { background:#456353; }
+.bg-bird-invite-map [data-cell=from] { background:#e7c978; }
+.bg-bird-invite-map [data-cell=to] { background:#a9dfde; }
