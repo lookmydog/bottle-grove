@@ -12,6 +12,8 @@ import { BorrowedGlowLayer } from '@/render/borrowedGlowLayer';
 import { FullGardenLightLayer } from '@/render/fullGardenLightLayer';
 import { MoonshadowKeepsakeLayer } from '@/render/moonshadowKeepsakeLayer';
 import type { MoonshadowResonance, PairScene } from '@/engine/cardResonance';
+import { JournalStudyLayer } from '@/render/journalStudyLayer';
+import type { JournalStudyScene } from '@/engine/journalStudies';
 import { PairResonanceLayer } from '@/render/pairResonanceLayer';
 import type { ObservationKind } from '@/engine/observationJournal';
 import { BottleDecorLayer } from '@/render/bottleDecorLayer';
@@ -133,6 +135,7 @@ export class IsoTerrariumGrid {
   private hasResidentBird = false;
   private birdIntro?: { tree: BirdPoint; branch: boolean; ms: number };
   private readonly pairResonance = new PairResonanceLayer();
+  private readonly journalStudies = new JournalStudyLayer();
   private readonly habitatContainer = new Container();
   private readonly habitatSprites = new Map<string, HabitatSprite>();
   private readonly synergyGraphic = new Graphics();
@@ -196,7 +199,7 @@ export class IsoTerrariumGrid {
     this.habitatContainer.eventMode = 'none';
     this.boardContainer.addChild(this.habitatContainer);
     this.boardContainer.addChild(this.mistFestival);
-    this.boardContainer.addChild(this.pairResonance);
+    this.boardContainer.addChild(this.pairResonance, this.journalStudies);
     this.boardContainer.addChild(this.borrowedGlow, this.fullGardenLight, this.moonshadowKeepsake);
     this.editingGrid.eventMode = 'none';
     this.editingGrid.visible = false;
@@ -224,6 +227,9 @@ export class IsoTerrariumGrid {
       options.onBirdPhotoFrame?.();
       this.advanceBirdArrival(ticker.deltaMS);
       this.pairResonance.advance(ticker.deltaMS);
+      this.journalStudies.advance(ticker.deltaMS,
+        !document.hidden && !this.exhibitionTiles && Boolean(this.isWatchingSecrets?.()),
+        this.placeScene, kind => this.reportObservation(kind));
       this.updateHabitats(ticker.deltaMS);
       this.mistFestival.update(ticker.deltaMS);
       this.syncBubbleVisibility();
@@ -523,6 +529,7 @@ export class IsoTerrariumGrid {
   }
 
   public clearBottleSecrets(): void {
+    this.journalStudies.reset();
     this.setBorrowedGlow();
     this.setMoonshadowKeepsake();
     this.fullGardenLight.clear();
@@ -534,6 +541,10 @@ export class IsoTerrariumGrid {
 
   public clearAfterRain(): void {
     this.afterRain.clearReflections();
+  }
+
+  public setJournalStudies(scenes: JournalStudyScene[]): void {
+    this.journalStudies.setScenes(scenes);
   }
 
   public setPairResonance(plan?: PairScene): void {

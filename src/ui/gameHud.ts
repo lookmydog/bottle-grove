@@ -1,6 +1,9 @@
+import { CollectionFilter, COLLECTION_FILTER_MARKUP } from '@/ui/collectionFilter';
 import type { SeasonalAction, SolarTermFrameId } from '@/engine/seasonalCollection';
 import { SeasonalCollectionPanel, SEASONAL_COLLECTION_MARKUP } from '@/ui/seasonalCollectionPanel';
 import { extraMemoryProgress } from '@/engine/extraMemories';
+import { EXTRA_MEMORY_TOTAL } from '@/engine/extraMemoryCollection';
+import { EXTRA_MEMORY_CHAPTERS_MARKUP, renderExtraMemoryChapters } from '@/ui/extraMemoryCards';
 import { birdPhotoTitles, birdRoutineText, planResidentBird, type BirdPhotoActivity } from '@/engine/duskBirdResident';
 import {
   CAT_CARD, isResonanceCard, MOONLIT_SPRING_VOICE, readyResonanceRecipe, RESONANCE_RECIPES,
@@ -33,6 +36,7 @@ import {
 } from '@/engine/facilityActions';
 import {
   POSTCARD_CATALOG,
+  claimableFieldPostcardIds,
   SaveWithPostcards
 } from '@/engine/postcardSystem';
 import {
@@ -63,6 +67,7 @@ export interface GameHudCallbacks {
   onRestoreSave: (verified: GameSaveData) => Promise<boolean | undefined>;
   onDismissFirstDiscovery: () => Promise<void | undefined>;
   onWatchHomecoming: () => Promise<void | undefined>;
+  onClaimFieldPostcard: (id: string) => Promise<void>;
   onClaimOfflineReward: () => Promise<void> | void;
   onToggleLayoutEditing: () => void;
   onSelectBuildFacility: (facilityId: FacilityId) => void;
@@ -128,6 +133,9 @@ export class BottleGroveHud {
   private cardListEl!: HTMLElement;
   private resonanceSectionEl!: HTMLElement;
   private backupSectionEl!: HTMLElement;
+  private readonly observationFilter: CollectionFilter;
+  private readonly postcardFilter: CollectionFilter;
+  private readonly memoryFilter: CollectionFilter;
   private readonly journey: BottleJourneyPanel;
   private readonly seasonalCollection: SeasonalCollectionPanel;
   private homecomingArmed = false;
@@ -164,6 +172,12 @@ export class BottleGroveHud {
     container.appendChild(this.rootEl);
 
     this.bindElements();
+    this.observationFilter = new CollectionFilter(this.observationSectionEl, '[data-observation-kind]',
+      entry => entry.classList.contains('is-observed'));
+    this.postcardFilter = new CollectionFilter(this.postcardsSectionEl, '[data-postcard-id]',
+      entry => entry.classList.contains('is-unlocked'));
+    this.memoryFilter = new CollectionFilter(this.rootEl.querySelector<HTMLElement>('[data-ref="extraMemories"]')!,
+      '[data-extra-memory-card]', entry => entry.dataset.collected === 'true');
     this.seasonalCollection = new SeasonalCollectionPanel(this.rootEl, callbacks.onSeasonalAction);
     this.journey = new BottleJourneyPanel(this.rootEl, TERRARIUM_CONFIG.gridSize, {
       dismiss: () => void this.callbacks.onDismissFirstDiscovery(),
@@ -171,6 +185,7 @@ export class BottleGroveHud {
       rain: () => void this.callbacks.onChangeAmbience('rain_night'),
       journal: () => {
         this.drawerMode = 'observations';
+        this.observationFilter.showAll();
         this.setDrawerCollapsed(false);
         this.observationSectionEl.querySelector('[data-observation-kind="frog"]')?.scrollIntoView({ block: 'nearest' });
         void this.callbacks.onDismissFirstDiscovery();
@@ -314,20 +329,22 @@ export class BottleGroveHud {
               <div class="bg-album-tabs" data-ref="albumTabs">${albumOptions}</div>
               <div class="bg-album-reward-banner" data-ref="albumReward"></div>
               <details class="bg-extra-memories" data-ref="extraMemories">
-                <summary>番外記憶 <span data-ref="extraCount">0/2</span></summary>
-                <p>從手札裡的親身發現取得，不列入主卡冊，也不影響 BE。</p>
-                <article>
+                <summary>番外記憶 <span data-ref="extraCount">0/${EXTRA_MEMORY_TOTAL}</span></summary>
+                <p>把手札、生活照與潮汐圖鑑裡的發現串成小故事。已記錄的片段會自動計入，不另外收費，不影響 BE。</p>
+                ${COLLECTION_FILTER_MARKUP}
+                <article data-extra-memory-card="two-dusk-letters" data-collected="false">
                   <h3>拾光雀《黃昏的兩封信》</h3>
                   <p data-ref="extraBirdStatus"></p>
                   <img hidden loading="lazy" width="480" height="640" alt="拾光雀含著金葉，暮色照在泉水和暖燈上。" data-extra-art="two-dusk-letters">
                 </article>
-                <article>
+                <article data-extra-memory-card="after-the-rain" data-collected="false">
                   <h3>露珠鹿《雨停以後》</h3>
                   <p data-ref="extraDeerStatus"></p>
                   <img hidden loading="lazy" width="480" height="640" alt="金色露珠鹿只映在雨後的水窪裡。" data-extra-art="after-the-rain">
                   <p hidden data-ref="extraDeerHint">番外入瓶不占卡位。讓一格空地的四周各有古樹、暖燈與兩座泉眼，從雨夜切到日間，再看一次露珠鹿的雙泉倒影。</p>
                   <button type="button" class="bg-album-tab" hidden data-ref="extraEquipDeer">露珠鹿入瓶</button>
                 </article>
+                ${EXTRA_MEMORY_CHAPTERS_MARKUP}
               </details>
               ${SEASONAL_COLLECTION_MARKUP}
               <div class="bg-card-list" data-ref="cardList"></div>
@@ -348,6 +365,7 @@ export class BottleGroveHud {
                 </div>
               </article>
               ${HOMECOMING_MARKUP}
+              ${COLLECTION_FILTER_MARKUP}
               ${observationEntries}
             </section>
 
@@ -474,7 +492,7 @@ export class BottleGroveHud {
 
   private bindEvents(): void {
     const extras = this.rootEl.querySelector<HTMLDetailsElement>('[data-ref="extraMemories"]')!;
-    extras.addEventListener('toggle', () => { if (this.latestSave) this.renderExtraMemories(this.latestSave); });
+    extras.addEventListener('toggle', () => { if (this.latestSave) this.renderExtraMemories(this.latestSave); }, true);
     const deer = extras.querySelector<HTMLButtonElement>('[data-ref="extraEquipDeer"]')!;
     deer.addEventListener('click', async () => {
       deer.disabled = true;
@@ -606,6 +624,28 @@ export class BottleGroveHud {
       this.activeAlbumId = target.dataset.albumId as CardAlbumDefinition['id'];
       if (this.latestSave) {
         this.renderDrawerContent(this.latestSave);
+      }
+    });
+
+    this.postcardsSectionEl.addEventListener('click', async (e) => {
+      if (!(e.target instanceof Element)) return;
+      const button = e.target.closest<HTMLButtonElement>('[data-claim-field-postcard]');
+      const id = button?.dataset.claimFieldPostcard;
+      if (!button || !id || button.disabled) return;
+      button.disabled = true;
+      this.callbacks.onPlayUiTap?.();
+      try {
+        await this.callbacks.onClaimFieldPostcard(id);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+        else {
+          const visibleArt = this.postcardsSectionEl.querySelector<HTMLElement>(
+            `[data-postcard-id="${id}"]:not([data-filtered-out]) summary`
+          );
+          (visibleArt ?? this.postcardsSectionEl.querySelector<HTMLElement>(
+            '[data-filter][aria-pressed="true"]'
+          ))?.focus({ preventScroll: true });
+        }
       }
     });
 
@@ -766,7 +806,8 @@ export class BottleGroveHud {
     const unlockedCards = TERRARIUM_CONFIG.cards.filter(
       (c) => params.save.cards[c.id]?.unlocked
     ).length;
-    const unlockedPostcards = ((params.save as SaveWithPostcards).unlockedPostcardIds ?? []).length;
+    const postcardIds = new Set((params.save as SaveWithPostcards).unlockedPostcardIds);
+    const unlockedPostcards = POSTCARD_CATALOG.filter(card => postcardIds.has(card.id)).length;
 
     this.drawerCountEl.textContent =
       `卡 ${unlockedCards}/${TERRARIUM_CONFIG.cards.length} · ✉️ ${unlockedPostcards}/${POSTCARD_CATALOG.length}`;
@@ -871,15 +912,17 @@ export class BottleGroveHud {
     if (isObservations) {
       this.journey.updateTheme(save, this.homecomingArmed);
       this.renderObservations(save);
+      this.observationFilter.update();
       return;
     }
 
     if (!isPostcards) {
       this.renderExtraMemories(save);
+      this.memoryFilter.update();
       this.seasonalCollection.update(save.seasonalCollection, save.resources.bioEssence);
     }
     const nextSignature = isPostcards
-      ? `postcards:${JSON.stringify((save as SaveWithPostcards).unlockedPostcardIds ?? [])}:${JSON.stringify((save as SaveWithPostcards).postcardCounts ?? {})}`
+      ? `postcards:${JSON.stringify((save as SaveWithPostcards).unlockedPostcardIds ?? [])}:${JSON.stringify((save as SaveWithPostcards).postcardCounts ?? {})}:${claimableFieldPostcardIds(save).join(',')}`
       : this.buildAlbumSignature(save, this.activeAlbumId);
 
     if (nextSignature === this.lastRenderedDrawerSignature) {
@@ -889,6 +932,7 @@ export class BottleGroveHud {
 
     if (isPostcards) {
       this.renderPostcardList(save as SaveWithPostcards);
+      this.postcardFilter.update();
     } else {
       this.renderAlbumDrawer(save);
     }
@@ -979,12 +1023,15 @@ export class BottleGroveHud {
       const node = box.querySelector<HTMLElement>(`[data-ref="${ref}"]`)!;
       if (node.textContent !== text) node.textContent = text;
     };
-    set('extraCount', `${Number(detail.bird) + Number(detail.deer)}/2`);
+    const chapters = renderExtraMemoryChapters(box, save, box.open);
+    set('extraCount', `${Number(detail.bird) + Number(detail.deer) + chapters}/${EXTRA_MEMORY_TOTAL}`);
     set('extraBirdStatus', detail.bird ? '已解鎖，兩封信都收到了。'
       : `暖燈送葉：${detail.deliver ? '已記錄' : '待拍攝'} · 泉邊洗羽：${detail.bathe ? '已記錄' : '待拍攝'}`);
     set('extraDeerStatus', detail.deer ? '已解鎖，手札的露珠鹿觀察已計入。' : '尚未解鎖。讓雨後水窪同時鄰接泉眼、古樹與暖燈，看看倒影。');
     for (const [slug, open] of [['two-dusk-letters', detail.bird], ['after-the-rain', detail.deer]] as const) {
       const img = box.querySelector<HTMLImageElement>(`[data-extra-art="${slug}"]`)!;
+      const card = img.closest<HTMLElement>('[data-extra-memory-card]')!;
+      if (card.dataset.collected !== String(open)) card.dataset.collected = String(open);
       img.hidden = !open;
       if (!open) img.removeAttribute('src');
       else if (box.open && !img.hasAttribute('src')) img.src = (import.meta.env.BASE_URL ?? '/') + 'art/extra-memories/' + slug + '.webp';
@@ -1107,6 +1154,7 @@ export class BottleGroveHud {
   private renderPostcardList(save: SaveWithPostcards): void {
     const unlockedSet = new Set(save.unlockedPostcardIds ?? []);
     const counts = save.postcardCounts ?? {};
+    const ready = new Set(claimableFieldPostcardIds(save));
     const openArt = new Set(Array.from(
       this.postcardsSectionEl.querySelectorAll<HTMLDetailsElement>('[data-postcard-art][open]'),
       el => el.dataset.postcardArt
@@ -1114,32 +1162,37 @@ export class BottleGroveHud {
 
     const headerHtml = `
       <div class="bg-album-reward-banner">
-        ✉️ 已收集明信片：${unlockedSet.size} / ${POSTCARD_CATALOG.length} 張
+        ✉️ 已收集明信片：${POSTCARD_CATALOG.filter(pc => unlockedSet.has(pc.id)).length} / ${POSTCARD_CATALOG.length} 張
+        ${ready.size ? ` · ${ready.size} 張可收下` : ''}
       </div>
     `;
 
     const itemsHtml = POSTCARD_CATALOG.map((pc) => {
       const owned = unlockedSet.has(pc.id);
       const count = counts[pc.id] ?? 0;
+      const available = ready.has(pc.id);
       const hintLabel = pc.ambienceHint === 'any' ? '任意氛圍' : AMBIENCE_LABELS[pc.ambienceHint];
 
       return `
         <article class="bg-card-item ${owned ? 'is-unlocked' : ''}" data-postcard-id="${pc.id}">
           <div class="bg-card-header">
             <span class="bg-card-title">${pc.code} ${owned ? pc.title : '？？？'}</span>
-            <span class="bg-rarity-badge">${owned ? `×${count}` : '未收集'}</span>
+            <span class="bg-rarity-badge">${owned ? `×${count}` : available ? '可收下' : '未收集'}</span>
           </div>
-          <div class="bg-card-desc">${owned ? pc.caption : `線索：於「${hintLabel}」或訪客奇遇中尋獲`}</div>
+          <div class="bg-card-desc">${owned ? pc.caption : available ? '已有觀察紀錄，可以收下這張明信片。' : pc.field ? `線索：${pc.field.hint}` : `線索：於「${hintLabel}」或訪客奇遇中尋獲`}</div>
           <div class="bg-card-footer">
-            <span>永久加成：+${pc.bonusBePerMin.toFixed(2)} BE/分</span>
-            <span>${owned ? '已收錄' : '尚未獲得'}</span>
+            <span>${pc.field ? '觀察紀念 · 不影響產量' : `永久加成：+${pc.bonusBePerMin.toFixed(2)} BE/分`}</span>
+            <span>${owned ? '已收錄' : available ? '' : '尚未獲得'}</span>
           </div>
+          ${available ? `<button type="button" class="bg-btn-primary" data-claim-field-postcard="${pc.id}">收下明信片</button>` : ''}
           ${postcardArtMarkup(pc.id, owned, openArt.has(pc.id))}
         </article>
       `;
     }).join('');
 
-    this.postcardsSectionEl.innerHTML = headerHtml + itemsHtml;
+    this.postcardsSectionEl.innerHTML = headerHtml +
+      '<p class="bg-card-desc">PC-01 至 PC-09 仍從氣泡與離線結算獲得。PC-10 起，依照線索完成手札或潮汐圖鑑，再回這裡收下。</p>' +
+      COLLECTION_FILTER_MARKUP + itemsHtml;
     bindPostcardArt(this.postcardsSectionEl);
   }
 
