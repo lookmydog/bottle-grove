@@ -1,3 +1,4 @@
+import { frogShelterPose, FROG_SHELTER_ARRIVAL_MS } from '@/render/frogShelterMotion';
 import { createFacilitySkinArt } from '@/render/facilitySkinArt';
 import { createFacilitySprite, loadFacilityArt } from '@/render/facilityArt';
 import { boardPointToCell, layoutArtOpacity } from '@/render/isoGround';
@@ -103,6 +104,7 @@ interface HabitatSprite {
   kind: HabitatScene['kind'];
   frog?: HabitatScene['frog'];
   walk?: WalkingCat;
+  shelterHop?: { from: GridCoord; to: GridCoord; elapsed: number };
 }
 
 export class IsoTerrariumGrid {
@@ -114,6 +116,7 @@ export class IsoTerrariumGrid {
   private readonly isWatchingSecrets?: () => boolean;
   private readonly onFrogCall?: () => void;
   private lastFrogCall = -Infinity;
+  private readonly reduceFrogMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly mistFestival = new MistFestivalLayer();
   private readonly borrowedGlow = new BorrowedGlowLayer();
   private readonly fullGardenLight = new FullGardenLightLayer();
@@ -600,6 +603,7 @@ export class IsoTerrariumGrid {
     this.habitatContainer.addChild(root);
 
     let walk: WalkingCat | undefined;
+    let shelterHop: HabitatSprite['shelterHop'];
     if (scene.kind === 'frog') {
       // Moss sits at the tree's foot; the ripples sit on the nearby spring.
       ground.ellipse(tree.x + side * 7, tree.y + 8, 14, 5)
@@ -627,6 +631,16 @@ export class IsoTerrariumGrid {
         accent.ellipse(0, 0, 8, 3).stroke({ color: 0xe0f2fe, width: 1, alpha: 0.65 });
       }
       critter.position.set(shelter ? perch.x - 5 : perch.x - side * 10, perch.y + (shelter ? 10 : 5));
+      if (shelter) {
+        const to = { x: critter.x, y: critter.y };
+        const from = { x: feature.x - side * 10, y: feature.y + 5 };
+        const reduced = this.reduceFrogMotion.matches;
+        shelterHop = { from, to, elapsed: reduced ? FROG_SHELTER_ARRIVAL_MS + 160 : 0 };
+        if (!reduced) {
+          critter.position.set(from.x, from.y);
+          accent.alpha = 0;
+        }
+      }
       critter.ellipse(0, 0, 8, 5).fill(0x86efac).stroke({ color: 0x123a2d, width: 1.4 });
       for (const x of [-4, 4]) {
         critter.circle(x, -4, 3.2).fill(0x86efac).stroke({ color: 0x123a2d, width: 1 });
@@ -670,7 +684,7 @@ export class IsoTerrariumGrid {
       }
     }
 
-    return { root, critter, accent, active: true, age: 0, critterY: critter.y, kind: scene.kind, frog: scene.frog, walk };
+    return { root, critter, accent, active: true, age: 0, critterY: shelterHop?.to.y ?? critter.y, kind: scene.kind, frog: scene.frog, walk, shelterHop };
   }
 
   private createWalkingCat(plan: MoonshadowWalk, root: Container, resonance?: MoonshadowResonance): WalkingCat {
@@ -857,6 +871,20 @@ export class IsoTerrariumGrid {
         sprite.accent.scale.set(0.55 + ripple * 0.65);
         sprite.accent.alpha = (1 - ripple) * 0.9;
         sprite.critter.y = sprite.critterY - Math.max(0, Math.sin(sprite.age / 520)) * (shelter ? .6 : 2);
+        if (sprite.shelterHop) {
+          const hop = sprite.shelterHop;
+          const end = FROG_SHELTER_ARRIVAL_MS + 160;
+          if (this.reduceFrogMotion.matches) {
+            hop.elapsed = end;
+          } else if (sprite.active && !document.hidden && !this.exhibitionTiles &&
+                     (this.isWatchingSecrets?.() ?? true)) {
+            hop.elapsed = Math.min(end, hop.elapsed + dt);
+          }
+          const pose = frogShelterPose(hop.from, hop.to, hop.elapsed);
+          sprite.critter.position.set(pose.x, hop.elapsed >= end ? sprite.critter.y : pose.y);
+          sprite.critter.scale.set(pose.scaleX, pose.scaleY);
+          if (!pose.arrived) sprite.accent.alpha = 0;
+        }
         if (lamp) {
           sprite.critter.scale.y = 1 + Math.max(0, Math.sin((sprite.age % 1050) / 78)) * (1 - ripple) * .22;
           const beat = (sprite.age + 3500) % 4200;
