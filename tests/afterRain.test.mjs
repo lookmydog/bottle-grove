@@ -41,3 +41,12 @@ test('busy layouts show at most four puddles and only one deer, with stable prio
   assert.equal(scenes[0].deer, true);
   assert.deepEqual(create([...tiles].reverse()), scenes);
 });
+
+test('equipped bonus deer waits for twin springs, tree and lantern around one empty cell', () => {
+  const tiles = [spring, tree, lantern, at('spring', 4, 4)];
+  assert.ok(create(tiles)[0].twinSpring);
+  assert.equal(create(tiles)[0].memoryGlow, undefined);
+  assert.equal(planAfterRain('rain_night','day',tiles,8,true)[0].memoryGlow,true);
+  assert.equal(planAfterRain('rain_night','day',tiles.slice(0,3),8,true)[0].memoryGlow,undefined);
+  assert.equal(planAfterRain('rain_night','day',[...tiles,at('sanctuary',4,3)],8,true).some(p=>p.memoryGlow),false);
+});
