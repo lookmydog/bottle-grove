@@ -6,7 +6,7 @@ interface Plate {
   lockedTitle: string;
   alt: string;
   clue: string;
-  format?: 'svg';
+  fallbackFormat?: 'jpg';
 }
 
 const plates: Partial<Record<ObservationKind, Plate>> = {
@@ -84,7 +84,7 @@ JOURNAL_STUDIES.forEach((study, index) => {
     lockedTitle: studyClueTitles[index] ?? study.title,
     alt: study.sighting,
     clue: '<path transform="translate(1 0) scale(.82)" d="' + study.motif + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
-    format: 'svg'
+    fallbackFormat: 'jpg'
   };
 });
 
@@ -116,8 +116,8 @@ export function renderPlate(card: HTMLElement, note: { kind: ObservationKind; ic
   details.hidden = !recorded;
   if (!recorded) details.open = false;
   const stem = (import.meta.env?.BASE_URL ?? '/') + 'art/observations/' + plate.slug;
-  const fallback = stem + '.svg';
-  const url = plate.format === 'svg' ? fallback : stem + '.webp';
+  const fallback = stem + '.' + (plate.fallbackFormat ?? 'svg');
+  const url = stem + '.webp';
   const [thumbnail, full] = details.querySelectorAll<HTMLImageElement>('img');
   full.alt = plate.alt;
   for (const image of [thumbnail, full]) {
@@ -126,7 +126,7 @@ export function renderPlate(card: HTMLElement, note: { kind: ObservationKind; ic
       if (image.hasAttribute('src')) image.removeAttribute('src');
     } else if (![url, fallback].includes(image.getAttribute('src') ?? '')) {
       image.onerror = () => {
-        if (url !== fallback && image.getAttribute('src') === url) image.src = fallback;
+        if (image.getAttribute('src') === url) image.src = fallback;
       };
       image.src = url;
     }

@@ -84,15 +84,15 @@ export const MEMORY_CHAPTERS: readonly MemoryChapter[] = [
   {
     id: 'under-the-sun', group: '手札番外', title: '日間篇《光打開第一頁》',
     scenes: [
-      ['note:fern_scroll', '完成日間的蕨芽手札：古木相鄰泉眼與生態小屋', 'observations/fern-scroll.svg'],
-      ['note:sun_dial', '完成日間的屋影手札：生態小屋兩側各有泉眼', 'observations/sun-dial.svg']
+      ['note:fern_scroll', '完成日間的蕨芽手札：古木相鄰泉眼與生態小屋', 'observations/fern-scroll.jpg'],
+      ['note:sun_dial', '完成日間的屋影手札：生態小屋兩側各有泉眼', 'observations/sun-dial.jpg']
     ],
     story: '葉尖先展開，屋影才慢慢移過去。瓶中的早晨就這樣不聲不響地開始。'
   },
   {
     id: 'morning-silver', group: '手札番外', title: '晨霧篇《銀露的寄件人》',
     scenes: [
-      ['note:reed_pearls', '在霧靄晨曦讓泉眼兩側各有一棵古木', 'observations/reed-pearls.svg'],
+      ['note:reed_pearls', '在霧靄晨曦讓泉眼兩側各有一棵古木', 'observations/reed-pearls.jpg'],
       ['note:moss_snail', '在蘑菇叢與泉眼旁遇見苔帽小蝸', 'observations/moss-snail.webp']
     ],
     story: '是樹枝把露水掛得這麼整齊，還是蝸牛昨夜畫錯了線？再晚一點來，信就會被太陽收走。'
@@ -100,23 +100,23 @@ export const MEMORY_CHAPTERS: readonly MemoryChapter[] = [
   {
     id: 'one-cap-two-weathers', group: '手札番外', title: '蘑菇篇《借一把傘》',
     scenes: [
-      ['note:spore_parasol', '霧靄晨曦時，讓發光蘑菇貼著古木與生態小屋', 'observations/spore-parasol.svg'],
-      ['note:rain_cups', '雨夜時，讓泉眼同時貼著發光蘑菇和暖燈', 'observations/rain-cups.svg']
+      ['note:spore_parasol', '霧靄晨曦時，讓發光蘑菇貼著古木與生態小屋', 'observations/spore-parasol.jpg'],
+      ['note:rain_cups', '雨夜時，讓泉眼同時貼著發光蘑菇和暖燈', 'observations/rain-cups.jpg']
     ],
     story: '薄霧用菇傘托住孢子，雨夜則借它接水。直到停雨，誰也沒想起要把傘收起來。'
   },
   {
     id: 'nightshift', group: '手札番外', title: '暮色篇《接手天色》',
     scenes: [
-      ['note:ember_seed', '暮色黃昏讓生態小屋貼著古木與暖燈', 'observations/ember-seed.svg'],
-      ['note:lantern_bridge', '暮色黃昏讓古木兩側各有一盞暖燈', 'observations/lantern-bridge.svg']
+      ['note:ember_seed', '暮色黃昏讓生態小屋貼著古木與暖燈', 'observations/ember-seed.jpg'],
+      ['note:lantern_bridge', '暮色黃昏讓古木兩側各有一盞暖燈', 'observations/lantern-bridge.jpg']
     ],
     story: '最後一點夕陽落到屋邊；樹兩側的人依序點燈，把黃昏留得稍微久一點。'
   },
   {
     id: 'eave-concert', group: '手札番外', title: '暖簷篇《讓雨先唱》',
     scenes: [
-      ['note:rain_eave', '雨夜讓生態小屋貼著泉眼與暖燈', 'observations/rain-eave.svg'],
+      ['note:rain_eave', '雨夜讓生態小屋貼著泉眼與暖燈', 'observations/rain-eave.jpg'],
       ['note:frog', '雨夜在古樹與泉眼旁看雨蛙', 'observations/rain-frog.webp']
     ],
     story: '水沿簷口滴了三聲，泉邊才回一聲。住得近一點，就有一整夜的曲目可聽。'
@@ -124,7 +124,7 @@ export const MEMORY_CHAPTERS: readonly MemoryChapter[] = [
   {
     id: 'door-visitor', group: '手札番外', title: '樹洞篇《不敲門的訪客》',
     scenes: [
-      ['note:night_insect', '星夜讓古木樹洞屋貼著發光蘑菇與暖燈', 'observations/night-insect.svg'],
+      ['note:night_insect', '星夜讓古木樹洞屋貼著發光蘑菇與暖燈', 'observations/night-insect.jpg'],
       ['note:moonshadow_home', '雨夜讓月影貓沿著空地走回樹洞屋', 'observations/moonshadow-home.webp']
     ],
     story: '小蟲不敲門，只繞著暖光飛一圈。屋裡的窗亮了又暗，貓已經睡了。'
@@ -132,8 +132,8 @@ export const MEMORY_CHAPTERS: readonly MemoryChapter[] = [
   {
     id: 'sky-windows', group: '手札番外', title: '星夜篇《窗內外的天色》',
     scenes: [
-      ['note:star_windows', '星夜讓暖燈兩側各有一座生態小屋', 'observations/star-windows.svg'],
-      ['note:aurora_halo', '極光夜空讓泉眼貼著古木、暖燈和生態小屋', 'observations/aurora-halo.svg']
+      ['note:star_windows', '星夜讓暖燈兩側各有一座生態小屋', 'observations/star-windows.jpg'],
+      ['note:aurora_halo', '極光夜空讓泉眼貼著古木、暖燈和生態小屋', 'observations/aurora-halo.jpg']
     ],
     story: '兩扇窗從裡面照亮瓶子，泉眼卻從外頭收進一圈極光。這天晚上，沒人捨得拉窗簾。'
   },
@@ -188,7 +188,7 @@ export const MEMORY_CHAPTERS: readonly MemoryChapter[] = [
   {
     id: 'reed-holiday', group: '潮岸往返', title: '蘆岸白鷺《從露水走到海邊》',
     scenes: [
-      ['note:reed_pearls', '在一般瓶的霧靄晨曦，讓泉眼兩側各有古木', 'observations/reed-pearls.svg'],
+      ['note:reed_pearls', '在一般瓶的霧靄晨曦，讓泉眼兩側各有古木', 'observations/reed-pearls.jpg'],
       ['tide:egret', '在潮汐圖鑑觀察蘆岸白鷺', 'tidal-discoveries/egret.webp']
     ],
     story: '露珠黏在樹下，潮滴懸在蘆葉。對白鷺而言，瓶和瓶之間只差幾步。'
