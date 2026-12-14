@@ -980,3 +980,10 @@
 .bg-extra-memories p { margin: 5px 0; font-size: 13px; }
 .bg-extra-memories img:not([hidden]) { display: block; width: min(100%, 260px); margin: 9px auto; height: auto; border-radius: 6px; }
 .bg-extra-memories button:not([hidden]) { min-height: 44px; }
+
+.bg-be-rate-help {
+  color: inherit; font: inherit; font-size: 0.72rem; border: 0; background: none;
+  border-radius: 0.35rem; padding: 4px 2px; cursor: pointer; text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.bg-be-rate-help:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

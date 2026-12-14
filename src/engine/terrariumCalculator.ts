@@ -165,6 +165,19 @@ export function calculateEnvironmentStats(
   return total;
 }
 
+/**
+ * Apply diminishing marginal returns to production, never to the saved balance.
+ * The first band stays at full value, and every extra point still adds income.
+ * Apply once after the existing habitat and collection bonuses so neither
+ * online nor offline gains can compound separately beyond these bands.
+ */
+export function applyBeProductionCurve(rawBePerMinute: number): number {
+  const starterBand = Math.min(rawBePerMinute, 150);
+  const growingBand = Math.min(Math.max(0, rawBePerMinute - 150), 450);
+  const matureBand = Math.max(0, rawBePerMinute - 600);
+  return starterBand + growingBand * 0.45 + matureBand * 0.08;
+}
+
 export function calculateBePerMinute(
   tiles: PlacedTile[],
   envStats: EnvironmentStats,
@@ -220,7 +233,7 @@ export function calculateBePerMinute(
   );
 
   const finalRate = totalTileBePerMin * (1 + harmonyBonus) * (1 + modifiers.globalBeRateBonus);
-  return Number(finalRate.toFixed(2));
+  return Number(applyBeProductionCurve(finalRate).toFixed(2));
 }
 
 export function calculateOfflineReward(params: {

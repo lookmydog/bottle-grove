@@ -1,7 +1,7 @@
 import { exportSaveToBase64, MAX_BACKUP_CHARS, summarizeSaveBackup, verifySaveBackup, type GameSaveData } from '@/storage/saveStorage';
 
 export const SAVE_BACKUP_MARKUP = `
-  <p class="bg-backup-help">備份兩瓶、卡片、手札和照片。換手機或移除主畫面圖示前，請先存到「檔案」。</p>
+  <p class="bg-backup-help">備份瓶景、卡片、手札、照片及節氣收藏。換手機或移除主畫面圖示前，請先存到「檔案」。</p>
   <div class="bg-backup-actions">
     <button type="button" class="bg-btn-primary" data-ref="shareBackup" hidden>分享／儲存到檔案</button>
     <button type="button" class="bg-album-tab" data-ref="downloadBackup">下載備份檔</button>
@@ -114,7 +114,9 @@ export function bindSaveBackup(
       const s = summarizeSaveBackup(validated);
       const time = new Date(s.savedAt).toLocaleString('zh-TW');
       const second = s.secondTiles === null ? '未開啟' : `${s.secondTiles} 座設施`;
-      details.textContent = `${time} · ${s.balance.toLocaleString('zh-TW')} BE｜原始瓶 ${s.originalTiles} 座設施 · 第二瓶 ${second}｜記憶卡 ${s.cards} · 奇遇明信片 ${s.postcards} · 瓶景明信片 ${s.photos}`;
+      const tidal = s.tidalTiles === undefined ? '' : ` · 潮汐瓶 ${s.tidalTiles} 件造景、${s.tidalDiscoveries ?? 0} 項發現`;
+      const seasonal = s.seasonalFrames === undefined ? '' : ` · 節氣外框 ${s.seasonalFrames}/24`;
+      details.textContent = `${time} · ${s.balance.toLocaleString('zh-TW')} BE｜原始瓶 ${s.originalTiles} 座設施 · 第二瓶 ${second}${tidal}｜記憶卡 ${s.cards}${seasonal} · 奇遇明信片 ${s.postcards} · 瓶景明信片 ${s.photos}`;
       verifyStatus.textContent = '已驗證，尚未套用。';
       summary.hidden = false;
     } catch (err) {
@@ -148,7 +150,7 @@ export function bindSaveBackup(
     }
   });
   restoreButton.addEventListener('click', async () => {
-    if (!validated || restoring || !window.confirm('這份備份會取代目前兩瓶的進度及收藏。確定還原？')) return;
+    if (!validated || restoring || !window.confirm('這份備份會取代目前的瓶景進度及收藏。確定還原？')) return;
     restoring = true;
     for (const control of [restoreButton, pasted, file, checkButton]) control.disabled = true;
     try {

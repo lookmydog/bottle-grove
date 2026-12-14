@@ -3,9 +3,19 @@ type Slot = 'base' | 'frame';
 interface Item { id: string; label: string; cost: number }
 interface Ornament extends Item { icon: string; seasonal?: true; crafted?: true }
 export interface SceneCard { id: string; bottle: DecorBottle; bottleName: string; takenAt: number; image: string }
-export interface BottleStyling { base: string; frame: string; ornaments: { id: string; x: number; y: number }[]; featuredCardId?: string }
+export const FACILITY_SKINS = [
+  { id: 'celadon_moon_pool', facility: 'spring', label: '青瓷月池', cost: 18000, icon: '🏺', detail: '泉眼外觀；雨夜浮出青白釉面倒影。' },
+  { id: 'firefly_paper_lantern', facility: 'lantern', label: '螢火紙燈', cost: 20000, icon: '🏮', detail: '暖燈外觀；夜色裡看得見紙罩與細小螢光。' },
+  { id: 'birch_dusk_bough', facility: 'ancient_tree', label: '白樺暮枝', cost: 24000, icon: '🌿', detail: '古木外觀；黃昏將白樺樹冠染成琥珀色。' }
+] as const;
+export type FacilitySkinId = (typeof FACILITY_SKINS)[number]['id'];
+export type FacilitySkinSlot = (typeof FACILITY_SKINS)[number]['facility'];
+export type FacilitySkinStyle = Partial<Record<FacilitySkinSlot, FacilitySkinId>>;
+
+export interface BottleStyling { facilitySkins?: FacilitySkinStyle; base: string; frame: string; ornaments: { id: string; x: number; y: number }[]; featuredCardId?: string }
 export interface BottleDecor {
   owned: Record<Slot, string[]>;
+  ownedFacilitySkins?: FacilitySkinId[];
   bottles: Partial<Record<DecorBottle, BottleStyling>>;
   cards: SceneCard[];
 }
@@ -43,6 +53,7 @@ export const MAX_SCENE_CARDS = 6;
 
 export type DecorAction =
   | { type: 'style'; slot: Slot; id: string }
+  | { type: 'facilitySkin'; facility: FacilitySkinSlot; id: FacilitySkinId | null }
   | { type: 'place'; id: string; x: number; y: number }
   | { type: 'remove'; x: number; y: number }
   | { type: 'print'; card: SceneCard }
@@ -86,6 +97,8 @@ export function normalizeDecor(raw: unknown): BottleDecor | undefined {
     if (card && !cards.some(c => c.id === card.id)) cards.push(card);
     if (cards.length === MAX_SCENE_CARDS) break;
   }
+  const skinIds = new Set(list(src.ownedFacilitySkins));
+  const ownedFacilitySkins = FACILITY_SKINS.filter(skin => skinIds.has(skin.id)).map(skin => skin.id);
   const scenery: BottleDecor['bottles'] = {};
   for (const bottle of bottles) {
     const value = obj(src.bottles)[bottle];
@@ -102,9 +115,16 @@ export function normalizeDecor(raw: unknown): BottleDecor | undefined {
       if (style.ornaments.length === 64) break;
     }
     if (cards.some(c => c.id === rawStyle.featuredCardId && c.bottle === bottle)) style.featuredCardId = rawStyle.featuredCardId as string;
+    const facilitySkins: FacilitySkinStyle = {};
+    for (const skin of FACILITY_SKINS) {
+      if (ownedFacilitySkins.includes(skin.id) && obj(rawStyle.facilitySkins)[skin.facility] === skin.id) {
+        facilitySkins[skin.facility] = skin.id;
+      }
+    }
+    if (Object.keys(facilitySkins).length) style.facilitySkins = facilitySkins;
     scenery[bottle] = style;
   }
-  return { owned, bottles: scenery, cards };
+  return { owned, bottles: scenery, cards, ...(ownedFacilitySkins.length ? { ownedFacilitySkins } : {}) };
 }
 
 type Result = { ok: true; decor: BottleDecor; balance: number } | { ok: false; reason: string };
@@ -124,6 +144,23 @@ export function applyDecorAction(current: BottleDecor | undefined, bottle: Decor
         decor.owned[action.slot].push(item.id);
       }
       style[action.slot] = item.id;
+      break;
+    }
+    case 'facilitySkin': {
+      const skin = FACILITY_SKINS.find(item => item.facility === action.facility);
+      if (!skin || (action.id !== null && action.id !== skin.id)) return fail('找不到這件設施外觀。');
+      const equipped = { ...style.facilitySkins };
+      if (action.id === null) delete equipped[skin.facility];
+      else {
+        decor.ownedFacilitySkins ??= [];
+        if (!decor.ownedFacilitySkins.includes(skin.id)) {
+          cost = skin.cost;
+          decor.ownedFacilitySkins.push(skin.id);
+        }
+        equipped[skin.facility] = skin.id;
+      }
+      if (Object.keys(equipped).length) style.facilitySkins = equipped;
+      else delete style.facilitySkins;
       break;
     }
     case 'place': {

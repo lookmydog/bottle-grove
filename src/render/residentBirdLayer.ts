@@ -26,6 +26,7 @@ export class ResidentBirdLayer extends Container {
   private flight = 0;
   private facing = 1;
   private highlight = 0;
+  private invitationDone = false;
 
   constructor() {
     super();
@@ -56,12 +57,14 @@ export class ResidentBirdLayer extends Container {
     this.visible = false;
     this.routine = undefined;
     this.highlight = 0;
+    this.invitationDone = false;
   }
 
   setScene(routine: BirdRoutine | undefined, project: Project): void {
     if (routine?.key === this.routine?.key) return;
     if (!routine) return this.clear();
-    const continuing = this.visible;
+    const continuing = this.visible && !routine.invitation;
+    this.invitationDone = false;
     this.routine = routine;
     const center = project(routine.home.x, routine.home.y);
     const nest = { x: center.x + 7, y: center.y - (routine.rim ? 4 : 25) };
@@ -79,6 +82,10 @@ export class ResidentBirdLayer extends Container {
     this.advance(0);
   }
 
+  get isInvited(): boolean { return this.routine?.invitation === true; }
+
+  get completedInvitation(): boolean { return this.isInvited && this.invitationDone; }
+
   get isPresent(): boolean { return this.visible && Boolean(this.routine); }
 
   get globalBirdPoint(): Point | undefined { return this.isPresent ? this.bird.getGlobalPosition() : undefined; }
@@ -87,7 +94,7 @@ export class ResidentBirdLayer extends Container {
 
   isPhotoReady(activity: BirdPhotoActivity): boolean {
     const stop = this.stops[this.step];
-    return this.isPresent && stop?.activity === activity && isBirdPhotoMoment(activity, this.flight, this.age);
+    return this.isPresent && !this.isInvited && stop?.activity === activity && isBirdPhotoMoment(activity, this.flight, this.age);
   }
 
   mark(): Point | undefined {
@@ -106,7 +113,7 @@ export class ResidentBirdLayer extends Container {
   }
 
   advance(dt: number): void {
-    if (!this.routine || !this.stops.length) return;
+    if (!this.routine || !this.stops.length || this.invitationDone) return;
     const tick = Math.min(55, Math.max(0, dt));
     this.clock += tick;
     this.age += tick;
@@ -151,6 +158,10 @@ export class ResidentBirdLayer extends Container {
     this.pin.position.set(this.bird.x, this.bird.y - 2 + Math.sin(this.clock / 190) * 2);
 
     if (pose >= current.ms && this.stops.length > 1) {
+      if (this.isInvited && this.step === this.stops.length - 1) {
+        this.invitationDone = true;
+        return;
+      }
       this.step = (this.step + 1) % this.stops.length;
       this.prepare();
     }

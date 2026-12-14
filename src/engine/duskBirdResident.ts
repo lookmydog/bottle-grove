@@ -15,7 +15,7 @@ export function isBirdPhotoMoment(activity: BirdActivity, flightMs: number, ageM
 }
 
 export type BirdStop = { activity: BirdActivity; at: BirdPoint; ms: number };
-export type BirdRoutine = { key: string; home: BirdPoint; rim: boolean; stops: BirdStop[] };
+export type BirdRoutine = { key: string; home: BirdPoint; rim: boolean; stops: BirdStop[]; invitation?: true };
 
 const record = (x: unknown): x is Record<string, unknown> => Boolean(x && typeof x === 'object' && !Array.isArray(x));
 const point = ({ x, y }: BirdPoint) => ({ x, y });

@@ -1,7 +1,11 @@
+import { buyTidalBottle, collectTidalDiscovery, editTidalBottle, type TidalDiscoveryId, type TidalEdit } from '@/engine/tidalBottle';
+import { TidalBottlePanel } from '@/ui/tidalBottle';
+import { applySeasonalPurchase, type SeasonalAction } from '@/engine/seasonalCollection';
 import { extraMemoryProgress, recordExtraPhoto, setDeerMemoryInBottle } from '@/engine/extraMemories';
 import { makeWaterDesign, planWaterDesign, storeWaterDesign, WATER_STYLES,
   type WaterDesign, type WaterDraft, type WaterStyle } from '@/engine/waterDesign';
-import { birdPhotoTitles, planResidentBird, type BirdPhotoActivity, type DuskBirdResident } from '@/engine/duskBirdResident';
+import { birdPhotoTitles, planResidentBird, type BirdPhotoActivity, type BirdRoutine, type DuskBirdResident } from '@/engine/duskBirdResident';
+import { BIRD_INVITATIONS, buyBirdInvitation, type BirdInviteChoice } from '@/engine/birdInvitations';
 import type { FestivalAction, FestivalPoint } from '@/engine/mistFestival';
 import { applyCommissionAction, commissionIds, COMMISSIONS, planCommission,
   type CommissionId, type CommissionPlan } from '@/engine/gardenCommission';
@@ -102,6 +106,7 @@ async function bootstrap() {
   let decorTool: DecorTool = null;
   let pendingMoonlitSpring = false;
   let pendingBird: DuskBirdResident | undefined;
+  let birdInvitation: BirdRoutine | undefined;
   let birdPhotoRequest: { activity: BirdPhotoActivity; routineKey: string } | undefined;
   let homecomingArmed = false;
   let layoutMode: 'inspect' | 'build' | null = null;
@@ -209,6 +214,7 @@ async function bootstrap() {
 
   const resetBottleView = (restoring = false) => {
     birdPhotoRequest = undefined;
+    birdInvitation = undefined;
     setLayoutMode(null);
     stopFestival();
     setHomecomingArmed(false);
@@ -229,14 +235,14 @@ async function bootstrap() {
   const refreshWorkshop = (render: boolean) => workshop.update({
     bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
     festival: save.mistFestival, commissions: save.gardenCommissions, ambience: save.ambience, waterDesignbook: save.waterDesignbook,
-    tiles: save.tiles, hasSecond: Boolean(save.bottlePair)
+    tiles: save.tiles, hasSecond: Boolean(save.bottlePair), resident: pendingBird ?? save.duskBirdResident
   }, render);
 
   const updateResidentBird = () => {
     const resident = pendingBird ?? save.duskBirdResident;
     const routine = planResidentBird(resident, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
     if (birdPhotoRequest && birdPhotoRequest.routineKey !== routine?.key) birdPhotoRequest = undefined;
-    grid.setResidentBird(Boolean(resident), routine);
+    grid.setResidentBird(Boolean(resident), birdInvitation ?? routine);
   };
 
   const refreshAll = () => {
@@ -275,6 +281,32 @@ async function bootstrap() {
       canUndo: undoStack.length > 0
     });
   };
+
+  const playBirdInvitation = exclusive(async (choice: BirdInviteChoice) => {
+    if (birdInvitation || document.hidden) return false;
+    const snapshot = backupSnapshot();
+    const result = buyBirdInvitation(snapshot.duskBirdResident, activeBottleId(snapshot), snapshot.tiles, snapshot.resources.bioEssence, choice);
+    if (!result) return false;
+    try {
+      save = await saveGameToIndexedDB({ ...snapshot, lastActiveAt: Date.now(), resources: { ...snapshot.resources, bioEssence: result.balance } });
+    } catch {
+      return false;
+    }
+    birdPhotoRequest = undefined;
+    stopFestival();
+    workshop.cancelTool();
+    setHomecomingArmed(false);
+    setLayoutMode(null);
+    pendingMoveSource = null;
+    grid.setPreviewPlacement(null);
+    hud.setInspectedTile(null);
+    hud.closeDrawerForScene();
+    birdInvitation = result.routine;
+    refreshAll();
+    grid.focusBirdInvitation(choice.destination);
+    hud.showToast('🐦 ' + BIRD_INVITATIONS[choice.activity].name + '，拾光雀出發了。');
+    return true;
+  });
 
   const switchActiveBottle = exclusive(async (target: BottleId) => {
     const next = switchBottle(save, target);
@@ -454,6 +486,34 @@ async function bootstrap() {
     refreshAll();
   });
 
+  const tidalPanel = new TidalBottlePanel({
+    read: () => ({ bottle: save.tidalBottle, balance: save.resources.bioEssence, canPurchase: Boolean(save.bottlePair) }),
+    buy: exclusive(async () => {
+      if (!save.bottlePair) return false;
+      const result = buyTidalBottle(save.tidalBottle, save.resources.bioEssence);
+      if (!result) return false;
+      save = await saveGameToIndexedDB({
+        ...save, resources: { ...save.resources, bioEssence: result.balance }, tidalBottle: result.bottle,
+      }, Date.now(), false);
+      refreshAll();
+      sound.playUnlockFanfare();
+      return true;
+    }),
+    collect: exclusive(async (id: TidalDiscoveryId) => {
+      const tidalBottle = collectTidalDiscovery(save.tidalBottle, id);
+      if (!tidalBottle) return false;
+      save = await saveGameToIndexedDB({ ...save, tidalBottle }, Date.now(), false);
+      return true;
+    }),
+    edit: exclusive(async (action: TidalEdit) => {
+      if (!save.tidalBottle) return false;
+      const tidalBottle = editTidalBottle(save.tidalBottle, action);
+      if (tidalBottle === save.tidalBottle) return true;
+      save = await saveGameToIndexedDB({ ...save, tidalBottle }, Date.now(), false);
+      return true;
+    }),
+  });
+
   hud = new BottleGroveHud(
     container,
     {
@@ -474,6 +534,18 @@ async function bootstrap() {
       }),
       onToggleSound: () => sound.toggleEnabled(),
       onFindBird: () => grid.findResidentBird(),
+      onSeasonalAction: exclusive(async (action: SeasonalAction) => {
+        const snapshot = backupSnapshot();
+        const result = applySeasonalPurchase(snapshot.seasonalCollection, snapshot.resources.bioEssence, action);
+        if (!result) return null;
+        save = await saveGameToIndexedDB({
+          ...snapshot,
+          seasonalCollection: result.seasonalCollection,
+          resources: { ...snapshot.resources, bioEssence: result.balance }
+        });
+        refreshAll();
+        return result;
+      }),
       onToggleDeerMemory: exclusive(async () => {
         const bottle = activeBottleId(save);
         const snapshot = backupSnapshot();
@@ -486,6 +558,10 @@ async function bootstrap() {
         hud.showToast(equipped ? '露珠鹿已入瓶，不占原本卡位。' : '已收回露珠鹿番外卡。');
       }),
       onArmBirdPhoto: (activity) => {
+        if (birdInvitation) {
+          hud.showToast('等這次邀請結束，再拍拾光雀的自然活動。');
+          return;
+        }
         const routine = planResidentBird(save.duskBirdResident, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
         if (!routine?.stops.some(stop => stop.activity === activity)) {
           hud.showToast('這瓶目前沒有這個活動，可先調整氛圍或設施。');
@@ -520,6 +596,7 @@ async function bootstrap() {
         sound.playUnlockFanfare();
       }),
       onSwitchBottle: async (target) => { await switchActiveBottle(target); },
+      onOpenTidalBottle: () => { if (!pendingOffline) tidalPanel.open(); },
       onUpgradeCard: exclusive(async (cardId) => {
         const result = upgradeCardStar(save, cardId);
         if (!result.ok) return;
@@ -815,6 +892,7 @@ async function bootstrap() {
       if (design) previewSavedWaterDesign(design);
     },
     saveWaterDesign: saveWaterDraft,
+    playBirdInvitation,
     stopFestivalPreview: stopFestival,
     replayFestival: (id) => {
       const setting = commissionSave(id)?.bottles[activeBottleId(save)];
@@ -859,6 +937,10 @@ async function bootstrap() {
   let tickCounter = 0;
   window.setInterval(exclusive(async () => {
     const now = Date.now();
+    if (birdInvitation && grid.isResidentBirdInvitationDone()) {
+      birdInvitation = undefined;
+      updateResidentBird();
+    }
     const modifiers = aggregateCardAndAlbumModifiers(save.cards);
     const envStats = calculateEnvironmentStats(save.tiles, modifiers);
     const postcardBonus = getPostcardBonusBePerMin(save);

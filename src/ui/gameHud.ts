@@ -1,3 +1,5 @@
+import type { SeasonalAction, SolarTermFrameId } from '@/engine/seasonalCollection';
+import { SeasonalCollectionPanel, SEASONAL_COLLECTION_MARKUP } from '@/ui/seasonalCollectionPanel';
 import { extraMemoryProgress } from '@/engine/extraMemories';
 import { birdPhotoTitles, birdRoutineText, planResidentBird, type BirdPhotoActivity } from '@/engine/duskBirdResident';
 import {
@@ -47,12 +49,14 @@ export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
   onFindBird: () => void;
+  onSeasonalAction: (action: SeasonalAction) => Promise<{ frame?: SolarTermFrameId } | null | undefined>;
   onToggleDeerMemory: () => Promise<void> | void;
   onArmBirdPhoto: (activity: BirdPhotoActivity) => void;
   onPlayUiTap?: () => void;
   onCollectNextVisitor: () => void;
   onBuyBottle: () => Promise<void>;
   onSwitchBottle: (target: BottleId) => Promise<void>;
+  onOpenTidalBottle?: () => void;
   onToggleResonanceCard: (id: ResonanceCard) => Promise<void>;
   onUpgradeCard: (id: string) => Promise<void>;
   onBackupSnapshot: () => GameSaveData;
@@ -125,6 +129,7 @@ export class BottleGroveHud {
   private resonanceSectionEl!: HTMLElement;
   private backupSectionEl!: HTMLElement;
   private readonly journey: BottleJourneyPanel;
+  private readonly seasonalCollection: SeasonalCollectionPanel;
   private homecomingArmed = false;
 
   private modalBackdropEl!: HTMLElement;
@@ -159,6 +164,7 @@ export class BottleGroveHud {
     container.appendChild(this.rootEl);
 
     this.bindElements();
+    this.seasonalCollection = new SeasonalCollectionPanel(this.rootEl, callbacks.onSeasonalAction);
     this.journey = new BottleJourneyPanel(this.rootEl, TERRARIUM_CONFIG.gridSize, {
       dismiss: () => void this.callbacks.onDismissFirstDiscovery(),
       spring: () => this.callbacks.onSelectBuildFacility('spring'),
@@ -191,7 +197,8 @@ export class BottleGroveHud {
   }
 
   public isWatchingBottle(): boolean {
-    return this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden');
+    return this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden') &&
+      document.querySelector('.bg-tidal-panel[open]') === null;
   }
 
   private buildTemplate(): string {
@@ -228,7 +235,7 @@ export class BottleGroveHud {
         <div class="bg-resource-row">
           <div class="bg-be-pill">
             <span class="bg-be-value" data-ref="beValue">0</span>
-            <span class="bg-be-rate" data-ref="beRate">+0.00 / 分</span>
+            <button type="button" class="bg-be-rate bg-be-rate-help" data-ref="beRate" aria-label="查看 BE 每分鐘產量說明">+0.00 / 分</button>
           </div>
           <div class="bg-top-controls">
             <button type="button" class="bg-sound-btn" data-ref="soundBtn" aria-label="切換音樂音效">🔊</button>
@@ -259,6 +266,7 @@ export class BottleGroveHud {
           <button type="button" class="bg-bottle-btn" data-ref="originalBottle" aria-pressed="true">原始瓶</button>
           <button type="button" class="bg-bottle-btn" data-ref="secondBottle" aria-pressed="false" hidden>第二瓶</button>
           <button type="button" class="bg-bottle-btn bg-bottle-buy" data-ref="buyBottle">＋ 買空瓶 · ${SECOND_BOTTLE_PRICE.toLocaleString()} BE</button>
+          <button type="button" class="bg-bottle-btn" data-ref="tidalBottle" aria-haspopup="dialog">潮汐瓶</button>
           <span class="bg-empty-bottle-hint" data-ref="emptyBottleHint" hidden>選設施，點空格開始</span>
           <button type="button" class="bg-bottle-btn bg-visitor-collect" data-ref="collectVisitor" hidden></button>
         </div>
@@ -321,6 +329,7 @@ export class BottleGroveHud {
                   <button type="button" class="bg-album-tab" hidden data-ref="extraEquipDeer">露珠鹿入瓶</button>
                 </article>
               </details>
+              ${SEASONAL_COLLECTION_MARKUP}
               <div class="bg-card-list" data-ref="cardList"></div>
             </div>
             <div class="bg-card-list" data-ref="postcardsSection" style="display:none"></div>
@@ -412,6 +421,7 @@ export class BottleGroveHud {
     this.collectVisitorBtn = q<HTMLButtonElement>('collectVisitor');
     this.beValueEl = q('beValue');
     this.beRateEl = q('beRate');
+    this.beRateEl.addEventListener('click', () => this.showToast('前 150 BE／分全額，超過後分段遞減。線上、離線共用，已存 BE 不變。'));
     this.soundBtnEl = q<HTMLButtonElement>('soundBtn');
     this.ambienceSelectEl = q<HTMLSelectElement>('ambienceSelect');
     this.statVerdureEl = q('statVerdure');
@@ -489,6 +499,7 @@ export class BottleGroveHud {
       }
     });
     this.collectVisitorBtn.addEventListener('click', () => this.callbacks.onCollectNextVisitor());
+    this.rootEl.querySelector('[data-ref="tidalBottle"]')?.addEventListener('click', () => this.callbacks.onOpenTidalBottle?.());
     this.originalBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('original'));
     this.secondBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('second'));
     this.buyBottleBtn.addEventListener('click', () => {
@@ -863,7 +874,10 @@ export class BottleGroveHud {
       return;
     }
 
-    if (!isPostcards) this.renderExtraMemories(save);
+    if (!isPostcards) {
+      this.renderExtraMemories(save);
+      this.seasonalCollection.update(save.seasonalCollection, save.resources.bioEssence);
+    }
     const nextSignature = isPostcards
       ? `postcards:${JSON.stringify((save as SaveWithPostcards).unlockedPostcardIds ?? [])}:${JSON.stringify((save as SaveWithPostcards).postcardCounts ?? {})}`
       : this.buildAlbumSignature(save, this.activeAlbumId);
@@ -1147,7 +1161,7 @@ export class BottleGroveHud {
     this.modalRewardLabelEl.textContent = '獲得生態精華（BE）';
     this.modalDetailEl.textContent =
       `離開 ${result.elapsedMinutes} 分鐘（有效結算 ${result.effectiveMinutes} 分鐘，上限 ${result.maxOfflineHours} 小時），` +
-      `平均產出 ${result.bePerMinute.toFixed(2)} BE/分，離線效率 ${Math.round(result.offlineEfficiency * 100)}%。`;
+      `有效產出 ${result.bePerMinute.toFixed(2)} BE/分，離線效率 ${Math.round(result.offlineEfficiency * 100)}%。`;
     this.modalRewardEl.textContent = `+${result.rewardBe.toLocaleString()} BE`;
     this.modalBackdropEl.classList.remove('is-hidden');
   }
