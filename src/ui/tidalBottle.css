@@ -112,3 +112,24 @@
 .bg-tidal-postcard small, .bg-tidal-clue small { color:#bbd7c8; }
 .bg-tidal-postcard h3 { margin:.2rem 0; font-size:1.15rem; }
 .bg-tidal-postcard p, .bg-tidal-clue p { margin:.3rem 0; line-height:1.55; font-size:.9rem; }
+
+.bg-tidal-water-controls { display: flex; flex-wrap: wrap; gap: .38rem; margin: 0 0 .45rem; }
+.bg-tidal-water-controls button { min-height: 38px; font-size: .8rem; }
+.bg-tidal-water-status { margin: 0 0 .45rem; color: #cbe6df; font-size: .76rem; line-height: 1.4; }
+.bg-tidal-surface {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  opacity: var(--bg-tidal-wave-alpha, 0);
+}
+.bg-tidal-cell:not(.is-wet) .bg-tidal-surface { inset: 42% 12% 13%; border-radius: 50%; }
+.bg-tidal-surface::before {
+  content: ''; position: absolute; inset: -25%;
+  background: repeating-linear-gradient(162deg, transparent 0 7px, #bce9e773 8px, #e6fff8ae 9px, transparent 11px 19px);
+  transform: translate(var(--bg-tidal-wave-x, 0px), var(--bg-tidal-wave-y, 0px));
+}
+.bg-tidal-cell:nth-child(3n + 1) .bg-tidal-surface::before { background-position: 8px 1px; }
+.bg-tidal-cell:nth-child(3n + 2) .bg-tidal-surface::before { background-position: -4px 3px; }
+.bg-tidal-reflection { transform: translate(var(--bg-tidal-wave-x, 0px), var(--bg-tidal-wave-y, 0px)); }
+@media (prefers-reduced-motion: reduce) {
+  .bg-tidal-surface { opacity: calc(.33 * var(--bg-tidal-wave-alpha, 0)); }
+  .bg-tidal-surface::before, .bg-tidal-reflection { transform: none; }
+}

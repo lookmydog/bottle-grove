@@ -2,6 +2,7 @@ import {
   collectTidalDiscovery, createTidalBottle, TIDAL_DISCOVERIES, tidalSightings, tideCovers, tidalEffects, TIDAL_BOTTLE_COST, TIDAL_OBJECTS, TIDAL_SIZE,
   type TidalBottle, type TidalDiscoveryId, type TidalEdit, type TidalObject, type TidalPoint, type Tide,
 } from '@/engine/tidalBottle';
+import { TidalWaterControl } from '@/ui/tidalWaterControl';
 import './tidalBottle.css';
 
 type Tool = 'move' | 'remove' | TidalObject;
@@ -33,6 +34,7 @@ const eq = (a: TidalPoint | undefined, b: TidalPoint) => a?.x === b.x && a.y ===
 
 export class TidalBottlePanel {
   private readonly el = document.createElement('dialog');
+  private readonly water = new TidalWaterControl(this.el);
   private previewTide: Tide = 'low';
   private tool: Tool = 'move';
   private selected?: TidalPoint;
@@ -46,7 +48,10 @@ export class TidalBottlePanel {
     this.el.className = 'bg-tidal-panel';
     this.el.setAttribute('aria-label', '潮汐瓶');
     this.el.addEventListener('click', e => { void this.click(e); });
-    this.el.addEventListener('close', () => this.opener?.focus());
+    this.el.addEventListener('close', () => {
+      this.water.leave();
+      this.opener?.focus();
+    });
     document.body.append(this.el);
   }
 
@@ -61,6 +66,7 @@ export class TidalBottlePanel {
     this.notice = '';
     this.render();
     this.el.showModal();
+    this.water.enter();
     this.el.querySelector<HTMLElement>('[data-command="close"]')?.focus();
   }
 
@@ -98,6 +104,7 @@ export class TidalBottlePanel {
           useFallback();
         }
       }
+      this.water.setGarden(false);
       if (focusSelector) this.el.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
       return;
     }
@@ -116,6 +123,7 @@ export class TidalBottlePanel {
         (reflection ? ' data-reflection="true"' : '') +
         (resident ? ' data-resident="' + resident + '"' : '') +
         (!bottle || this.busy ? ' disabled' : '') + '>' + (tile ? svg(tile.kind, 'bg-tidal-object') : '') +
+        (wet || tile?.kind === 'pool' ? '<span class="bg-tidal-surface" aria-hidden="true"></span>' : '') +
         (reflection ? '<span class="bg-tidal-reflection"></span>' : '') +
         (signs ? '<span class="bg-tidal-sighting" aria-hidden="true"></span>' : '') +
         (resident ? svg(resident, 'bg-tidal-resident') : '') + '</button>';
@@ -137,6 +145,7 @@ export class TidalBottlePanel {
       '<div class="bg-tidal-toggles" aria-label="切換水位">' +
       ('low high'.split(' ') as Tide[]).map(t => '<button type="button" data-tide="' + t + '" aria-pressed="' +
         (model.tide === t) + '"' + (this.busy ? ' disabled' : '') + '>' + (t === 'low' ? '低潮' : '高水位') + '</button>').join('') + '</div>' +
+      this.water.markup +
       '<div class="bg-tidal-grid tide-' + model.tide + '" role="group" aria-label="潮汐瓶 8×8 造景">' + cells + '</div>' +
       '<p class="bg-tidal-scene" role="status">' + scene + '</p>' +
       (observation ? '<div class="bg-tidal-observations" aria-label="當前發現">' + observation + '</div>' : '') +
@@ -151,6 +160,7 @@ export class TidalBottlePanel {
         '<button type="button" data-command="buy"' + (this.busy || !canPurchase || balance < TIDAL_BOTTLE_COST ? ' disabled' : '') +
         '>購買 · ' + fmt(TIDAL_BOTTLE_COST) + ' BE</button></div>') +
       '<p class="bg-tidal-feedback" role="status">' + this.notice + '</p>';
+    this.water.setGarden(true);
     if (focusSelector) this.el.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
   }
 
@@ -172,6 +182,8 @@ export class TidalBottlePanel {
     const target = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!target) return;
     if (target.dataset.command === 'close') { this.el.close(); return; }
+    if (target.dataset.command === 'motion') { await this.water.toggle(); return; }
+    if (target.dataset.command === 'ripple') { this.water.tap(); return; }
     if (this.busy) return;
     if (target.dataset.command === 'book' || target.dataset.command === 'garden') {
       this.showBook = target.dataset.command === 'book';
