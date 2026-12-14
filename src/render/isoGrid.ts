@@ -49,6 +49,7 @@ export interface IsoGridOptions {
   isWatchingSecrets?: () => boolean;
   onDuskBirdSettles?: (tree: BirdPoint) => void;
   onBirdPhotoFrame?: () => void;
+  onFrogCall?: () => void;
 }
 
 interface WeatherParticle {
@@ -100,6 +101,7 @@ interface HabitatSprite {
   age: number;
   critterY: number;
   kind: HabitatScene['kind'];
+  frog?: HabitatScene['frog'];
   walk?: WalkingCat;
 }
 
@@ -110,6 +112,8 @@ export class IsoTerrariumGrid {
   private readonly onMoonlitSpring?: () => boolean;
   private readonly onMoonshadowArrival?: (gift: MoonshadowKeepsake) => boolean;
   private readonly isWatchingSecrets?: () => boolean;
+  private readonly onFrogCall?: () => void;
+  private lastFrogCall = -Infinity;
   private readonly mistFestival = new MistFestivalLayer();
   private readonly borrowedGlow = new BorrowedGlowLayer();
   private readonly fullGardenLight = new FullGardenLightLayer();
@@ -184,6 +188,7 @@ export class IsoTerrariumGrid {
     this.onMoonlitSpring = options.onMoonlitSpring;
     this.onMoonshadowArrival = options.onMoonshadowArrival;
     this.isWatchingSecrets = options.isWatchingSecrets;
+    this.onFrogCall = options.onFrogCall;
     this.onDuskBirdSettles = options.onDuskBirdSettles;
 
     this.stageContainer.addChild(this.boardContainer);
@@ -603,10 +608,25 @@ export class IsoTerrariumGrid {
         ground.circle(tree.x + side * (3 + i * 4), tree.y + 6 + (i % 2) * 3, 2)
           .fill({ color: 0x86efac, alpha: 0.8 });
       }
-      accent.position.set(feature.x, feature.y - 6);
-      accent.ellipse(0, 0, 13, 5).stroke({ color: 0x7dd3fc, width: 1.4, alpha: 0.9 });
-      accent.ellipse(0, 0, 8, 3).stroke({ color: 0xe0f2fe, width: 1, alpha: 0.65 });
-      critter.position.set(feature.x - side * 10, feature.y + 5);
+      const shelter = scene.frog?.habit === 'shelter';
+      const lamp = scene.frog?.habit === 'lantern';
+      const perch = scene.frog ? this.gridToBoardLocal(scene.frog.perch.x, scene.frog.perch.y) : feature;
+      if (lamp) {
+        ground.ellipse(feature.x, feature.y + 4, 19, 8).fill({ color: 0xfbbf24, alpha: 0.26 });
+        accent.position.set(feature.x, feature.y - 6);
+        accent.ellipse(0, 0, 15, 6).stroke({ color: 0xffdc83, width: 1.7, alpha: 0.94 });
+        accent.ellipse(0, 0, 8, 3).stroke({ color: 0xfff4cb, width: 1.1, alpha: 0.73 });
+      } else if (shelter) {
+        ground.ellipse(perch.x, perch.y + 11, 14, 6).fill({ color: 0x071a27, alpha: 0.63 });
+        accent.position.set(perch.x + 10, perch.y + 8);
+        accent.moveTo(0, -8).quadraticCurveTo(5, -3, 1, 0).stroke({ color: 0xb2e9ff, width: 1.4, alpha: 0.85 });
+        accent.ellipse(0, 4, 6, 2.3).stroke({ color: 0x82c7ef, width: 1.1, alpha: 0.7 });
+      } else {
+        accent.position.set(feature.x, feature.y - 6);
+        accent.ellipse(0, 0, 13, 5).stroke({ color: 0x7dd3fc, width: 1.4, alpha: 0.9 });
+        accent.ellipse(0, 0, 8, 3).stroke({ color: 0xe0f2fe, width: 1, alpha: 0.65 });
+      }
+      critter.position.set(shelter ? perch.x - 5 : perch.x - side * 10, perch.y + (shelter ? 10 : 5));
       critter.ellipse(0, 0, 8, 5).fill(0x86efac).stroke({ color: 0x123a2d, width: 1.4 });
       for (const x of [-4, 4]) {
         critter.circle(x, -4, 3.2).fill(0x86efac).stroke({ color: 0x123a2d, width: 1 });
@@ -650,7 +670,7 @@ export class IsoTerrariumGrid {
       }
     }
 
-    return { root, critter, accent, active: true, age: 0, critterY: critter.y, kind: scene.kind, walk };
+    return { root, critter, accent, active: true, age: 0, critterY: critter.y, kind: scene.kind, frog: scene.frog, walk };
   }
 
   private createWalkingCat(plan: MoonshadowWalk, root: Container, resonance?: MoonshadowResonance): WalkingCat {
@@ -831,10 +851,23 @@ export class IsoTerrariumGrid {
       }
       sprite.age += dt;
       if (sprite.kind === 'frog') {
-        const ripple = (sprite.age % 1500) / 1500;
+        const shelter = sprite.frog?.habit === 'shelter';
+        const lamp = sprite.frog?.habit === 'lantern';
+        const ripple = (sprite.age % (shelter ? 2130 : lamp ? 1050 : 1500)) / (shelter ? 2130 : lamp ? 1050 : 1500);
         sprite.accent.scale.set(0.55 + ripple * 0.65);
         sprite.accent.alpha = (1 - ripple) * 0.9;
-        sprite.critter.y = sprite.critterY - Math.max(0, Math.sin(sprite.age / 520)) * 2;
+        sprite.critter.y = sprite.critterY - Math.max(0, Math.sin(sprite.age / 520)) * (shelter ? .6 : 2);
+        if (lamp) {
+          sprite.critter.scale.y = 1 + Math.max(0, Math.sin((sprite.age % 1050) / 78)) * (1 - ripple) * .22;
+          const beat = (sprite.age + 3500) % 4200;
+          if (beat < dt && sprite.active && !document.hidden && !this.exhibitionTiles && this.isWatchingSecrets?.()) {
+            const now = performance.now();
+            if (now - this.lastFrogCall >= 4000) {
+              this.lastFrogCall = now;
+              this.onFrogCall?.();
+            }
+          }
+        }
       } else if (sprite.walk) {
         this.updateWalkingCat(sprite.critter, sprite.walk, sprite.age);
       } else {

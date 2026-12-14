@@ -168,6 +168,24 @@ export class TerrariumSoundEngine {
     }
   }
 
+  public playFrogCall(): void {
+    if (!this.canPlay() || this.ctx!.state !== 'running' || this.ambience !== 'rain_night') return;
+    const ctx = this.ctx!;
+    const start = ctx.currentTime;
+    const frog = ctx.createOscillator();
+    const gain = ctx.createGain();
+    frog.type = 'triangle';
+    frog.frequency.setValueAtTime(158, start);
+    frog.frequency.exponentialRampToValueAtTime(90, start + .31);
+    gain.gain.setValueAtTime(.0005, start);
+    for (const [offset, value] of [[.033,.046],[.104,.004],[.156,.035],[.31,.0005]]) {
+      gain.gain.exponentialRampToValueAtTime(value, start + offset);
+    }
+    frog.connect(gain).connect(this.masterGain!);
+    frog.start(start);
+    frog.stop(start + .35);
+  }
+
   public playBubblePop(): void {
     if (!this.canPlay()) return;
     const ctx = this.ctx!;

@@ -1,3 +1,5 @@
+import { prepareDraftApply } from '@/engine/bottleDraft';
+import './ui/bottleDraft.css';
 import { buyTidalBottle, collectTidalDiscovery, editTidalBottle, type TidalDiscoveryId, type TidalEdit } from '@/engine/tidalBottle';
 import { TidalBottlePanel } from '@/ui/tidalBottle';
 import { applySeasonalPurchase, type SeasonalAction } from '@/engine/seasonalCollection';
@@ -541,6 +543,21 @@ async function bootstrap() {
           grid.showFullGardenLight(planFullGardenLight(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
         }
       }),
+      onApplyBottleDraft: exclusive(async (draft) => {
+        const tiles = prepareDraftApply(draft, activeBottleId(save), save.tiles, TERRARIUM_CONFIG.gridSize);
+        if (!tiles) return false;
+        const previous = save;
+        save = await saveGameToIndexedDB({ ...backupSnapshot(), tiles });
+        undoStack = pushUndoSnapshot(undoStack, previous, save.resources.bioEssence, 'move', '套用瓶景草稿');
+        pendingMoveSource = null;
+        hud.setInspectedTile(null);
+        grid.setSelectedCoord(null);
+        stopFestival();
+        hud.closeDrawerForScene();
+        refreshAll();
+        hud.showToast('草稿已套用。這次遊玩可按「撤回」找回原擺法。');
+        return true;
+      }),
       onToggleSound: () => sound.toggleEnabled(),
       onFindBird: () => grid.findResidentBird(),
       onSeasonalAction: exclusive(async (action: SeasonalAction) => {
@@ -866,6 +883,7 @@ async function bootstrap() {
       return true;
     },
     isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen(),
+    onFrogCall: () => sound.playFrogCall(),
     onBirdPhotoFrame: () => {
       const request = birdPhotoRequest;
       if (!request || !workshop || document.hidden || workshop.isOpen() || !hud.isWatchingBottle() ||
