@@ -122,8 +122,8 @@ export class TidalBottlePanel {
         (resident === 'hermit' ? '，夕殼蟹' : resident === 'jelly' ? '，潮光水母' : '') + '"' +
         (reflection ? ' data-reflection="true"' : '') +
         (resident ? ' data-resident="' + resident + '"' : '') +
+        (wet ? ' data-tidal-water="sea"' : tile?.kind === 'pool' ? ' data-tidal-water="pool"' : '') +
         (!bottle || this.busy ? ' disabled' : '') + '>' + (tile ? svg(tile.kind, 'bg-tidal-object') : '') +
-        (wet || tile?.kind === 'pool' ? '<span class="bg-tidal-surface" aria-hidden="true"></span>' : '') +
         (reflection ? '<span class="bg-tidal-reflection"></span>' : '') +
         (signs ? '<span class="bg-tidal-sighting" aria-hidden="true"></span>' : '') +
         (resident ? svg(resident, 'bg-tidal-resident') : '') + '</button>';

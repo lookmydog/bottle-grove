@@ -1,0 +1,34 @@
+/* Keep the native top-layer dialog fully inside the screen's usable rectangle.
+   viewport-fit=cover lets the app reach below iPhone's cutouts, so centering
+   against the full viewport can leave the dialog's close control obstructed. */
+.bg-tidal-panel[open] {
+  --bg-tidal-safe-gap: 12px;
+  --bg-tidal-safe-top: calc(env(safe-area-inset-top, 0px) + var(--bg-tidal-safe-gap));
+  --bg-tidal-safe-right: calc(env(safe-area-inset-right, 0px) + var(--bg-tidal-safe-gap));
+  --bg-tidal-safe-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bg-tidal-safe-gap));
+  --bg-tidal-safe-left: calc(env(safe-area-inset-left, 0px) + var(--bg-tidal-safe-gap));
+  position: fixed;
+  inset: var(--bg-tidal-safe-top) var(--bg-tidal-safe-right) var(--bg-tidal-safe-bottom) var(--bg-tidal-safe-left);
+  width: min(540px, calc(100vw - var(--bg-tidal-safe-left) - var(--bg-tidal-safe-right)));
+  height: fit-content;
+  max-height: calc(100vh - var(--bg-tidal-safe-top) - var(--bg-tidal-safe-bottom));
+  max-height: calc(100dvh - var(--bg-tidal-safe-top) - var(--bg-tidal-safe-bottom));
+  margin: auto;
+  scroll-padding-block-start: 4.25rem;
+}
+.bg-tidal-panel .bg-tidal-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 3px 3px 7px;
+  border-radius: 12px;
+  background: #233e44;
+}
+.bg-tidal-panel .bg-tidal-header [data-command="close"] {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 345px) {
+  .bg-tidal-panel[open] { --bg-tidal-safe-gap: 7px; }
+}
