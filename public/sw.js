@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bottle-grove-v0.5.1-tidal-discoveries1';
+const CACHE_VERSION = 'bottle-grove-v0.5.1-seasonal-tidal-art1';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

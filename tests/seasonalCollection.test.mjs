@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   SOLAR_TERM_FRAMES, SEASONAL_FRAME_PRICE, SEASONAL_PACKET_PRICE,
-  normalizeSeasonalCollection, applySeasonalPurchase
+  normalizeSeasonalCollection, applySeasonalPurchase, getOwnedSolarTermPortrait
 } from '../src/engine/seasonalCollection.ts';
 
 test('24 distinct Terms in four seasons; unknown frames and repeated IDs never survive normalization', () => {
@@ -46,4 +46,16 @@ test('direct purchase guarantees the chosen frame and can be equipped or cleared
   assert.equal(normalizeSeasonalCollection(JSON.parse(JSON.stringify(equip.seasonalCollection))).equipped, 'dahan');
   assert.equal(applySeasonalPurchase(equip.seasonalCollection, 0, { type: 'equip', id: null }).seasonalCollection.equipped, undefined);
   assert.equal(state.equipped, undefined);
+});
+
+test('owned portraits use 24 distinct approved local art paths; previews do not fetch locked art', () => {
+  assert.equal(getOwnedSolarTermPortrait('lichun', new Set()), undefined);
+  assert.equal(getOwnedSolarTermPortrait('../lichun', new Set(['../lichun'])), undefined);
+  assert.equal(getOwnedSolarTermPortrait('dongzhi', new Set(['lichun'])), undefined);
+  const owned = new Set(SOLAR_TERM_FRAMES.map(entry => entry.id));
+  const portraits = SOLAR_TERM_FRAMES.map(entry => getOwnedSolarTermPortrait(entry.id, owned));
+  assert.equal(new Set(portraits).size, 24);
+  assert.ok(portraits.every(path => /^\/art\/seasonal-portraits\/[a-z]+\.webp$/.test(path)));
+  assert.equal(portraits[0], '/art/seasonal-portraits/lichun.webp');
+  assert.equal(portraits.at(-1), '/art/seasonal-portraits/dahan.webp');
 });

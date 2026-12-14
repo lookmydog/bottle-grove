@@ -46,6 +46,12 @@ export function isSolarTermFrameId(value: unknown): value is SolarTermFrameId {
   return typeof value === 'string' && ids.has(value);
 }
 
+/** Gate initial portrait requests on the album's existing ownership, not the selected preview. */
+export function getOwnedSolarTermPortrait(id: unknown, owned: ReadonlySet<SolarTermFrameId>): string | undefined {
+  if (!isSolarTermFrameId(id) || !owned.has(id)) return undefined;
+  return '/art/seasonal-portraits/' + id + '.webp';
+}
+
 export function normalizeSeasonalCollection(value: unknown): SeasonalCollection | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const raw = value as Partial<SeasonalCollection>;

@@ -40,3 +40,10 @@
 .bg-seasonal-panel [data-season="summer"], .bg-seasonal-album-frame[data-season="summer"] { --solar-ink: #ffe1a2; --solar-paper: #625023; }
 .bg-seasonal-panel [data-season="autumn"], .bg-seasonal-album-frame[data-season="autumn"] { --solar-ink: #f8ba90; --solar-paper: #5c352e; }
 .bg-seasonal-panel [data-season="winter"], .bg-seasonal-album-frame[data-season="winter"] { --solar-ink: #c7def9; --solar-paper: #273d62; }
+
+.bg-seasonal-art-caption { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bg-seasonal-art[data-has-portrait] { display: grid; justify-items: center; gap: 6px; }
+.bg-seasonal-portrait { width: min(100%, 240px); }
+.bg-seasonal-portrait[hidden] { display: none; }
+.bg-seasonal-portrait img { display: block; width: 100%; height: auto; border-radius: 3px; }
+.bg-seasonal-panel .bg-seasonal-locked-note { font-size: 11px; opacity: .85; }

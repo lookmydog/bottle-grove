@@ -1,5 +1,5 @@
 import {
-  SOLAR_TERM_FRAMES, SEASONAL_FRAME_PRICE, SEASONAL_PACKET_PRICE, isSolarTermFrameId,
+  SOLAR_TERM_FRAMES, SEASONAL_FRAME_PRICE, SEASONAL_PACKET_PRICE, isSolarTermFrameId, getOwnedSolarTermPortrait,
   type SolarSeason, type SolarTermFrameId, type SeasonalAction, type SeasonalCollection
 } from '@/engine/seasonalCollection';
 import './seasonalCollectionPanel.css';
@@ -46,7 +46,7 @@ const label = (price: number): string => price.toLocaleString('zh-TW') + ' BE';
 export const SEASONAL_COLLECTION_MARKUP = [
   '<details class="bg-seasonal-panel" data-seasonal-panel>',
   '<summary>二十四節氣收藏 <span data-seasonal-count>0/24</span></summary>',
-  '<p>開封套只會得到尚未持有的節氣卡冊框，每款機會相同。也能選定款式購買，已買的外框可免費切換，不影響原卡冊與 BE 產量。</p>',
+  '<p>開封套只會得到尚未持有的節氣卡冊框，每款機會相同。也能選定款式購買；收藏後即可欣賞完整立繪，外框可免費切換，不影響原卡冊與 BE 產量。</p>',
   '<p class="bg-seasonal-status" role="status" aria-live="polite"></p>',
   '<div data-seasonal-content></div>',
   '</details>',
@@ -61,6 +61,7 @@ export class SeasonalCollectionPanel {
   private readonly status: HTMLElement;
   private selected: SolarTermFrameId = 'lichun';
   private signature = '';
+  private initialized = false;
   private state?: SeasonalCollection;
   private balance = 0;
   private busy = false;
@@ -75,6 +76,11 @@ export class SeasonalCollectionPanel {
     this.galleryFrame = root.querySelector('[data-seasonal-frame]')!;
     this.status = this.panel.querySelector('[role="status"]')!;
     this.panel.addEventListener('toggle', () => this.render());
+    this.content.addEventListener('error', (event) => {
+      if (event.target instanceof HTMLImageElement && event.target.hasAttribute('data-seasonal-portrait')) {
+        event.target.closest<HTMLElement>('.bg-seasonal-portrait')?.setAttribute('hidden', '');
+      }
+    }, true);
     this.content.addEventListener('click', (event) => {
       const btn = (event.target as Element).closest<HTMLButtonElement>('button[data-seasonal-action]');
       if (!btn || btn.disabled || this.busy) return;
@@ -96,6 +102,10 @@ export class SeasonalCollectionPanel {
   }
 
   update(state: SeasonalCollection | undefined, balance: number): void {
+    if (!this.initialized) {
+      this.selected = state?.equipped ?? state?.owned[0] ?? this.selected;
+      this.initialized = true;
+    }
     this.state = state;
     this.balance = balance;
     const count = (state?.owned.length ?? 0) + '/' + SOLAR_TERM_FRAMES.length;
@@ -154,6 +164,7 @@ export class SeasonalCollectionPanel {
     const frame = SOLAR_TERM_FRAMES.find(({ id }) => id === this.selected)!;
     const equipped = this.state?.equipped === frame.id;
     const hasFrame = owned.has(frame.id);
+    const portrait = getOwnedSolarTermPortrait(frame.id, owned);
     const action = hasFrame
       ? '<button type="button" class="bg-album-tab" data-seasonal-action="equip" data-frame-id="' + frame.id + '"' + (this.busy || equipped ? ' disabled' : '') + '>' + (equipped ? '使用中' : '免費套用') + '</button>'
       : '<button type="button" class="bg-album-tab" data-seasonal-action="buy" data-frame-id="' + frame.id + '"' + (canBuy ? '' : ' disabled') + '>指定購買 · ' + label(SEASONAL_FRAME_PRICE) + '</button>';
@@ -165,8 +176,13 @@ export class SeasonalCollectionPanel {
     this.content.innerHTML = '<div class="bg-seasonal-buttons">' +
       '<button type="button" class="bg-album-tab" data-seasonal-action="open"' + (canOpen ? '' : ' disabled') + '>' + (complete ? '已集齊 24 款，無法再開封套' : '開啟一封 · ' + label(SEASONAL_PACKET_PRICE)) + '</button>' +
       (this.state?.equipped ? '<button type="button" class="bg-album-tab" data-seasonal-action="clear"' + (this.busy ? ' disabled' : '') + '>恢復原框</button>' : '') + '</div>' +
-      '<div class="bg-seasonal-art" data-seasonal-art data-season="' + frame.season + '" tabindex="-1">' + icon(frame) +
-      '<div><strong>' + frame.name + ' <small>· ' + seasons[frame.season].label + '</small></strong><p>' + frame.caption + '</p></div></div>' +
+      '<div class="bg-seasonal-art" data-seasonal-art data-season="' + frame.season + '" tabindex="-1"' +
+      (portrait ? ' data-has-portrait' : '') + '>' +
+      (portrait ? '<div class="bg-seasonal-portrait"><img data-seasonal-portrait src="' + portrait + '" alt="' + frame.name +
+        '節氣立繪" width="600" height="840" decoding="async"></div>' : '') +
+      '<div class="bg-seasonal-art-caption">' + icon(frame) +
+      '<div><strong>' + frame.name + ' <small>· ' + seasons[frame.season].label + '</small></strong><p>' + frame.caption + '</p>' +
+      (!hasFrame ? '<p class="bg-seasonal-locked-note">收藏此款後可欣賞完整立繪。</p>' : '') + '</div></div></div>' +
       '<div class="bg-seasonal-buttons">' + action + '</div>' +
       '<div class="bg-seasonal-grid" role="group" aria-label="預覽二十四節氣卡冊框">' + grid + '</div>';
   }

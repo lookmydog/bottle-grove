@@ -84,11 +84,20 @@ export class TidalBottlePanel {
           (owns ? entry.name : '未發現') + '</strong></button>';
       }).join('');
       const detail = !note ? '<p class="bg-tidal-help">點開圖鑑項目查看線索。遇見後在瓶景點「觀察」才會收錄立繪。</p>' :
-        seen.has(note.id) ? '<article class="bg-tidal-postcard"><img src="/art/tidal-discoveries/' + note.id + '.svg" alt="' +
-          note.name + '立繪" decoding="async"><div><small>潮汐圖鑑</small><h3>' + note.name + '</h3><p>' +
+        seen.has(note.id) ? '<article class="bg-tidal-postcard"><img src="/art/tidal-discoveries/' + note.id + '.webp" alt="' +
+          note.name + '立繪" width="480" height="600" decoding="async"><div><small>潮汐圖鑑</small><h3>' + note.name + '</h3><p>' +
           note.caption + '</p></div></article>' : '<article class="bg-tidal-clue"><strong>尚未發現</strong><p>' + note.hint +
           '</p><small>相鄰是上下左右，不算斜角。</small></article>';
       this.el.innerHTML = heading + viewNav + detail + '<div class="bg-tidal-entries">' + list + '</div>';
+      const portrait = this.el.querySelector<HTMLImageElement>('.bg-tidal-postcard img');
+      if (portrait && note) {
+        const useFallback = () => { portrait.src = '/art/tidal-discoveries/' + note.id + '.svg'; };
+        portrait.addEventListener('error', useFallback, { once: true });
+        if (portrait.complete && portrait.naturalWidth === 0) {
+          portrait.removeEventListener('error', useFallback);
+          useFallback();
+        }
+      }
       if (focusSelector) this.el.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
       return;
     }
