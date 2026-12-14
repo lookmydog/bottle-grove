@@ -1,3 +1,5 @@
+@import './tidalSafeArea.css';
+
 .bg-tidal-panel {
   box-sizing: border-box;
   width: min(calc(100vw - 24px), 540px);
@@ -39,6 +41,8 @@
 .bg-tidal-toggles { display: flex; gap: 7px; margin-bottom: 7px; }
 .bg-tidal-grid {
   display: grid;
+  position: relative;
+  isolation: isolate;
   width: 100%;
   max-width: min(360px, 51vh);
   max-width: min(360px, 51dvh);
@@ -65,12 +69,13 @@
   min-height: 0;
   min-width: 0;
 }
-.bg-tidal-panel .bg-tidal-cell:nth-child(3n) { filter: saturate(.9) brightness(.97); }
 .bg-tidal-panel .bg-tidal-cell.is-wet {
-  background: repeating-linear-gradient(151deg, #356f77 0%, #497e84 52%, #497e84 56%, #407680 100%);
+  background: #478184;
+  border-color: #64939438;
 }
 .bg-tidal-panel .tide-high .bg-tidal-cell.is-wet {
-  background: repeating-linear-gradient(153deg, #285e6c 0%, #366e7c 52%, #397886 56%, #306b7c 100%);
+  background: #366e7a;
+  border-color: #427f8638;
 }
 .bg-tidal-panel .bg-tidal-cell.is-selected { box-shadow: inset 0 0 0 2px #fff0a7; }
 .bg-tidal-object, .bg-tidal-resident { position: absolute; inset: 3%; width: 94%; height: 94%; pointer-events: none; }
@@ -116,20 +121,16 @@
 .bg-tidal-water-controls { display: flex; flex-wrap: wrap; gap: .38rem; margin: 0 0 .45rem; }
 .bg-tidal-water-controls button { min-height: 38px; font-size: .8rem; }
 .bg-tidal-water-status { margin: 0 0 .45rem; color: #cbe6df; font-size: .76rem; line-height: 1.4; }
-.bg-tidal-surface {
-  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
-  opacity: var(--bg-tidal-wave-alpha, 0);
+/* A single continuous water layer spans the board instead of a separate sheet per cell. */
+.bg-tidal-water-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;
 }
-.bg-tidal-cell:not(.is-wet) .bg-tidal-surface { inset: 42% 12% 13%; border-radius: 50%; }
-.bg-tidal-surface::before {
-  content: ''; position: absolute; inset: -25%;
-  background: repeating-linear-gradient(162deg, transparent 0 7px, #bce9e773 8px, #e6fff8ae 9px, transparent 11px 19px);
+.bg-tidal-object, .bg-tidal-reflection, .bg-tidal-resident { z-index: 2; }
+.bg-tidal-cell[data-tidal-water='pool'] .bg-tidal-object { z-index: 0; }
+.bg-tidal-reflection {
   transform: translate(var(--bg-tidal-wave-x, 0px), var(--bg-tidal-wave-y, 0px));
+  border-color: #b5ebdc7f; box-shadow: 0 0 4px #bff9ed58, inset 0 0 7px #b9e9e14d;
 }
-.bg-tidal-cell:nth-child(3n + 1) .bg-tidal-surface::before { background-position: 8px 1px; }
-.bg-tidal-cell:nth-child(3n + 2) .bg-tidal-surface::before { background-position: -4px 3px; }
-.bg-tidal-reflection { transform: translate(var(--bg-tidal-wave-x, 0px), var(--bg-tidal-wave-y, 0px)); }
 @media (prefers-reduced-motion: reduce) {
-  .bg-tidal-surface { opacity: calc(.33 * var(--bg-tidal-wave-alpha, 0)); }
-  .bg-tidal-surface::before, .bg-tidal-reflection { transform: none; }
+  .bg-tidal-reflection { transform: none; }
 }

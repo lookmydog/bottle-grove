@@ -1,10 +1,12 @@
 import { TidalWaterMotion } from '@/engine/tidalWaterMotion';
+import { TidalWaterSurface } from '@/ui/tidalWaterSurface';
 
 type MotionAPI = typeof DeviceMotionEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
 
 /** Sensor access is opt-in, session-only, and scoped to a visible tidal garden. */
 export class TidalWaterControl {
   private readonly waves = new TidalWaterMotion();
+  private readonly surface = new TidalWaterSurface();
   private enabled = false;
   private active = false;
   private open = false;
@@ -35,6 +37,7 @@ export class TidalWaterControl {
 
   setGarden(active: boolean): void {
     this.active = active;
+    this.surface.bind(active ? this.el.querySelector<HTMLElement>('.bg-tidal-grid') : null);
     this.sync();
     this.updateControls();
   }
@@ -87,7 +90,9 @@ export class TidalWaterControl {
 
   tap(): void {
     if (!this.open || !this.active || document.hidden) return;
-    this.waves.tap(performance.now());
+    const now = performance.now();
+    this.waves.tap(now);
+    this.surface.splash({ start: now, x: 0, y: 0, strength: 0.89, kind: 'tap' });
     this.requestFrame();
   }
 
@@ -119,13 +124,18 @@ export class TidalWaterControl {
   private readonly handleMotion = (event: DeviceMotionEvent) => {
     if (!this.listening || !this.open || !this.active || document.hidden) return;
     const angle = window.screen.orientation?.angle ?? (window as Window & { orientation?: number }).orientation ?? 0;
-    const sample = this.waves.sample(event.acceleration, event.accelerationIncludingGravity, performance.now(), angle);
+    const now = performance.now();
+    const sample = this.waves.sample(event.acceleration, event.accelerationIncludingGravity, now, angle);
     if (sample.available && !this.receivedSample) {
       this.receivedSample = true;
       this.message = '動作感應已開啟，輕輕晃一下手機。';
       this.updateControls();
     }
-    if (sample.wave) this.requestFrame();
+    if (sample.wave) {
+      const wave = this.waves.frame(now);
+      this.surface.splash({ start: now, x: wave.x, y: wave.y, strength: Math.min(0.85, wave.amount * 1.44), kind: 'shake' });
+      this.requestFrame();
+    }
   };
 
   private requestFrame(): void {
@@ -136,23 +146,24 @@ export class TidalWaterControl {
     this.frameId = undefined;
     if (!this.open || !this.active || document.hidden) return;
     const wave = this.waves.frame(time);
-    if (wave.amount === 0) { this.clearStyle(); return; }
-    this.el.style.setProperty('--bg-tidal-wave-x', wave.x.toFixed(2) + 'px');
-    this.el.style.setProperty('--bg-tidal-wave-y', wave.y.toFixed(2) + 'px');
-    this.el.style.setProperty('--bg-tidal-wave-alpha', wave.amount.toFixed(3));
-    this.requestFrame();
+    const ripplesActive = this.surface.frame(time);
+    if (wave.amount > 0) {
+      this.el.style.setProperty('--bg-tidal-wave-x', (wave.x * 0.42).toFixed(2) + 'px');
+      this.el.style.setProperty('--bg-tidal-wave-y', (wave.y * 0.42).toFixed(2) + 'px');
+    } else this.clearStyle();
+    if (ripplesActive || wave.amount > 0) this.requestFrame();
   };
 
   private clearStyle(): void {
     this.el.style.removeProperty('--bg-tidal-wave-x');
     this.el.style.removeProperty('--bg-tidal-wave-y');
-    this.el.style.removeProperty('--bg-tidal-wave-alpha');
   }
 
   private clearWave(): void {
     if (this.frameId !== undefined) cancelAnimationFrame(this.frameId);
     this.frameId = undefined;
     this.waves.reset();
+    this.surface.reset();
     this.clearStyle();
   }
 
