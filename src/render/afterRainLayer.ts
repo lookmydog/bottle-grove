@@ -12,6 +12,7 @@ interface PuddleSprite {
   ripple: Graphics;
   treeReflection: Graphics;
   deer: Graphics | null;
+  memory?: Graphics;
 }
 
 export class AfterRainLayer extends Container {
@@ -73,8 +74,14 @@ export class AfterRainLayer extends Container {
         deer.alpha = 0;
         root.addChild(deer);
       }
+      let memory: Graphics | undefined;
+      if (plan.memoryGlow) {
+        memory = new Graphics();
+        memory.alpha = 0;
+        root.addChild(memory);
+      }
       this.addChild(root);
-      this.sprites.push({ plan, root, ripple, treeReflection, deer });
+      this.sprites.push({ plan, root, ripple, treeReflection, deer, memory });
     }
   }
 
@@ -108,6 +115,10 @@ export class AfterRainLayer extends Container {
         sprite.deer.destroy();
         sprite.deer = null;
       }
+      if (sprite.memory && (!current.twinSpring || !current.lanternLit)) {
+        sprite.memory.destroy();
+        sprite.memory = undefined;
+      }
       return true;
     });
   }
@@ -126,6 +137,17 @@ export class AfterRainLayer extends Container {
       sprite.ripple.scale.set(0.5 + phase * 0.65);
       sprite.ripple.alpha = (1 - phase) * 0.74;
       sprite.treeReflection.alpha = 0.86 + Math.sin(this.elapsed / 460) * 0.12;
+      if (sprite.memory) {
+        const pulse = (this.elapsed % 1800) / 1800;
+        sprite.memory.alpha = clamp01((this.elapsed - 2800) / 800) * clamp01((DEER_END - this.elapsed) / 1400);
+        const g = sprite.memory.clear();
+        g.ellipse(0, 0, 27, 12).fill({ color: 0xa5f5df, alpha: 0.18 });
+        for (const [i, x] of [-11, 11].entries()) {
+          const wave = (pulse + i * 0.5) % 1, r = 4 + 20 * wave;
+          g.ellipse(x, 1, r, r * 0.4).stroke({ color: i ? 0xffe6ae : 0xc4fff1, width: 1.65, alpha: 1 - wave });
+          g.circle(x, 0, 1.6).fill(0xfff1c9);
+        }
+      }
       if (sprite.deer) {
         sprite.deer.alpha = clamp01((this.elapsed - DEER_START) / 800) *
           clamp01((DEER_END - this.elapsed) / 2000);

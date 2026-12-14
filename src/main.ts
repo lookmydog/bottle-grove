@@ -1,3 +1,4 @@
+import { extraMemoryProgress, recordExtraPhoto, setDeerMemoryInBottle } from '@/engine/extraMemories';
 import { makeWaterDesign, planWaterDesign, storeWaterDesign, WATER_STYLES,
   type WaterDesign, type WaterDraft, type WaterStyle } from '@/engine/waterDesign';
 import { birdPhotoTitles, planResidentBird, type BirdPhotoActivity, type DuskBirdResident } from '@/engine/duskBirdResident';
@@ -107,6 +108,7 @@ async function bootstrap() {
   let festivalPreview: CommissionPlan | undefined;
   let waterDesignExhibit: WaterDesign | undefined;
   let preFestivalCamera: { x: number; y: number } | undefined;
+  const pendingExtraPhotos = new Set<BirdPhotoActivity>();
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
   const pendingKeepsakes = new Map<BottleId, MoonshadowKeepsake>();
 
@@ -140,15 +142,19 @@ async function bootstrap() {
     const moonshadowKeepsakes = pendingKeepsakes.size > 0
       ? { ...save.moonshadowKeepsakes, ...Object.fromEntries(pendingKeepsakes) }
       : save.moonshadowKeepsakes;
-    return { ...save, observations, cardResonance, moonshadowKeepsakes, duskBirdResident: pendingBird ?? save.duskBirdResident };
+    let extraMemories = save.extraMemories;
+    for (const moment of pendingExtraPhotos) extraMemories = recordExtraPhoto(extraMemories, moment);
+    return { ...save, observations, extraMemories, cardResonance, moonshadowKeepsakes, duskBirdResident: pendingBird ?? save.duskBirdResident };
   };
 
   const savePendingObservations = async (lastActiveAt?: number) => {
     const pending = [...pendingObservations];
+    const extraPhotos = [...pendingExtraPhotos];
+    const beforeExtra = extraMemoryProgress(save.extraMemories, save.observations);
     const keepsakes = [...pendingKeepsakes];
     const heardMoonlitSpring = pendingMoonlitSpring;
     const newBird = pendingBird;
-    if (!pending.length && !keepsakes.length && !heardMoonlitSpring && !newBird && lastActiveAt === undefined) return;
+    if (!pending.length && !extraPhotos.length && !keepsakes.length && !heardMoonlitSpring && !newBird && lastActiveAt === undefined) return;
     try {
       save = await saveGameToIndexedDB({ ...backupSnapshot(), lastActiveAt: lastActiveAt ?? save.lastActiveAt });
       if (heardMoonlitSpring) {
@@ -160,6 +166,10 @@ async function bootstrap() {
         hud.showToast('🐦 拾光雀住下來了。到觀察手札就能找到牠。');
       }
       for (const [kind] of pending) pendingObservations.delete(kind);
+      for (const photo of extraPhotos) pendingExtraPhotos.delete(photo);
+      const afterExtra = extraMemoryProgress(save.extraMemories, save.observations);
+      if (!beforeExtra.bird && afterExtra.bird) hud.showToast('番外卡解鎖：黃昏的兩封信');
+      else if (!beforeExtra.deer && afterExtra.deer) hud.showToast('番外卡解鎖：雨停以後');
       for (const [bottle, gift] of keepsakes) {
         if (pendingKeepsakes.get(bottle) === gift) pendingKeepsakes.delete(bottle);
       }
@@ -454,7 +464,9 @@ async function bootstrap() {
         refreshAll();
         if (previous !== ambience) playInstalledFestival();
         if (previous === 'rain_night' && ambience === 'day') {
-          grid.showAfterRain(planAfterRain(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
+          const wantsDeer = extraMemoryProgress(save.extraMemories, save.observations).deer &&
+            Boolean(save.extraMemories?.deerBottles?.[activeBottleId(save)]);
+          grid.showAfterRain(planAfterRain(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize, wantsDeer));
         }
         if (previous === 'misty_dawn' && ambience === 'day') {
           grid.showFullGardenLight(planFullGardenLight(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
@@ -462,6 +474,17 @@ async function bootstrap() {
       }),
       onToggleSound: () => sound.toggleEnabled(),
       onFindBird: () => grid.findResidentBird(),
+      onToggleDeerMemory: exclusive(async () => {
+        const bottle = activeBottleId(save);
+        const snapshot = backupSnapshot();
+        const equipped = !snapshot.extraMemories?.deerBottles?.[bottle];
+        const next = setDeerMemoryInBottle(snapshot.extraMemories, snapshot.observations,
+          bottle, Boolean(snapshot.bottlePair), equipped);
+        if (!next) return;
+        save = await saveGameToIndexedDB({ ...snapshot, extraMemories: next });
+        refreshAll();
+        hud.showToast(equipped ? '露珠鹿已入瓶，不占原本卡位。' : '已收回露珠鹿番外卡。');
+      }),
       onArmBirdPhoto: (activity) => {
         const routine = planResidentBird(save.duskBirdResident, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
         if (!routine?.stops.some(stop => stop.activity === activity)) {
@@ -552,6 +575,7 @@ async function bootstrap() {
       onRestoreSave: exclusive(async (verified) => {
         save = await restoreVerifiedSave(verified);
         pendingObservations.clear();
+        pendingExtraPhotos.clear();
         pendingBird = undefined;
         pendingKeepsakes.clear();
         pendingMoonlitSpring = false;
@@ -753,6 +777,7 @@ async function bootstrap() {
         workshop.setBirdPhoto(request.activity, {
           id: crypto.randomUUID(), bottle, bottleName: bottleNames[bottle], takenAt: Date.now(), image: grid.captureBirdPhoto()
         });
+        if (!save.extraMemories?.bird?.[request.activity]) pendingExtraPhotos.add(request.activity);
         hud.showToast('拍到了！到瓶架點「查看拾光雀生活照」。');
       } catch {
         hud.showToast('這次沒拍到，回手札再試一次。');

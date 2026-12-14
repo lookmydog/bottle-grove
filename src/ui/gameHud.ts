@@ -1,3 +1,4 @@
+import { extraMemoryProgress } from '@/engine/extraMemories';
 import { birdPhotoTitles, birdRoutineText, planResidentBird, type BirdPhotoActivity } from '@/engine/duskBirdResident';
 import {
   CAT_CARD, isResonanceCard, MOONLIT_SPRING_VOICE, readyResonanceRecipe, RESONANCE_RECIPES,
@@ -46,6 +47,7 @@ export interface GameHudCallbacks {
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
   onFindBird: () => void;
+  onToggleDeerMemory: () => Promise<void> | void;
   onArmBirdPhoto: (activity: BirdPhotoActivity) => void;
   onPlayUiTap?: () => void;
   onCollectNextVisitor: () => void;
@@ -303,6 +305,22 @@ export class BottleGroveHud {
             <div data-ref="cardsSection">
               <div class="bg-album-tabs" data-ref="albumTabs">${albumOptions}</div>
               <div class="bg-album-reward-banner" data-ref="albumReward"></div>
+              <details class="bg-extra-memories" data-ref="extraMemories">
+                <summary>番外記憶 <span data-ref="extraCount">0/2</span></summary>
+                <p>從手札裡的親身發現取得，不列入主卡冊，也不影響 BE。</p>
+                <article>
+                  <h3>拾光雀《黃昏的兩封信》</h3>
+                  <p data-ref="extraBirdStatus"></p>
+                  <img hidden loading="lazy" width="480" height="640" alt="拾光雀含著金葉，暮色照在泉水和暖燈上。" data-extra-art="two-dusk-letters">
+                </article>
+                <article>
+                  <h3>露珠鹿《雨停以後》</h3>
+                  <p data-ref="extraDeerStatus"></p>
+                  <img hidden loading="lazy" width="480" height="640" alt="金色露珠鹿只映在雨後的水窪裡。" data-extra-art="after-the-rain">
+                  <p hidden data-ref="extraDeerHint">番外入瓶不占卡位。讓一格空地的四周各有古樹、暖燈與兩座泉眼，從雨夜切到日間，再看一次露珠鹿的雙泉倒影。</p>
+                  <button type="button" class="bg-album-tab" hidden data-ref="extraEquipDeer">露珠鹿入瓶</button>
+                </article>
+              </details>
               <div class="bg-card-list" data-ref="cardList"></div>
             </div>
             <div class="bg-card-list" data-ref="postcardsSection" style="display:none"></div>
@@ -313,6 +331,7 @@ export class BottleGroveHud {
                 <h3>🐦 拾光雀的小日子</h3>
                 <p data-ref="residentBirdText"></p>
                 <button type="button" class="bg-album-tab" data-ref="findResidentBird">回瓶景找牠</button>
+                <p data-ref="extraBirdJournal"></p>
                 <p data-ref="birdPhotoHint" hidden>選一個當前可見的活動，牠到位時就會免費拍下生活照。</p>
                 <div data-ref="birdPhotoChoices" hidden>
                   <button type="button" class="bg-album-tab" data-bird-photo="deliver">拍暖燈送葉</button>
@@ -444,6 +463,15 @@ export class BottleGroveHud {
   }
 
   private bindEvents(): void {
+    const extras = this.rootEl.querySelector<HTMLDetailsElement>('[data-ref="extraMemories"]')!;
+    extras.addEventListener('toggle', () => { if (this.latestSave) this.renderExtraMemories(this.latestSave); });
+    const deer = extras.querySelector<HTMLButtonElement>('[data-ref="extraEquipDeer"]')!;
+    deer.addEventListener('click', async () => {
+      deer.disabled = true;
+      try { await this.callbacks.onToggleDeerMemory(); }
+      catch { this.showToast('未能更新番外入瓶，請重試。'); }
+      finally { deer.disabled = false; }
+    });
     for (const activity of Object.keys(birdPhotoTitles) as BirdPhotoActivity[]) {
       this.rootEl.querySelector('[data-bird-photo="' + activity + '"]')?.addEventListener('click', () => {
         this.callbacks.onArmBirdPhoto(activity);
@@ -835,6 +863,7 @@ export class BottleGroveHud {
       return;
     }
 
+    if (!isPostcards) this.renderExtraMemories(save);
     const nextSignature = isPostcards
       ? `postcards:${JSON.stringify((save as SaveWithPostcards).unlockedPostcardIds ?? [])}:${JSON.stringify((save as SaveWithPostcards).postcardCounts ?? {})}`
       : this.buildAlbumSignature(save, this.activeAlbumId);
@@ -892,6 +921,10 @@ export class BottleGroveHud {
     const residentNote = this.observationSectionEl.querySelector<HTMLElement>('[data-ref="residentBirdNote"]')!;
     residentNote.hidden = !residence;
     if (residence) {
+      const progress = extraMemoryProgress(save.extraMemories, save.observations);
+      setText(residentNote.querySelector('[data-ref="extraBirdJournal"]')!, progress.bird
+        ? '番外卡《黃昏的兩封信》已解鎖。'
+        : `番外記憶：送葉 ${progress.deliver ? '已記錄' : '待拍攝'}，洗羽 ${progress.bathe ? '已記錄' : '待拍攝'}。`);
       const routine = planResidentBird(residence, activeBottleId(save), save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
       const home = residence.bottle === 'original' ? '原始瓶' : '第二瓶';
       setText(residentNote.querySelector('[data-ref="residentBirdText"]')!,
@@ -923,6 +956,31 @@ export class BottleGroveHud {
           readyHints[note.kind] ?? note.hint);
       }
     }
+  }
+
+  private renderExtraMemories(save: GameSaveData): void {
+    const box = this.rootEl.querySelector<HTMLDetailsElement>('[data-ref="extraMemories"]')!;
+    const detail = extraMemoryProgress(save.extraMemories, save.observations);
+    const set = (ref: string, text: string) => {
+      const node = box.querySelector<HTMLElement>(`[data-ref="${ref}"]`)!;
+      if (node.textContent !== text) node.textContent = text;
+    };
+    set('extraCount', `${Number(detail.bird) + Number(detail.deer)}/2`);
+    set('extraBirdStatus', detail.bird ? '已解鎖，兩封信都收到了。'
+      : `暖燈送葉：${detail.deliver ? '已記錄' : '待拍攝'} · 泉邊洗羽：${detail.bathe ? '已記錄' : '待拍攝'}`);
+    set('extraDeerStatus', detail.deer ? '已解鎖，手札的露珠鹿觀察已計入。' : '尚未解鎖。讓雨後水窪同時鄰接泉眼、古樹與暖燈，看看倒影。');
+    for (const [slug, open] of [['two-dusk-letters', detail.bird], ['after-the-rain', detail.deer]] as const) {
+      const img = box.querySelector<HTMLImageElement>(`[data-extra-art="${slug}"]`)!;
+      img.hidden = !open;
+      if (!open) img.removeAttribute('src');
+      else if (box.open && !img.hasAttribute('src')) img.src = (import.meta.env.BASE_URL ?? '/') + 'art/extra-memories/' + slug + '.webp';
+    }
+    const button = box.querySelector<HTMLButtonElement>('[data-ref="extraEquipDeer"]')!;
+    button.hidden = !detail.deer;
+    box.querySelector<HTMLElement>('[data-ref="extraDeerHint"]')!.hidden = !detail.deer;
+    const equipped = Boolean(save.extraMemories?.deerBottles?.[activeBottleId(save)]);
+    button.setAttribute('aria-pressed', String(equipped));
+    set('extraEquipDeer', equipped ? '收回露珠鹿番外卡' : '露珠鹿入瓶');
   }
 
   private renderAlbumDrawer(save: GameSaveData): void {

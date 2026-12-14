@@ -233,7 +233,9 @@ export class IsoTerrariumGrid {
         if (this.moonshadowKeepsake.revealed) this.reportObservation('moonshadow_keepsake');
       }
       if (this.afterRain.reflectionVisible) this.reportObservation('after_rain_reflection');
-      if (this.afterRain.deerVisible) this.reportObservation('dewdrop_deer');
+      if (!document.hidden && !this.exhibitionTiles && this.isWatchingSecrets?.() && this.afterRain.deerVisible) {
+        this.reportObservation('dewdrop_deer');
+      }
       if (this.mossSnail.snailVisible) this.reportObservation('moss_snail');
       const sky = this.skyVisitor.visibleKind;
       if (sky) this.reportObservation(sky);

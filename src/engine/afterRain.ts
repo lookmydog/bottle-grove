@@ -6,6 +6,8 @@ export interface ReflectionPuddle {
   y: number;
   lanternLit: boolean;
   deer: boolean;
+  twinSpring?: true;
+  memoryGlow?: true;
 }
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -21,7 +23,8 @@ export function eligiblePuddles(tiles: readonly PlacedTile[], gridSize: number):
       if (byPosition.has(key(x, y))) continue;
       const neighbors = SIDES.map(([dx, dy]) => byPosition.get(key(x + dx, y + dy)));
       if (neighbors.includes('spring') && neighbors.includes('ancient_tree')) {
-        result.push({ x, y, lanternLit: neighbors.includes('lantern'), deer: false });
+        result.push({ x, y, lanternLit: neighbors.includes('lantern'), deer: false,
+          ...(neighbors.filter(id => id === 'spring').length >= 2 ? { twinSpring: true as const } : {}) });
       }
     }
   }
@@ -32,12 +35,13 @@ export function planAfterRain(
   previous: AmbienceMode,
   next: AmbienceMode,
   tiles: readonly PlacedTile[],
-  gridSize: number
+  gridSize: number, deerMemoryEquipped = false
 ): ReflectionPuddle[] {
   if (previous !== 'rain_night' || next !== 'day') return [];
   const puddles = eligiblePuddles(tiles, gridSize);
   // Put the lantern-lit scene first so even a dense layout can reveal the easter egg.
-  const special = puddles.find(({ lanternLit }) => lanternLit);
+  const enhanced = deerMemoryEquipped ? puddles.find(p => p.lanternLit && p.twinSpring) : undefined;
+  const special = enhanced ?? puddles.find(({ lanternLit }) => lanternLit);
   if (!special) return puddles.slice(0, MAX_PUDDLES);
-  return [{ ...special, deer: true }, ...puddles.filter((p) => p !== special)].slice(0, MAX_PUDDLES);
+  return [{ ...special, deer: true, ...(enhanced ? { memoryGlow: true as const } : {}) }, ...puddles.filter((p) => p !== special)].slice(0, MAX_PUDDLES);
 }

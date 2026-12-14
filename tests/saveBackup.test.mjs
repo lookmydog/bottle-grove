@@ -39,6 +39,7 @@ test('read-only verification handles both bottles and six large photos without I
     moonshadowKeepsakes: { original: { kind: 'leaf', lodge: { x: 2, y: 1 } }, second: { kind: 'stone', lodge: { x: 3, y: 2 } } },
     mistFestival: { owned: true, bottles: { original: { enabled: true, anchor: { x: 3, y: 3 } }, second: { enabled: false } } },
     duskBirdResident: { bottle: 'second', home: { x: 3, y: 3 } },
+    extraMemories: { bird: { deliver: true, bathe: true }, deerBottles: { second: true } },
     waterDesignbook: { original: { chorus: { style: 'chorus', tiles: initial.tiles } } },
     gardenCommissions: {
       rain: { owned: true, bottles: { original: { enabled: true, anchor: { x: 5, y: 4 } } } },
@@ -57,6 +58,7 @@ test('read-only verification handles both bottles and six large photos without I
   assert.deepEqual(verified.mistFestival, save.mistFestival);
   assert.deepEqual(verified.gardenCommissions, save.gardenCommissions);
   assert.deepEqual(verified.waterDesignbook, save.waterDesignbook);
+  assert.deepEqual(verified.extraMemories, save.extraMemories);
   assert.deepEqual(verified.moonshadowKeepsakes, save.moonshadowKeepsakes);
   assert.deepEqual(verified.decor.cards, photos);
   assert.deepEqual(backup.summarizeSaveBackup(verified), {
