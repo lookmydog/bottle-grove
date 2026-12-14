@@ -98,3 +98,17 @@
 @media (prefers-reduced-motion: reduce) {
   .bg-tidal-panel *, .bg-tidal-panel *::before, .bg-tidal-panel *::after { animation: none !important; transition: none !important; }
 }
+
+.bg-tidal-view, .bg-tidal-observations { display:flex; flex-wrap:wrap; gap:.42rem; align-items:center; margin:.55rem 0; }
+.bg-tidal-observations button { background:#394e39; border-color:#9ca77b; }
+.bg-tidal-encounter { padding:.35rem .55rem; border:1px solid #6b8e7e; border-radius:1rem; font-size:.78rem; color:#cde7cc; }
+.bg-tidal-sighting { position:absolute; right:12%; top:12%; width:.38rem; aspect-ratio:1; transform:rotate(45deg); background:#fff0a7; box-shadow:0 0 .5rem wheat; z-index:3; pointer-events:none; }
+.bg-tidal-entries { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+.bg-tidal-entries button { display:flex; flex-direction:column; text-align:left; gap:.23rem; align-items:flex-start; min-height:3.1rem; min-width:0; font-size:.8rem; }
+.bg-tidal-entries button small { font-size:.68rem; opacity:.85; }
+.bg-tidal-postcard, .bg-tidal-clue { margin:.55rem auto; max-width:24rem; border:1px solid #8aa79b; border-radius:.8rem; background:#273d3e; overflow:hidden; }
+.bg-tidal-postcard img { display:block; width:100%; max-height: min(47vh, 26rem); aspect-ratio:4 / 5; object-fit:contain; background:#162829; }
+.bg-tidal-postcard div, .bg-tidal-clue { padding:.65rem .9rem; }
+.bg-tidal-postcard small, .bg-tidal-clue small { color:#bbd7c8; }
+.bg-tidal-postcard h3 { margin:.2rem 0; font-size:1.15rem; }
+.bg-tidal-postcard p, .bg-tidal-clue p { margin:.3rem 0; line-height:1.55; font-size:.9rem; }

@@ -114,7 +114,7 @@ export function bindSaveBackup(
       const s = summarizeSaveBackup(validated);
       const time = new Date(s.savedAt).toLocaleString('zh-TW');
       const second = s.secondTiles === null ? '未開啟' : `${s.secondTiles} 座設施`;
-      const tidal = s.tidalTiles === undefined ? '' : ` · 潮汐瓶 ${s.tidalTiles} 件造景`;
+      const tidal = s.tidalTiles === undefined ? '' : ` · 潮汐瓶 ${s.tidalTiles} 件造景、${s.tidalDiscoveries ?? 0} 項發現`;
       const seasonal = s.seasonalFrames === undefined ? '' : ` · 節氣外框 ${s.seasonalFrames}/24`;
       details.textContent = `${time} · ${s.balance.toLocaleString('zh-TW')} BE｜原始瓶 ${s.originalTiles} 座設施 · 第二瓶 ${second}${tidal}｜記憶卡 ${s.cards}${seasonal} · 奇遇明信片 ${s.postcards} · 瓶景明信片 ${s.photos}`;
       verifyStatus.textContent = '已驗證，尚未套用。';

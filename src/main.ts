@@ -1,4 +1,4 @@
-import { buyTidalBottle, editTidalBottle, type TidalEdit } from '@/engine/tidalBottle';
+import { buyTidalBottle, collectTidalDiscovery, editTidalBottle, type TidalDiscoveryId, type TidalEdit } from '@/engine/tidalBottle';
 import { TidalBottlePanel } from '@/ui/tidalBottle';
 import { applySeasonalPurchase, type SeasonalAction } from '@/engine/seasonalCollection';
 import { extraMemoryProgress, recordExtraPhoto, setDeerMemoryInBottle } from '@/engine/extraMemories';
@@ -497,6 +497,12 @@ async function bootstrap() {
       }, Date.now(), false);
       refreshAll();
       sound.playUnlockFanfare();
+      return true;
+    }),
+    collect: exclusive(async (id: TidalDiscoveryId) => {
+      const tidalBottle = collectTidalDiscovery(save.tidalBottle, id);
+      if (!tidalBottle) return false;
+      save = await saveGameToIndexedDB({ ...save, tidalBottle }, Date.now(), false);
       return true;
     }),
     edit: exclusive(async (action: TidalEdit) => {

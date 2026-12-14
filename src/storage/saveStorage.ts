@@ -415,7 +415,7 @@ export function summarizeSaveBackup(save: GameSaveData) {
     balance: save.resources.bioEssence,
     originalTiles: second ? save.bottlePair!.parked.tiles.length : save.tiles.length,
     secondTiles: save.bottlePair ? (second ? save.tiles.length : save.bottlePair.parked.tiles.length) : null,
-    ...(save.tidalBottle ? { tidalTiles: save.tidalBottle.tiles.length } : {}),
+    ...(save.tidalBottle ? { tidalTiles: save.tidalBottle.tiles.length, tidalDiscoveries: save.tidalBottle.discoveries?.length ?? 0 } : {}),
     ...(save.seasonalCollection ? { seasonalFrames: save.seasonalCollection.owned.length } : {}),
     cards: Object.values(save.cards).filter(card => card.unlocked).length,
     postcards: new Set(save.unlockedPostcardIds ?? []).size,
