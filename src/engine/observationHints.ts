@@ -1,6 +1,7 @@
 import type { AmbienceMode } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 import { eligiblePuddles } from './afterRain.ts';
+import { readyJournalStudyHints } from './journalStudies.ts';
 import { detectHabitats } from './habitatSystem.ts';
 import { planMossSnail } from './mossSnail.ts';
 import { planSkyVisitor } from './skyVisitors.ts';
@@ -10,7 +11,7 @@ import type { ObservationKind } from '@/engine/observationJournal';
 export function readyObservationHints(
   tiles: readonly PlacedTile[], ambience: AmbienceMode, size: number
 ): Partial<Record<ObservationKind, string>> {
-  const hints: Partial<Record<ObservationKind, string>> = {};
+  const hints: Partial<Record<ObservationKind, string>> = readyJournalStudyHints(tiles, ambience, size);
   if (ambience !== 'rain_night') {
     const rain = detectHabitats(tiles, 'rain_night', size);
     const ready = '這瓶的位置對了，試試切到「雨夜微光」。';

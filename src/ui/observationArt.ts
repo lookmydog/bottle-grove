@@ -1,13 +1,15 @@
 import type { ObservationKind } from '@/engine/observationJournal';
+import { JOURNAL_STUDIES } from '../engine/journalStudies.ts';
 
 interface Plate {
   slug: string;
   lockedTitle: string;
   alt: string;
   clue: string;
+  fallbackFormat?: 'jpg';
 }
 
-const plates: Record<ObservationKind, Plate> = {
+const plates: Partial<Record<ObservationKind, Plate>> = {
   moonshadow_cat: {
     slug: 'moonshadow-cat', lockedTitle: '暖光下的腳印',
     alt: '紫灰色月影貓蹲在雨夜的樹根旁，暖燈映在牠的眼睛裡。',
@@ -75,6 +77,17 @@ const plates: Record<ObservationKind, Plate> = {
   }
 };
 
+const studyClueTitles = ["樹根旁的捲葉","屋簷下的指針","霧裡的一串珠","向上飛的霧點","會轉圈的火星","兩燈之間的細絲","輪流響的雨滴","分流的雨線","繞窗的花瓣","窗邊的小星座","落進泉裡的帶光"] as const;
+JOURNAL_STUDIES.forEach((study, index) => {
+  plates[study.kind] = {
+    slug: study.kind.replaceAll('_', '-'),
+    lockedTitle: studyClueTitles[index] ?? study.title,
+    alt: study.sighting,
+    clue: '<path transform="translate(1 0) scale(.82)" d="' + study.motif + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    fallbackFormat: 'jpg'
+  };
+});
+
 export function plateTitle(kind: ObservationKind, fallback: string): string {
   return plates[kind]?.lockedTitle ?? fallback;
 }
@@ -103,8 +116,8 @@ export function renderPlate(card: HTMLElement, note: { kind: ObservationKind; ic
   details.hidden = !recorded;
   if (!recorded) details.open = false;
   const stem = (import.meta.env?.BASE_URL ?? '/') + 'art/observations/' + plate.slug;
+  const fallback = stem + '.' + (plate.fallbackFormat ?? 'svg');
   const url = stem + '.webp';
-  const fallback = stem + '.svg';
   const [thumbnail, full] = details.querySelectorAll<HTMLImageElement>('img');
   full.alt = plate.alt;
   for (const image of [thumbnail, full]) {

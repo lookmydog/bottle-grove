@@ -1,4 +1,5 @@
 import type { BottleId } from '@/engine/bottleSystem';
+import { JOURNAL_STUDIES } from './journalStudies.ts';
 
 export interface ObservationRecord {
   bottle: BottleId;
@@ -101,7 +102,8 @@ export const OBSERVATION_NOTES = [
     clue: '那盞光到最後都沒有熄，好像是因為裡面有人。',
     hint: '讓滿庭的微光走完。先收起手札，留在瓶邊看光最後停在哪裡。',
     sighting: '最後一點光長出薄薄一對翅膀。小仙子打了個轉，把光還給了森林。'
-  }
+  },
+  ...JOURNAL_STUDIES
 ] as const;
 
 export type ObservationKind = typeof OBSERVATION_NOTES[number]['kind'];

@@ -2,6 +2,7 @@ import { buyTidalBottle, collectTidalDiscovery, editTidalBottle, type TidalDisco
 import { TidalBottlePanel } from '@/ui/tidalBottle';
 import { applySeasonalPurchase, type SeasonalAction } from '@/engine/seasonalCollection';
 import { extraMemoryProgress, recordExtraPhoto, setDeerMemoryInBottle } from '@/engine/extraMemories';
+import { extraMemoryCount } from '@/engine/extraMemoryCollection';
 import { makeWaterDesign, planWaterDesign, storeWaterDesign, WATER_STYLES,
   type WaterDesign, type WaterDraft, type WaterStyle } from '@/engine/waterDesign';
 import { birdPhotoTitles, planResidentBird, type BirdPhotoActivity, type BirdRoutine, type DuskBirdResident } from '@/engine/duskBirdResident';
@@ -13,6 +14,7 @@ import { planBorrowedGlow } from '@/engine/borrowedGlow';
 import { sameMoonshadowKeepsake, visibleMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
 import { planFullGardenLight } from '@/engine/fullGardenLight';
 import { detectPairScene, toggleResonanceCard } from '@/engine/cardResonance';
+import { planJournalStudies } from '@/engine/journalStudies';
 import { recordObservations, type ObservationKind, type ObservationRecord } from '@/engine/observationJournal';
 import './ui/gameHud.css';
 import { Application } from 'pixi.js';
@@ -33,6 +35,7 @@ import {
   upgradeFacilityOnTile
 } from '@/engine/facilityActions';
 import {
+  claimFieldPostcard,
   getPostcardBonusBePerMin,
   rollBubblePostcard,
   rollOfflinePostcard,
@@ -156,6 +159,7 @@ async function bootstrap() {
     const pending = [...pendingObservations];
     const extraPhotos = [...pendingExtraPhotos];
     const beforeExtra = extraMemoryProgress(save.extraMemories, save.observations);
+    const beforeExtraCount = extraMemoryCount(save);
     const keepsakes = [...pendingKeepsakes];
     const heardMoonlitSpring = pendingMoonlitSpring;
     const newBird = pendingBird;
@@ -175,6 +179,7 @@ async function bootstrap() {
       const afterExtra = extraMemoryProgress(save.extraMemories, save.observations);
       if (!beforeExtra.bird && afterExtra.bird) hud.showToast('番外卡解鎖：黃昏的兩封信');
       else if (!beforeExtra.deer && afterExtra.deer) hud.showToast('番外卡解鎖：雨停以後');
+      else if (extraMemoryCount(save) > beforeExtraCount) hud.showToast('番外記憶有新篇章，打開記憶卡冊看看。');
       for (const [bottle, gift] of keepsakes) {
         if (pendingKeepsakes.get(bottle) === gift) pendingKeepsakes.delete(bottle);
       }
@@ -269,6 +274,7 @@ async function bootstrap() {
     const slots = save.cardResonance?.bottles[activeBottleId(save)] ?? [];
     grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, slots));
     grid.setPairResonance(detectPairScene(save.tiles, save.ambience, slots));
+    grid.setJournalStudies(planJournalStudies(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, save.observations));
     grid.setBubbles(activeBubbles);
     refreshWorkshop(true);
 
@@ -502,7 +508,10 @@ async function bootstrap() {
     collect: exclusive(async (id: TidalDiscoveryId) => {
       const tidalBottle = collectTidalDiscovery(save.tidalBottle, id);
       if (!tidalBottle) return false;
+      const beforeExtraCount = extraMemoryCount(save);
       save = await saveGameToIndexedDB({ ...save, tidalBottle }, Date.now(), false);
+      refreshAll();
+      if (extraMemoryCount(save) > beforeExtraCount) hud.showToast('番外記憶有新的潮岸篇章。');
       return true;
     }),
     edit: exclusive(async (action: TidalEdit) => {
@@ -662,6 +671,19 @@ async function bootstrap() {
         sound.playUnlockFanfare();
         hud.showToast('存檔已還原');
         return true;
+      }),
+      onClaimFieldPostcard: exclusive(async (id) => {
+        const result = claimFieldPostcard(save, id);
+        if (!result?.postcard) return;
+        try {
+          save = await saveGameToIndexedDB(result.updatedSave);
+        } catch {
+          hud.showToast('明信片還沒收存成功，請再試一次。');
+          return;
+        }
+        refreshAll();
+        sound.playUnlockFanfare();
+        hud.showToast(`✉️ 收下「${result.postcard.title}」，可以翻看插畫了。`);
       }),
       onClaimOfflineReward: exclusive(async () => {
         // Claim the amount the modal showed, without reading a newer activity clock.
