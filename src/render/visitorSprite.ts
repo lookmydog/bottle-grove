@@ -1,21 +1,25 @@
 import { Assets, Rectangle, Sprite, Texture } from 'pixi.js';
 import { VISITOR_ATLAS, visitorAtlasUrl, type VisitorArt } from './visitorAtlas';
 
-const cache = new Map<VisitorArt, Promise<readonly Texture[]>>();
+export const SINGLE_VISITOR_ART = ['mist-seed-fairy','dewdrop-deer','lantern-sprite'] as const;
+type SingleVisitorArt = typeof SINGLE_VISITOR_ART[number];
+const cache = new Map<VisitorArt | SingleVisitorArt, Promise<readonly Texture[]>>();
 
 /** Share atlas textures between encounters; an unavailable atlas leaves the original art visible. */
 export class VisitorSprite extends Sprite {
   private frames?: readonly Texture[];
   private widest = 1;
 
-  constructor(art: Exclude<VisitorArt, 'eel'>) {
+  constructor(art: Exclude<VisitorArt, 'eel'> | SingleVisitorArt) {
     super();
     this.visible = false;
     this.eventMode = 'none';
     let loading = cache.get(art);
     if (!loading) {
-      loading = Assets.load<Texture>(visitorAtlasUrl(art)).then(atlas => VISITOR_ATLAS[art].map(([x,y,w,h]) =>
-        new Texture({source:atlas.source,frame:new Rectangle(x,y,w,h)})));
+      const atlasArt=(art in VISITOR_ATLAS) ? art as VisitorArt : undefined;
+      const url=atlasArt ? visitorAtlasUrl(atlasArt) : `/art/visitors/${art}.webp`;
+      loading = Assets.load<Texture>(url).then(atlas => atlasArt ? VISITOR_ATLAS[atlasArt].map(([x,y,w,h]) =>
+        new Texture({source:atlas.source,frame:new Rectangle(x,y,w,h)})) : [atlas]);
       cache.set(art,loading);
     }
     void loading.then(frames=>{

@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { VisitorSprite } from './visitorSprite';
 import type { ReflectionPuddle } from '@/engine/afterRain';
 
 const SCENE_MS = 26_000;
@@ -11,7 +12,7 @@ interface PuddleSprite {
   root: Container;
   ripple: Graphics;
   treeReflection: Graphics;
-  deer: Graphics | null;
+  deer: { root:Container; fallback:Graphics; art:VisitorSprite } | null;
   memory?: Graphics;
 }
 
@@ -29,7 +30,7 @@ export class AfterRainLayer extends Container {
   }
 
   get deerVisible(): boolean {
-    return this.sprites.some(sprite => (sprite.deer?.alpha ?? 0) * sprite.root.alpha > 0.55);
+    return this.sprites.some(sprite => (sprite.deer?.root.alpha ?? 0) * sprite.root.alpha > 0.55);
   }
 
   get hasPuddles(): boolean {
@@ -71,8 +72,8 @@ export class AfterRainLayer extends Container {
 
       const deer = plan.deer ? this.drawDeer() : null;
       if (deer) {
-        deer.alpha = 0;
-        root.addChild(deer);
+        deer.root.alpha = 0;
+        root.addChild(deer.root);
       }
       let memory: Graphics | undefined;
       if (plan.memoryGlow) {
@@ -85,7 +86,7 @@ export class AfterRainLayer extends Container {
     }
   }
 
-  private drawDeer(): Graphics {
+  private drawDeer() {
     const deer = new Graphics();
     const ink = 0xffe6ae;
     // The herd's first visitor is only a tiny silhouette reflected in this puddle.
@@ -101,7 +102,13 @@ export class AfterRainLayer extends Container {
       .moveTo(12, -7).lineTo(14, -7)
       .stroke({ color: ink, width: 1.2, cap: 'round' });
     deer.circle(11.4, -3.3, 0.6).fill(0x4a3423);
-    return deer;
+    const root = new Container();
+    const art = new VisitorSprite('dewdrop-deer');
+    art.anchor.set(.5);
+    art.position.set(3.5,.2);
+    art.alpha = .83;
+    root.addChild(deer,art);
+    return {root,fallback:deer,art};
   }
 
   revalidate(eligible: readonly ReflectionPuddle[]): void {
@@ -112,7 +119,7 @@ export class AfterRainLayer extends Container {
         return false;
       }
       if (sprite.deer && !current.lanternLit) {
-        sprite.deer.destroy();
+        sprite.deer.root.destroy({children:true});
         sprite.deer = null;
       }
       if (sprite.memory && (!current.twinSpring || !current.lanternLit)) {
@@ -149,9 +156,10 @@ export class AfterRainLayer extends Container {
         }
       }
       if (sprite.deer) {
-        sprite.deer.alpha = clamp01((this.elapsed - DEER_START) / 800) *
+        sprite.deer.root.alpha = clamp01((this.elapsed - DEER_START) / 800) *
           clamp01((DEER_END - this.elapsed) / 2000);
-        sprite.deer.y = Math.sin(this.elapsed / 600) * 0.65;
+        sprite.deer.root.y = Math.sin(this.elapsed / 600) * 0.65;
+        sprite.deer.fallback.visible = !sprite.deer.art.draw(0,19,.68);
       }
     }
   }

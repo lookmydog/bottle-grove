@@ -3,11 +3,12 @@ import { before, after, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
-let vite, api, backup;
+let vite, api, backup, art;
 before(async () => {
   vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   api = await vite.ssrLoadModule('/src/engine/tidalBottle.ts');
   backup = await vite.ssrLoadModule('/src/storage/saveStorage.ts');
+  art = await vite.ssrLoadModule('/src/ui/tidalVisitorArt.ts');
 });
 after(async () => { await vite?.close(); });
 
@@ -63,4 +64,37 @@ test('backup preserves discoveries/new tiles and drops unknown or duplicate ids 
   assert.deepEqual(saved.tidalBottle.tiles,scene.tiles);
   assert.deepEqual(saved.tiles,save.tiles);
   assert.equal(saved.resources.bioEssence,177723);
+});
+
+
+test('every eligible tide visitor appears before and after collection, with dedicated eel canvas', () => {
+  const webps = new Set();
+  for (const {id} of api.TIDAL_DISCOVERIES) {
+    const modelBefore = model(layouts[id]);
+    const modelAfter = api.collectTidalDiscovery(modelBefore,id);
+    assert.deepEqual(api.tidalSightings(modelBefore),api.tidalSightings(modelAfter),id);
+    const render = (scene) => art.tidalVisitorMarkup(api.tidalSightings(scene).map(item=>item.id));
+    assert.equal(render(modelBefore),render(modelAfter),id);
+    const marker = 'data-tidal-species="' + id + '"';
+    const opposite = {...modelAfter,tide:modelAfter.tide==='low'?'high':'low'};
+    assert.ok(!render(opposite).includes(marker),id);
+    if (id==='eel') {
+      assert.ok(!render(modelAfter).includes(marker),'eel stays with the original animation canvas');
+      continue;
+    }
+    assert.ok(render(modelAfter).includes(marker),id);
+    const sprite = readFileSync(new URL('../public'+art.tidalVisitorUrl(id),import.meta.url));
+    assert.equal(sprite.toString('ascii',8,16),'WEBPVP8X',id);
+    assert.ok((sprite[20]&16)!==0,id+' keeps alpha');
+    webps.add(art.tidalVisitorUrl(id));
+  }
+  assert.equal(webps.size,11);
+});
+
+test('two species sharing one qualified tile both get their own board art', () => {
+  const scene = model(['high',['pool',4,5],['pool',3,5],['pool',5,5],['reed',4,6]]);
+  const here = api.tidalSightings(scene).filter(({at})=>at.x===4&&at.y===5).map(s=>s.id);
+  assert.deepEqual(here,['jelly','ray']);
+  const markup = art.tidalVisitorMarkup(here);
+  assert.equal((markup.match(/data-tidal-species=/g)??[]).length,2);
 });

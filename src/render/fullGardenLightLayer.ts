@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { VisitorSprite } from './visitorSprite';
 import type { FullGardenLightPlan, FullGardenTone } from '@/engine/fullGardenLight';
 
 type Point = { x: number; y: number };
@@ -115,7 +116,12 @@ export class FullGardenLightLayer extends Container {
       .circle(11.5, -0.3, 1.75).fill(0xfffae2);
     character.moveTo(-1, 12).lineTo(-3, 16).moveTo(3, 12).lineTo(3.5, 16)
       .stroke({ color: 0xffe0b1, width: 1, cap: 'round' });
-    fairy.addChild(character);
+    const art = new VisitorSprite('lantern-sprite');
+    art.anchor.set(.5);
+    const paintedLight = new Graphics().circle(11.5,-.3,3.3).fill({color:colored,alpha:.6})
+      .circle(11.5,-.3,1.55).fill(0xfff0bd);
+    paintedLight.visible = false;
+    fairy.addChild(character,art,paintedLight);
     this.addChild(fairy);
 
     const motes = Array.from({ length: 5 }, (_, i) => {
@@ -149,6 +155,8 @@ export class FullGardenLightLayer extends Container {
       const flap = 0.43 + (0.57 + Math.cos(elapsed / 35) * 0.43) * 0.57;
       wings[0].scale.x = flap;
       wings[1].scale.x = -flap;
+      paintedLight.visible=art.draw(0,34);
+      character.visible=wings[0].visible=wings[1].visible=!paintedLight.visible;
       for (const [i, mote] of motes.entries()) {
         const theta = elapsed / (490 + i * 40) + i * Math.PI * 0.4;
         mote.position.set(fairy.x + Math.cos(theta) * (17 + i * 2), fairy.y + Math.sin(theta) * (11 + i * 2));
