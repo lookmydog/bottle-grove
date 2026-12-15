@@ -1,3 +1,4 @@
+import { bindTutorial, TUTORIAL_BUTTON_MARKUP, TUTORIAL_MARKUP } from '@/ui/tutorialPanel';
 import { BottleDraftPanel } from '@/ui/bottleDraftPanel';
 import { DiscoveryTracker, TRACKER_MARKUP, FROG_GOAL_MARKUP } from '@/ui/discoveryTracker';
 import type { BottleDraft } from '@/engine/bottleDraft';
@@ -141,6 +142,7 @@ export class BottleGroveHud {
   private readonly postcardFilter: CollectionFilter;
   private readonly memoryFilter: CollectionFilter;
   private readonly journey: BottleJourneyPanel;
+  private readonly tutorial: HTMLDialogElement;
   private readonly draftPanel: BottleDraftPanel;
   private readonly tracker: DiscoveryTracker;
   private readonly seasonalCollection: SeasonalCollectionPanel;
@@ -191,6 +193,7 @@ export class BottleGroveHud {
     this.memoryFilter = new CollectionFilter(this.rootEl.querySelector<HTMLElement>('[data-ref="extraMemories"]')!,
       '[data-extra-memory-card]', entry => entry.dataset.collected === 'true');
     this.seasonalCollection = new SeasonalCollectionPanel(this.rootEl, callbacks.onSeasonalAction);
+    this.tutorial = bindTutorial(this.rootEl);
     this.journey = new BottleJourneyPanel(this.rootEl, TERRARIUM_CONFIG.gridSize, {
       dismiss: () => void this.callbacks.onDismissFirstDiscovery(),
       spring: () => this.callbacks.onSelectBuildFacility('spring'),
@@ -224,7 +227,7 @@ export class BottleGroveHud {
   }
 
   public isWatchingBottle(): boolean {
-    return this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden') &&
+    return !this.tutorial.open && this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden') &&
       document.querySelector('.bg-tidal-panel[open], .bg-draft[open]') === null;
   }
 
@@ -270,6 +273,7 @@ export class BottleGroveHud {
             <select class="bg-ambience-select" data-ref="ambienceSelect" aria-label="氛圍模式">
               ${ambienceOptions}
             </select>
+            ${TUTORIAL_BUTTON_MARKUP}
           </div>
         </div>
         <div class="bg-stats-grid">
@@ -301,6 +305,7 @@ export class BottleGroveHud {
         ${FIRST_DISCOVERY_MARKUP}
         ${TRACKER_MARKUP}
       </header>
+      ${TUTORIAL_MARKUP}
 
       <div class="bg-bottom-dock">
         <div class="bg-toast is-hidden" data-ref="toast"></div>
