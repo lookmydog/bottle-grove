@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { VisitorSprite } from './visitorSprite';
 import type { MossSnailScene } from '@/engine/mossSnail';
 
 type Point = { x: number; y: number };
@@ -11,10 +12,13 @@ const CYCLE_MS = 16800;
 
 export class MossSnailLayer extends Container {
   private sceneId = '';
+  private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private elapsed = 0;
   private model: {
     shell: Graphics;
     eyes: Graphics;
+    art: VisitorSprite;
+    shade: Graphics;
     snail: Container;
     mist: Graphics[];
     trail: Graphics[];
@@ -67,7 +71,12 @@ export class MossSnailLayer extends Container {
       .stroke({ color: 0xcdeec7, width: 1.3, cap: 'round' });
     eyes.circle(6, -8, 1.55).fill(0xe5f4ae);
     eyes.circle(11, -6, 1.55).fill(0xe5f4ae);
-    snail.addChild(shell, eyes);
+    const art = new VisitorSprite('snail');
+    art.anchor.set(.55,.95);
+    art.position.set(0,4);
+    const shade = new Graphics().ellipse(-2,5,11,2.8).fill({ color:0x0b2525, alpha:.45 });
+    shade.visible = false;
+    snail.addChild(shell,eyes,shade,art);
     snail.scale.x = Math.sign(finish.x - start.x) || 1;
     this.addChild(snail);
 
@@ -79,7 +88,7 @@ export class MossSnailLayer extends Container {
       return cloud;
     });
 
-    this.model = { shell, eyes, snail, mist, trail, start, finish };
+    this.model = { shell, eyes, art, shade, snail, mist, trail, start, finish };
     this.advance(0);
   }
 
@@ -90,7 +99,7 @@ export class MossSnailLayer extends Container {
   advance(deltaMs: number): void {
     if (!this.model) return;
     this.elapsed = (this.elapsed + Math.min(50, Math.max(0, deltaMs))) % CYCLE_MS;
-    const { snail, shell, eyes, mist, trail, start, finish } = this.model;
+    const { snail, shell, eyes, art, shade, mist, trail, start, finish } = this.model;
     const active = this.elapsed - 550;
     const progress = clamp((active - PEEK_MS) / (CRAWL_END_MS - PEEK_MS));
     const current = mix(start, finish, progress * progress * (3 - 2 * progress));
@@ -99,6 +108,12 @@ export class MossSnailLayer extends Container {
     eyes.alpha = visible;
     shell.alpha = visible * clamp((active - 350) / 680);
     eyes.y = Math.sin(active / 235) * 0.35;
+    const frame = active < PEEK_MS ? 0 : active >= CRAWL_END_MS || this.reduced.matches ? 3 :
+      1 + Math.floor((active - PEEK_MS) / 560) % 2;
+    shade.visible = art.draw(frame,25);
+    art.alpha = visible * clamp((active - 120) / 650);
+    shade.alpha = shell.alpha;
+    shell.visible = eyes.visible = !shade.visible;
 
     const split = clamp((active - 300) / 3600);
     for (const [index, cloud] of mist.entries()) {

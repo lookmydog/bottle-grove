@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { VisitorSprite } from './visitorSprite';
 import type { SkyVisitor } from '@/engine/skyVisitors';
 
 type Point = { x: number; y: number };
@@ -12,6 +13,7 @@ const face = (a: Point, b: Point) => Math.sign(b.x - a.x) || 1;
 
 export class SkyVisitorLayer extends Container {
   private sceneId = '';
+  private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private elapsed = 0;
   private animate?: (ms: number) => void;
   private subject: Container | null = null;
@@ -87,7 +89,9 @@ export class SkyVisitorLayer extends Container {
     const wing = new Graphics();
     wing.moveTo(2, -3).quadraticCurveTo(-4, -15, -13, -10).quadraticCurveTo(-8, -1, 2, -3)
       .fill(0xcd8068).stroke({ color: 0xf7c39a, width: 1.1 });
-    bird.addChild(body, wing);
+    const art = new VisitorSprite('bird');
+    art.anchor.set(.57,.89);
+    bird.addChild(body,wing,art);
     this.addChild(bird);
     this.subject = bird;
 
@@ -95,6 +99,8 @@ export class SkyVisitorLayer extends Container {
       const p = lerp(a, b, t);
       bird.position.set(p.x, p.y - Math.sin(t * Math.PI) * arc);
       bird.scale.x = face(a, b);
+      art.anchor.y = .72;
+      body.visible = wing.visible = !art.draw(this.reduced.matches ? 2 : Math.floor(ms/110)%2,33);
       wing.scale.y = 0.62 + Math.sin(ms / 52) * 0.45;
     };
     return elapsed => {
@@ -104,6 +110,8 @@ export class SkyVisitorLayer extends Container {
       if (t < 500) return;
       const age = t - 500;
       bird.alpha = clamp(age / 270);
+      art.anchor.y = .89;
+      body.visible = wing.visible = !art.draw(2,33);
       leaf.alpha = clamp(age / 350);
       leaf.position.set(landing.x + face(start, landing) * 13, landing.y);
       if (age < 1250) {
@@ -175,7 +183,9 @@ export class SkyVisitorLayer extends Container {
     fins.moveTo(-6, -1).quadraticCurveTo(-1, -2, 7, 0).stroke({ color: 0xf1e1ff, width: 1 });
     fins.circle(4, -1, 1.4).fill(0xfaf1ff);
     fins.circle(-2, -5, 0.85).fill(0xcdb3fb);
-    ray.addChild(outline, fins);
+    const art = new VisitorSprite('ray');
+    art.position.set(-2,0);
+    ray.addChild(outline,fins,art);
     this.addChild(ray);
     this.subject = ray;
 
@@ -187,6 +197,11 @@ export class SkyVisitorLayer extends Container {
       ray.position.set(here.x, here.y - 11 - Math.sin(clamp(t / travelMs) * Math.PI) * 11);
       ray.scale.x = face(path[segment], path[segment + 1]);
       fins.scale.y = 0.66 + Math.cos(t / 135) * 0.27;
+      const wave = this.reduced.matches ? 1 : Math.cos(t / 135);
+      const frame = wave >= -.16 ? 0 : 1;
+      art.anchor.set(.68,frame===0 ? .41 : .265);
+      art.rotation = this.reduced.matches ? 0 : Math.sin(t / 155) * .075;
+      outline.visible = fins.visible = !art.draw(frame,46,.91+.08*wave);
       for (const [index, star] of wake.entries()) {
         const delay = 85 + index * 88;
         const past = pathPoint(t - delay);

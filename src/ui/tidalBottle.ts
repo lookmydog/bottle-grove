@@ -3,6 +3,7 @@ import {
   type TidalBottle, type TidalDiscoveryId, type TidalEdit, type TidalObject, type TidalPoint, type Tide,
 } from '@/engine/tidalBottle';
 import { TidalWaterControl } from '@/ui/tidalWaterControl';
+import { TidalEelSprite } from './tidalEelSprite';
 import './tidalBottle.css';
 
 type Tool = 'move' | 'remove' | TidalObject;
@@ -35,6 +36,7 @@ const eq = (a: TidalPoint | undefined, b: TidalPoint) => a?.x === b.x && a.y ===
 export class TidalBottlePanel {
   private readonly el = document.createElement('dialog');
   private readonly water = new TidalWaterControl(this.el);
+  private readonly eel = new TidalEelSprite();
   private previewTide: Tide = 'low';
   private tool: Tool = 'move';
   private selected?: TidalPoint;
@@ -50,6 +52,7 @@ export class TidalBottlePanel {
     this.el.addEventListener('click', e => { void this.click(e); });
     this.el.addEventListener('close', () => {
       this.water.leave();
+      this.eel.bind();
       this.opener?.focus();
     });
     document.body.append(this.el);
@@ -105,6 +108,7 @@ export class TidalBottlePanel {
         }
       }
       this.water.setGarden(false);
+      this.eel.bind();
       if (focusSelector) this.el.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
       return;
     }
@@ -161,6 +165,9 @@ export class TidalBottlePanel {
         '>購買 · ' + fmt(TIDAL_BOTTLE_COST) + ' BE</button></div>') +
       '<p class="bg-tidal-feedback" role="status">' + this.notice + '</p>';
     this.water.setGarden(true);
+    const eel = bottle && sightings.find(s=>s.id==='eel');
+    const cell = eel && eel.at.y*TIDAL_SIZE+eel.at.x;
+    this.eel.bind(cell===undefined ? null : this.el.querySelector<HTMLElement>('[data-cell="' + cell + '"]'));
     if (focusSelector) this.el.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
   }
 

@@ -1,3 +1,4 @@
+import { VisitorSprite } from './visitorSprite';
 import { frogShelterPose, FROG_SHELTER_ARRIVAL_MS } from '@/render/frogShelterMotion';
 import { createFacilitySkinArt } from '@/render/facilitySkinArt';
 import { createFacilitySprite, loadFacilityArt } from '@/render/facilityArt';
@@ -98,7 +99,9 @@ interface WalkingCat {
 
 interface HabitatSprite {
   root: Container;
-  critter: Graphics;
+  critter: Container;
+  classic: Graphics;
+  art: VisitorSprite;
   accent: Graphics;
   active: boolean;
   age: number;
@@ -605,7 +608,12 @@ export class IsoTerrariumGrid {
     const feature = this.gridToBoardLocal(scene.feature.x, scene.feature.y);
     const side = feature.x > tree.x ? 1 : -1;
     const ground = new Graphics();
-    const critter = new Graphics();
+    const critter = new Container();
+    const classic = new Graphics();
+    const art = new VisitorSprite(scene.kind === 'frog' ? 'frog' : 'cat');
+    art.anchor.set(scene.kind === 'frog' ? .5 : .52, scene.kind === 'frog' ? .94 : .88);
+    if (scene.kind === 'frog') art.y = 3;
+    critter.addChild(classic,art);
     const accent = new Graphics();
     root.addChild(ground, accent, critter);
     this.habitatContainer.addChild(root);
@@ -649,10 +657,10 @@ export class IsoTerrariumGrid {
           accent.alpha = 0;
         }
       }
-      critter.ellipse(0, 0, 8, 5).fill(0x86efac).stroke({ color: 0x123a2d, width: 1.4 });
+      classic.ellipse(0, 0, 8, 5).fill(0x86efac).stroke({ color: 0x123a2d, width: 1.4 });
       for (const x of [-4, 4]) {
-        critter.circle(x, -4, 3.2).fill(0x86efac).stroke({ color: 0x123a2d, width: 1 });
-        critter.circle(x, -4.5, 1.1).fill(0x0b2921);
+        classic.circle(x, -4, 3.2).fill(0x86efac).stroke({ color: 0x123a2d, width: 1 });
+        classic.circle(x, -4.5, 1.1).fill(0x0b2921);
       }
     } else {
       if (scene.walk) {
@@ -676,23 +684,23 @@ export class IsoTerrariumGrid {
       }
       critter.position.set(tree.x + side * 10, tree.y + 5);
       critter.scale.x = side;
-      critter.moveTo(-6, -1).quadraticCurveTo(-17, 1, -14, -6)
+      classic.moveTo(-6, -1).quadraticCurveTo(-17, 1, -14, -6)
         .stroke({ color: 0xc4b5fd, width: 2, cap: 'round' });
-      critter.ellipse(-2, 0, 7, 4.5).fill(0x292442).stroke({ color: 0xc4b5fd, width: 1 });
+      classic.ellipse(-2, 0, 7, 4.5).fill(0x292442).stroke({ color: 0xc4b5fd, width: 1 });
 
       const head = walk?.head ?? new Graphics();
       head.poly([2, -6, 3, -11, 6, -8, 9, -11, 10, -5, 8, -2, 3, -2])
         .fill(0x292442).stroke({ color: 0xc4b5fd, width: 1 });
       head.circle(5, -5, 0.8).fill(0xfde68a);
       head.circle(8, -5, 0.8).fill(0xfde68a);
-      critter.addChild(head);
+      classic.addChild(head);
       if (walk) {
-        critter.addChild(walk.paw);
-        this.updateWalkingCat(critter, walk, 0);
+        classic.addChild(walk.paw);
+        this.updateWalkingCat(critter, art, walk, 0);
       }
     }
 
-    return { root, critter, accent, active: true, age: 0, critterY: shelterHop?.to.y ?? critter.y, kind: scene.kind, frog: scene.frog, walk, shelterHop };
+    return { root, critter, classic, art, accent, active: true, age: 0, critterY: shelterHop?.to.y ?? critter.y, kind: scene.kind, frog: scene.frog, walk, shelterHop };
   }
 
   private createWalkingCat(plan: MoonshadowWalk, root: Container, resonance?: MoonshadowResonance): WalkingCat {
@@ -770,7 +778,7 @@ export class IsoTerrariumGrid {
     return { stops, springStop: plan.springStop + 1, waterSide, head: new Graphics(), paw, ripple, home, warmth, moon };
   }
 
-  private updateWalkingCat(cat: Graphics, walk: WalkingCat, age: number): void {
+  private updateWalkingCat(cat: Container, art: VisitorSprite, walk: WalkingCat, age: number): void {
     const stepMs = 630;
     const waitMs = 800;
     const waterMs = walk.moon ? 2400 : 1450;
@@ -789,6 +797,8 @@ export class IsoTerrariumGrid {
     if (walk.warmth) walk.warmth.alpha = 0;
     walk.paw.alpha = 0;
     walk.head.y = 0;
+    art.rotation = 0;
+    art.draw(0,28);
 
     const face = (from: GridCoord, to: GridCoord) => Math.sign(to.x - from.x) || 1;
     const step = (from: GridCoord, to: GridCoord, progress: number) => {
@@ -797,6 +807,7 @@ export class IsoTerrariumGrid {
         from.y + (to.y - from.y) * progress + 4 - Math.abs(Math.sin(progress * Math.PI * 2)) * 2
       );
       cat.scale.x = face(from, to);
+      if (!this.reduceFrogMotion.matches && progress > 0) art.draw(Math.min(3,Math.floor(progress*4)),28);
     };
 
     if (walk.home) {
@@ -829,6 +840,7 @@ export class IsoTerrariumGrid {
           cat.scale.x = walk.waterSide;
           walk.head.y = motion * 2;
           walk.paw.alpha = motion;
+          art.rotation = motion * .16 * walk.waterSide;
           const ring = Math.max(0, (t - 430) / (waterMs - 430));
           walk.ripple.scale.set(0.4 + ring * 1.1);
           walk.ripple.alpha = t > 430 ? (1 - ring) * 0.9 : 0;
@@ -857,6 +869,7 @@ export class IsoTerrariumGrid {
     const groom = Math.max(0, Math.sin(t / 135)) * Math.min(1, t / 350);
     walk.head.y = groom * 2.5;
     walk.paw.alpha = groom;
+    art.rotation = groom * .16 * cat.scale.x;
     if (walk.warmth) {
       walk.warmth.alpha = Math.max(0, Math.min(1, t / 320, (groomMs - t) / 450)) * (0.72 + Math.sin(t / 180) * 0.22);
     }
@@ -873,6 +886,7 @@ export class IsoTerrariumGrid {
       }
       sprite.age += dt;
       if (sprite.kind === 'frog') {
+        sprite.classic.visible = !sprite.art.draw(0,18);
         const shelter = sprite.frog?.habit === 'shelter';
         const lamp = sprite.frog?.habit === 'lantern';
         const ripple = (sprite.age % (shelter ? 2130 : lamp ? 1050 : 1500)) / (shelter ? 2130 : lamp ? 1050 : 1500);
@@ -905,8 +919,10 @@ export class IsoTerrariumGrid {
           }
         }
       } else if (sprite.walk) {
-        this.updateWalkingCat(sprite.critter, sprite.walk, sprite.age);
+        this.updateWalkingCat(sprite.critter,sprite.art,sprite.walk,sprite.age);
+        sprite.classic.visible = !sprite.art.visible;
       } else {
+        sprite.classic.visible = !sprite.art.draw(0,28);
         sprite.accent.alpha = 0.72 + Math.sin(sprite.age / 650) * 0.23;
         sprite.critter.scale.y = 1 + Math.max(0, Math.sin(sprite.age / 570)) * 0.12;
       }
