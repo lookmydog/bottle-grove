@@ -15,6 +15,7 @@ export class ResidentBirdLayer extends Container {
   private readonly wing = new Graphics();
   private readonly classic = new Container();
   private readonly art = new VisitorSprite('bird');
+  private readonly paintedSleepingEye = new Graphics();
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly eye = new Graphics();
   private readonly sleepingEye = new Graphics();
@@ -50,7 +51,12 @@ export class ResidentBirdLayer extends Container {
     this.eye.circle(6.7, -10.9, 1.55).fill(0x392b39).circle(7.1, -11.5, 0.54).fill(0xfff3d8);
     this.sleepingEye.moveTo(4.8, -10.2).quadraticCurveTo(6.7, -8.5, 8.2, -10.1).stroke({ color: edge, width: 1.1 });
     this.classic.addChild(body,this.wing,this.eye,this.sleepingEye);
-    this.shape.addChild(this.classic,this.art);
+    // At the painterly folded-wing pose's pupil, in 38px sprite coordinates.
+    this.paintedSleepingEye.ellipse(7.34,-13.76,1.76,1.62).fill(0xdeb482)
+      .moveTo(6.29,-13.69).quadraticCurveTo(7.36,-12.88,8.37,-13.81)
+      .stroke({color:0x65422e,width:.68,cap:'round'});
+    this.paintedSleepingEye.visible = false;
+    this.shape.addChild(this.classic,this.art,this.paintedSleepingEye);
     this.leaf.ellipse(0, 0, 5.7, 2.8).fill(0xf7bf65).stroke({ color: 0xffdc9a, width: 0.9 });
     this.leaf.moveTo(-4.3, 1).lineTo(4.4, -1).stroke({ color: 0xa56a43, width: 0.8 });
     this.pin.roundRect(-7, -29, 14, 12, 5).fill({ color: 0x243b36, alpha: 0.85 });
@@ -143,12 +149,13 @@ export class ResidentBirdLayer extends Container {
     this.wing.scale.y = flying ? 0.9 + Math.sin(this.clock / 43) * 0.55 : 0.48 + dipping * 0.38;
     this.eye.visible = !sleeping && (this.clock % 3600 < 3440);
     this.sleepingEye.visible = !this.eye.visible;
-    const frame = flying && !this.reduced.matches ? Math.floor(this.clock/108)%2 : activity==='bathe' && !flying ? 3 : 2;
+    // Roost with folded painted wings and a closed eye, not the legacy icon.
+    const frame = sleeping ? 0 : flying && !this.reduced.matches ? Math.floor(this.clock/108)%2 :
+      activity==='bathe' && !flying ? 3 : 2;
     this.art.anchor.set(.57, flying ? .72 : .89);
     const painted = this.art.draw(frame,38);
-    // Keep the hand-drawn closed-eye pose for a sleeping bird.
-    this.art.visible = painted && !sleeping;
-    this.classic.visible = !this.art.visible;
+    this.paintedSleepingEye.visible = painted && sleeping;
+    this.classic.visible = !painted;
     for (let i = 0; i < this.ripple.length; i++) {
       const phase = ((pose + i * 350) % 830) / 830;
       const wave = this.ripple[i];
