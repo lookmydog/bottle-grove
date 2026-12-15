@@ -165,7 +165,7 @@ export class TidalBottlePanel {
         '" aria-label="第 ' + (point.y + 1) + ' 列，第 ' + (point.x + 1) + ' 格：' + occupant +
         (visitorNames.length ? '，' + visitorNames.join('、') : '') + '"' +
         (reflection ? ' data-reflection="true"' : '') +
-        (wet ? ' data-tidal-water="sea"' : tile?.kind === 'pool' ? ' data-tidal-water="pool"' : '') +
+        (wet && !shoreline ? ' data-tidal-water="sea"' : tile?.kind === 'pool' ? ' data-tidal-water="pool"' : '') +
         (!editable || this.busy ? ' disabled' : '') + '>' + (tile ? svg(tile.kind, 'bg-tidal-object') : '') +
         (reflection ? '<span class="bg-tidal-reflection"></span>' : '') +
         (signs ? '<span class="bg-tidal-sighting" aria-hidden="true"></span>' : '') +
@@ -192,7 +192,8 @@ export class TidalBottlePanel {
       (t === 'low' ? '低潮' : '高水位') + '</button>').join('');
     this.el.innerHTML = heading + viewNav +
       (shoreline ? '<p class="bg-tidal-about">' + (bottle ? '預覽你目前的瓶景' : '預覽範例瓶景') +
-        '。只看水位變化，不會儲存或收錄發現。</p><div class="bg-tidal-toggles" aria-label="預覽水位">' + tides + '</div>' :
+        '。輕晃或輕拍只會起波，不會改水位或存檔。</p>' +
+        '<div class="bg-tidal-toggles" aria-label="預覽水位">' + tides + '</div>' + this.water.markup :
       demo ? '<p class="bg-tidal-about">試走不花 BE、不改你的瓶景。挪動浮木，看看夕殼蟹會往哪走。</p>' +
         '<div class="bg-tidal-crab-actions"><button type="button" data-command="crab-move">浮木移到' +
         (this.crabDemoAlternate ? '左側' : '上方') +
@@ -218,8 +219,8 @@ export class TidalBottlePanel {
         '<button type="button" data-command="buy"' + (this.busy || !canPurchase || balance < TIDAL_BOTTLE_COST ? ' disabled' : '') +
         '>購買 · ' + fmt(TIDAL_BOTTLE_COST) + ' BE</button></div>') +
       '<p class="bg-tidal-feedback" role="status">' + this.notice + '</p>';
-    this.water.setGarden(!demo && !shoreline);
     if (shoreline) this.shore.draw(this.el,this.shoreTide);
+    this.water.setGarden(!demo);
     playTidalCrabWalk(this.el,crab,shoreline ? Number.POSITIVE_INFINITY : performance.now()-this.routeStarted);
     const eel = editable || shoreline ? sightings.find(s=>s.id==='eel') : undefined;
     const cell = eel ? eel.at.y*TIDAL_SIZE+eel.at.x : undefined;

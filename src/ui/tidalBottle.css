@@ -178,3 +178,5 @@
   transition:none;
 }
 .bg-tidal-panel .is-shore-preview .bg-tidal-object { z-index:2; }
+/* The water field is translucent and clipped to the animated coastline; keep objects in front. */
+.bg-tidal-panel .is-shore-preview .bg-tidal-water-canvas { z-index:2; }
