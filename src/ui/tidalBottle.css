@@ -160,3 +160,25 @@
 @keyframes bg-tidal-creature-breathe { from {transform:translateY(0) scaleY(.96)} to {transform:translateY(-1px) scaleY(1.03)} }
 @keyframes bg-tidal-creature-swim { from {transform:translate(-1px,0) rotate(-3deg)} to {transform:translate(1px,-3px) rotate(3deg)} }
 @media (prefers-reduced-motion:reduce) { .bg-tidal-creature { animation:none; } }
+
+.bg-tidal-crab-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin: .4rem 0; }
+.bg-tidal-crab-layer { position:absolute; inset:3px; z-index:3; pointer-events:none; }
+.bg-tidal-crab-trace { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:#fff3ba; stroke-width:.08; }
+.bg-tidal-crab-trace polyline { stroke-dasharray:.09 .13; stroke-linecap:round; }
+.bg-tidal-crab-trace circle { fill:#77584066; }
+.bg-tidal-crab-walker { position:absolute; width:13.5%; aspect-ratio:1; z-index:1; }
+.bg-tidal-crab-walker .bg-tidal-creatures { inset:0; }
+
+.bg-tidal-shore {
+  position:absolute; inset:3px; width:calc(100% - 6px); height:calc(100% - 6px);
+  z-index:1; pointer-events:none; overflow:hidden;
+}
+.bg-tidal-panel .has-waterline .bg-tidal-cell {
+  background:radial-gradient(ellipse at 38% 32%,#b1a381,#9d906e 87%);
+  transition:none;
+}
+.bg-tidal-panel .has-waterline .bg-tidal-object { z-index:2; }
+/* The water field is translucent and clipped to the animated coastline; keep objects in front. */
+.bg-tidal-panel .has-waterline .bg-tidal-water-canvas { z-index:2; }
+.bg-tidal-toggles { flex-wrap:wrap; }
+.bg-tidal-panel .has-waterline .bg-tidal-cell[data-tidal-water='pool'] .bg-tidal-object { z-index:1; }

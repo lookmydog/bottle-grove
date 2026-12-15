@@ -5,6 +5,9 @@ import {
 import { TidalWaterControl } from '@/ui/tidalWaterControl';
 import { TidalEelSprite } from './tidalEelSprite';
 import { tidalVisitorMarkup } from './tidalVisitorArt';
+import { tidalCrabDemo, tidalCrabRoute } from '@/engine/tidalCrabRoute';
+import { playTidalCrabWalk, tidalCrabMarkup } from './tidalCrabWalk';
+import { TidalShorePreview } from './tidalShorePreview';
 import './tidalBottle.css';
 
 type Tool = 'move' | 'remove' | TidalObject;
@@ -37,10 +40,16 @@ export class TidalBottlePanel {
   private readonly water = new TidalWaterControl(this.el);
   private readonly eel = new TidalEelSprite();
   private previewTide: Tide = 'low';
+  private readonly shore = new TidalShorePreview();
+  private shoreReady = false;
   private tool: Tool = 'move';
   private selected?: TidalPoint;
   private busy = false;
   private showBook = false;
+  private showCrabDemo = false;
+  private crabDemoAlternate = false;
+  private routeKey = '';
+  private routeStarted = 0;
   private selectedCard?: TidalDiscoveryId;
   private notice = '';
   private opener?: HTMLElement;
@@ -60,6 +69,7 @@ export class TidalBottlePanel {
       // The browser dispatches close asynchronously; don't clear a reopened panel.
       if (this.el.open) return;
       this.water.leave();
+      this.shore.stop();
       this.eel.bind();
       this.opener?.focus();
     });
@@ -70,7 +80,11 @@ export class TidalBottlePanel {
     if (this.el.open) return;
     this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     this.previewTide = 'low';
+    this.shoreReady = false;
     this.showBook = false;
+    this.showCrabDemo = false;
+    this.crabDemoAlternate = false;
+    this.routeKey = '';
     this.selectedCard = undefined;
     this.selected = undefined;
     this.tool = 'move';
@@ -83,17 +97,35 @@ export class TidalBottlePanel {
 
   private render(focusSelector?: string): void {
     const { bottle, balance, canPurchase } = this.hooks.read();
-    const model = bottle ?? { ...createTidalBottle(), tide: this.previewTide };
+    const demo = this.showCrabDemo;
+    const model = demo ? tidalCrabDemo(this.crabDemoAlternate) :
+      bottle ?? { ...createTidalBottle(), tide: this.previewTide };
+    const editable = !demo && !!bottle;
+    if (demo || this.showBook) {
+      this.shoreReady = false;
+      this.shore.stop();
+    } else if (!this.shoreReady) {
+      this.shore.reset(model.tide);
+      this.shoreReady = true;
+    }
     const effects = tidalEffects(model);
     const seen = new Set(bottle?.discoveries);
     const sightings = tidalSightings(model);
+    const crab = tidalCrabRoute(model, sightings.find(s=>s.id==='hermit')?.at, demo || seen.has('hermit'));
+    const nextRoute = JSON.stringify([demo,crab]);
+    if (nextRoute !== this.routeKey) {
+      this.routeKey = nextRoute;
+      this.routeStarted = performance.now();
+    }
     const note = this.selectedCard ? TIDAL_DISCOVERIES.find(entry => entry.id === this.selectedCard) : undefined;
     const heading = '<header class="bg-tidal-header"><div><small>第三瓶・潮間微森</small><h2>潮汐瓶</h2></div>' +
       '<button type="button" data-command="close" aria-label="關閉潮汐瓶">✕</button></header>';
     const viewNav = '<nav class="bg-tidal-view" aria-label="潮汐瓶頁面">' +
-      '<button type="button" data-command="garden" aria-pressed="' + !this.showBook + '">瓶景探索</button>' +
-      '<button type="button" data-command="book" aria-pressed="' + this.showBook + '">潮汐圖鑑 ' + seen.size + '/' + TIDAL_DISCOVERIES.length + '</button></nav>';
+      '<button type="button" data-command="garden" aria-pressed="' + (!this.showBook && !demo) + '">瓶景探索</button>' +
+      '<button type="button" data-command="book" aria-pressed="' + this.showBook + '">潮汐圖鑑 ' + seen.size + '/' + TIDAL_DISCOVERIES.length + '</button>' +
+      '<button type="button" data-command="crab-demo" aria-pressed="' + demo + '">夕殼蟹試走</button></nav>';
     if(this.showBook) {
+      this.routeKey = '';
       const list = TIDAL_DISCOVERIES.map((entry,index) => {
         const owns=seen.has(entry.id), number=String(index+1).padStart(2,'0');
         return '<button type="button" data-tidal-card="' + entry.id + '" aria-pressed="' + (note?.id===entry.id) + '">' +
@@ -125,44 +157,56 @@ export class TidalBottlePanel {
       const tile = model.tiles.find(t => eq(t, point));
       const reflection = effects.reflections.some(t => eq(t, point));
       const visitors = sightings.filter(item=>eq(item.at,point));
-      const visitorNames = visitors.map(({id})=>TIDAL_DISCOVERIES.find(entry=>entry.id===id)!.name);
-      const creatures = tidalVisitorMarkup(visitors.map(({id})=>id));
+      const visitorNames: string[] = visitors.map(({id})=>TIDAL_DISCOVERIES.find(entry=>entry.id===id)!.name);
+      const creatures = tidalVisitorMarkup(visitors.filter(({id})=>id!=='hermit' || !crab.length).map(({id})=>id));
+      if (crab.length && eq(crab[crab.length-1],point) && !visitorNames.includes('夕殼蟹')) visitorNames.push('夕殼蟹停留處');
       const occupant = tile ? TIDAL_OBJECTS[tile.kind].name : '空格';
       const wet = tideCovers(point, model.tide);
       const signs = visitors.some(({id})=>!seen.has(id));
       return '<button type="button" data-cell="' + i + '" class="bg-tidal-cell' +
-        (wet ? ' is-wet' : '') + (eq(this.selected, point) ? ' is-selected' : '') +
+        (wet && demo ? ' is-wet' : '') + (!demo && eq(this.selected, point) ? ' is-selected' : '') +
         '" aria-label="第 ' + (point.y + 1) + ' 列，第 ' + (point.x + 1) + ' 格：' + occupant +
         (visitorNames.length ? '，' + visitorNames.join('、') : '') + '"' +
         (reflection ? ' data-reflection="true"' : '') +
-        (wet ? ' data-tidal-water="sea"' : tile?.kind === 'pool' ? ' data-tidal-water="pool"' : '') +
-        (!bottle || this.busy ? ' disabled' : '') + '>' + (tile ? svg(tile.kind, 'bg-tidal-object') : '') +
+        (tile?.kind === 'pool' ? ' data-tidal-water="pool"' : '') +
+        (!editable || this.busy ? ' disabled' : '') + '>' + (tile ? svg(tile.kind, 'bg-tidal-object') : '') +
         (reflection ? '<span class="bg-tidal-reflection"></span>' : '') +
         (signs ? '<span class="bg-tidal-sighting" aria-hidden="true"></span>' : '') +
         creatures + '</button>';
     }).join('');
-    const scene = effects.hermit ? '夕殼蟹在石縫整理牠的殼。' : effects.jelly ?
+    const scene = crab.length ? (crab[crab.length-1].stop === 'wood'
+      ? '夕殼蟹從潮水池出發，沿著露出的岸走到浮木。'
+      : '附近沒有走得到的浮木，夕殼蟹留在潮痕石旁探頭。') : effects.jelly ?
       '潮光水母浮上水面，池裡映出銀葉。' : model.tide === 'low' ?
       '退潮了。試著把潮水池和浮木放在同一塊潮痕石旁。' :
       '潮水升高了。把潮水池放在淹水區，再將銀葉蘆葦擺在相鄰處。';
     const choices = (Object.entries(TIDAL_OBJECTS) as [TidalObject, typeof TIDAL_OBJECTS[TidalObject]][])
       .map(([kind, option]) => '<button type="button" data-tool="' + kind +
         '" aria-pressed="' + (kind === this.tool) + '" title="' + option.detail + '">' + svg(kind) + option.name + '</button>').join('');
-    const observation = bottle ? sightings.map(({id}) => {
+    const observation = editable ? sightings.map(({id}) => {
       const entry=TIDAL_DISCOVERIES.find(item=>item.id===id)!;
       return seen.has(id) ? '<span class="bg-tidal-encounter">' + entry.name + ' · 已收錄</span>' :
         '<button type="button" data-observe="' + id + '"' + (this.busy ? ' disabled' : '') + '>觀察 ' + entry.name + '</button>';
     }).join('') : '';
+    const tideButtons = (['low','high'] as const).map(t =>
+      '<button type="button" data-tide="' + t + '" aria-pressed="' + (model.tide === t) +
+      '"' + (this.busy ? ' disabled' : '') + '>' + (t === 'low' ? '低潮' : '高水位') + '</button>').join('');
+    const tideControls =
+      '<div class="bg-tidal-toggles" role="group" aria-label="切換瓶景水位">' + tideButtons + '</div>';
     this.el.innerHTML = heading + viewNav +
-      '<p class="bg-tidal-about">同一座小森，退潮與漲潮會有不同住客。這裡只供造景，不增加被動 BE。</p>' +
-      '<div class="bg-tidal-toggles" aria-label="切換水位">' +
-      ('low high'.split(' ') as Tide[]).map(t => '<button type="button" data-tide="' + t + '" aria-pressed="' +
-        (model.tide === t) + '"' + (this.busy ? ' disabled' : '') + '>' + (t === 'low' ? '低潮' : '高水位') + '</button>').join('') + '</div>' +
-      this.water.markup +
-      '<div class="bg-tidal-grid tide-' + model.tide + '" role="group" aria-label="潮汐瓶 8×8 造景">' + cells + '</div>' +
+      (demo ? '<p class="bg-tidal-about">試走不花 BE、不改你的瓶景。挪動浮木，看看夕殼蟹會往哪走。</p>' +
+        '<div class="bg-tidal-crab-actions"><button type="button" data-command="crab-move">浮木移到' +
+        (this.crabDemoAlternate ? '左側' : '上方') +
+        '</button><button type="button" data-command="crab-replay">再看一次</button></div>' :
+        '<p class="bg-tidal-about">在這裡切換水位，看看潮水和訪客怎麼變。輕晃或輕拍只會起波，不會改水位。</p>' +
+        tideControls + this.water.markup) +
+      '<div class="bg-tidal-grid tide-' + model.tide + (demo ? '' : ' has-waterline') +
+      '" role="group" aria-label="潮汐瓶 8×8 造景">' + cells +
+      (demo ? '' : this.shore.markup()) + tidalCrabMarkup(crab,demo) + '</div>' +
       '<p class="bg-tidal-scene" role="status">' + scene + '</p>' +
       (observation ? '<div class="bg-tidal-observations" aria-label="當前發現">' + observation + '</div>' : '') +
-      (bottle ? '<div class="bg-tidal-tools" aria-label="造景工具">' +
+      (!demo && crab.length ? '<button type="button" data-command="crab-replay">再看夕殼蟹走一趟</button>' : '') +
+      (demo ? '' : editable ? '<div class="bg-tidal-tools" aria-label="造景工具">' +
         '<button type="button" data-tool="move" aria-pressed="' + (this.tool === 'move') + '">移動／交換</button>' +
         '<button type="button" data-tool="remove" aria-pressed="' + (this.tool === 'remove') + '">移除</button>' +
         choices + '</div><p class="bg-tidal-help">' +
@@ -173,9 +217,11 @@ export class TidalBottlePanel {
         '<button type="button" data-command="buy"' + (this.busy || !canPurchase || balance < TIDAL_BOTTLE_COST ? ' disabled' : '') +
         '>購買 · ' + fmt(TIDAL_BOTTLE_COST) + ' BE</button></div>') +
       '<p class="bg-tidal-feedback" role="status">' + this.notice + '</p>';
-    this.water.setGarden(true);
-    const eel = bottle && sightings.find(s=>s.id==='eel');
-    const cell = eel && eel.at.y*TIDAL_SIZE+eel.at.x;
+    if (!demo) this.shore.draw(this.el,model.tide);
+    this.water.setGarden(!demo);
+    playTidalCrabWalk(this.el,crab,performance.now()-this.routeStarted);
+    const eel = !demo ? sightings.find(s=>s.id==='eel') : undefined;
+    const cell = eel ? eel.at.y*TIDAL_SIZE+eel.at.x : undefined;
     this.eel.bind(cell===undefined ? null : this.el.querySelector<HTMLElement>('[data-cell="' + cell + '"]'));
     if (focusSelector) this.el.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
   }
@@ -201,11 +247,27 @@ export class TidalBottlePanel {
     if (target.dataset.command === 'motion') { await this.water.toggle(); return; }
     if (target.dataset.command === 'ripple') { this.water.tap(); return; }
     if (this.busy) return;
+    if (target.dataset.command === 'crab-demo') {
+      this.shoreReady = false;
+      this.showCrabDemo = true;
+      this.showBook = false;
+      this.render('[data-command="crab-move"]');
+      return;
+    }
+    if (target.dataset.command === 'crab-replay' || target.dataset.command === 'crab-move') {
+      if (this.showCrabDemo && target.dataset.command === 'crab-move') this.crabDemoAlternate = !this.crabDemoAlternate;
+      this.routeKey = '';
+      this.render('[data-command="' + target.dataset.command + '"]');
+      return;
+    }
     if (target.dataset.command === 'book' || target.dataset.command === 'garden') {
+      this.showCrabDemo = false;
+      this.shoreReady = false;
       this.showBook = target.dataset.command === 'book';
       this.render('[data-command="' + target.dataset.command + '"]');
       return;
     }
+    if (this.showCrabDemo) return;
     const card = TIDAL_DISCOVERIES.find(entry => entry.id === target.dataset.tidalCard);
     if (card) {
       this.selectedCard = card.id;

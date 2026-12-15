@@ -1,6 +1,8 @@
 import { rippleLight, TIDAL_RIPPLE_MS, type TidalRipple } from '@/engine/tidalRipple';
 
 type WaterPixel = { index: number; x: number; y: number; edge: number; pool: boolean };
+type WaterArea = { left:number; top:number; right:number; bottom:number };
+type ShoreMask = { outline:SVGPathElement; area:WaterArea; pools:WaterArea[] };
 const SIZE = 152;
 
 export class TidalWaterSurface {
@@ -11,6 +13,7 @@ export class TidalWaterSurface {
   private readonly observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.rebuild()) : undefined;
   private grid: HTMLElement | null = null;
   private pixels: WaterPixel[] = [];
+  private shore?: ShoreMask;
   private pulses: TidalRipple[] = [];
   private lastFrame = -Infinity;
 
@@ -31,6 +34,7 @@ export class TidalWaterSurface {
       } else {
         this.canvas.remove();
         this.pixels = [];
+        this.shore = undefined;
       }
     }
     if (grid) this.rebuild();
@@ -67,6 +71,16 @@ export class TidalWaterSurface {
     const cells = Array.from(grid.querySelectorAll<HTMLElement>('[data-tidal-water]'), cell => ({
       ...normalized(cell.getBoundingClientRect()), pool: cell.dataset.tidalWater === 'pool',
     }));
+    const svg = grid.querySelector<SVGSVGElement>('.bg-tidal-shore');
+    const outline = svg?.querySelector<SVGPathElement>('[data-shore-sea-clip]');
+    if (svg && outline) {
+      const area = normalized(svg.getBoundingClientRect());
+      this.shore = { outline, area, pools: cells.filter(cell=>cell.pool) };
+      // Lay out a fixed wave field once. The shared shoreline clips it at paint time,
+      // so a moving waterline never restarts or leaks the wave onto exposed sand.
+      const y = area.top + (area.bottom-area.top)*.32;
+      cells.unshift({...area,top:y,pool:false});
+    } else this.shore = undefined;
     const sea = cells.filter(cell => !cell.pool);
     const seaTop = Math.min(...sea.map(cell => cell.top));
     const seaHeight = Math.max(...sea.map(cell => cell.bottom)) - seaTop;
@@ -112,8 +126,35 @@ export class TidalWaterSurface {
       data[index] = bright ? 186 : 17;
       data[index + 1] = bright ? 234 : 55;
       data[index + 2] = bright ? 220 : 68;
-      data[index + 3] = edge * (bright ? 7 + 124 * glint : wash + 94 * glint);
+      data[index + 3] = edge * (bright ? (this.shore ? 0 : 7) + 124 * glint :
+        (this.shore ? 0 : wash) + 94 * glint);
     }
     this.ctx.putImageData(this.image, 0, 0);
+    this.clipToShore();
+  }
+
+  private clipToShore(): void {
+    if (!this.shore || !this.ctx) return;
+    const { area, outline, pools } = this.shore;
+    const dx=area.right-area.left, dy=area.bottom-area.top;
+    const d=outline.getAttribute('d');
+    if (!d || dx<=0 || dy<=0 || typeof Path2D!=='function') {
+      this.ctx.clearRect(0,0,SIZE,SIZE);
+      return;
+    }
+    const mask = new Path2D(d);
+    for (const pool of pools) {
+      const w=pool.right-pool.left, h=pool.bottom-pool.top;
+      if (w<=0 || h<=0) continue;
+      const x=(pool.left+w*.50-area.left)*8/dx, y=(pool.top+h*.67-area.top)*8/dy;
+      const rx=w*.356*1.04*8/dx, ry=h*.157*1.04*8/dy;
+      mask.moveTo(x+rx,y);
+      mask.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+    }
+    this.ctx.save();
+    this.ctx.globalCompositeOperation='destination-in';
+    this.ctx.setTransform(dx*SIZE/8,0,0,dy*SIZE/8,area.left*SIZE,area.top*SIZE);
+    this.ctx.fill(mask);
+    this.ctx.restore();
   }
 }
