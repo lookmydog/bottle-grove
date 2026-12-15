@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { VisitorSprite } from './visitorSprite';
 import type { GardenVisitor, GardenVisitorKind } from '@/engine/gardenVisitors';
 
 type Point = {x:number;y:number};
@@ -62,7 +63,9 @@ export class GardenVisitorLayer extends Container {
       .ellipse(-2,6,4.5,8).ellipse(-6,4,3.8,6.5)
       .fill({color:0xc9ffed,alpha:.8}).stroke({color:0x518f88,width:.8});
     const subject = new Container();
-    subject.addChild(wings,body);
+    const art = new VisitorSprite('dragonfly');
+    art.anchor.set(.61,.52);
+    subject.addChild(wings,body,art);
     rings.position.set(to.x,to.y-1);
     this.addChild(shadow,rings,subject);
     const facing = Math.sign(to.x-from.x) || 1;
@@ -76,6 +79,11 @@ export class GardenVisitorLayer extends Container {
       subject.scale.set((back>0 ? -facing : facing)*1.14,1.14);
       subject.alpha = alpha;
       wings.scale.y = .53+Math.abs(Math.sin(t/44))*.48;
+      const beat = this.reduced.matches ? .65 : Math.abs(Math.sin(t/52));
+      const frame = beat > .52 ? 0 : 1;
+      art.anchor.y = frame === 0 ? .53 : .55;
+      art.rotation = this.reduced.matches ? 0 : Math.sin(t/125)*.07;
+      body.visible = wings.visible = !art.draw(frame,36,.92+.13*beat);
       shadow.position.set(p.x,p.y+2);
       shadow.alpha = alpha*.65;
       const ripple = clamp((t-2330)/1150);
@@ -126,7 +134,11 @@ export class GardenVisitorLayer extends Container {
       .quadraticCurveTo(-24,1,-21,-2).stroke({color:0xd6a973,width:2,cap:'round'});
     const body = new Graphics().ellipse(-1,0,8,3.3).fill(0xe9cc9b)
       .ellipse(7,0,4.8,3.9).fill(0xffdfab).circle(8,-1.5,1.1).fill(0x4d3f3a);
-    subject.addChild(tail,paws,body);
+    const art = new VisitorSprite('gecko');
+    art.anchor.set(.67,.51);
+    const shade = new Graphics().ellipse(-1,3.5,9,2.7).fill({color:0x1b1212,alpha:.36});
+    shade.visible = false;
+    subject.addChild(tail,paws,body,shade,art);
     this.addChild(subject);
     const face = Math.sign(foot.x-start.x) || 1;
     return t => {
@@ -141,6 +153,10 @@ export class GardenVisitorLayer extends Container {
       subject.alpha = clamp((t-200)/290)*clamp((5750-t)/480);
       paws.scale.y = run<1||climb<1 ? .84+Math.abs(Math.sin(t/43))*.2 : 1;
       tail.rotation = Math.sin(t/145)*(t>2300&&t<3750 ? .27 : .1);
+      const moving = (t>420&&t<1270) || (t>1430&&t<2250) || (t>4650&&t<5700);
+      const frame = this.reduced.matches ? 2 : moving ? Math.floor(t/115)%2 : 2+Math.floor(t/440)%2;
+      shade.visible = art.draw(frame,34);
+      tail.visible = paws.visible = body.visible = !shade.visible;
     };
   }
 }

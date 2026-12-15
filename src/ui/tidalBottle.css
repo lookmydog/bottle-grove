@@ -134,3 +134,12 @@
 @media (prefers-reduced-motion: reduce) {
   .bg-tidal-reflection { transform: none; }
 }
+
+.bg-tidal-eel {
+  position:absolute;
+  width:145%; height:145%;
+  left:-22.5%; bottom:-25%;
+  z-index:3;
+  pointer-events:none;
+  filter:drop-shadow(0 0 2px #97eeef5c);
+}
