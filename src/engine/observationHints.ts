@@ -4,6 +4,7 @@ import { eligiblePuddles } from './afterRain.ts';
 import { readyJournalStudyHints } from './journalStudies.ts';
 import { detectHabitats } from './habitatSystem.ts';
 import { planMossSnail } from './mossSnail.ts';
+import { GARDEN_VISITOR_NOTES, planGardenVisitor } from './gardenVisitors.ts';
 import { planSkyVisitor } from './skyVisitors.ts';
 import type { ObservationKind } from '@/engine/observationJournal';
 
@@ -32,5 +33,12 @@ export function readyObservationHints(
   if (ambience !== 'misty_dawn' && planMossSnail(tiles, 'misty_dawn', size)) hints.moss_snail = '位置對了，試試「霧靄晨曦」。';
   if (ambience !== 'dusk' && planSkyVisitor(tiles, 'dusk', size)) hints.dusk_bird = '位置對了，試試「暮色黃昏」。';
   if (ambience !== 'aurora_night' && planSkyVisitor(tiles, 'aurora_night', size)) hints.aurora_ray = '位置對了，試試「極光夜空」。';
+  for (const note of GARDEN_VISITOR_NOTES) {
+    if (planGardenVisitor(tiles, note.mode, size)?.kind === note.kind) {
+      hints[note.kind] = ambience === note.mode
+        ? '擺法和天氣都對了。關上手札，留在瓶景看幾秒。'
+        : '位置對了，試試切到「' + note.weather + '」。';
+    }
+  }
   return hints;
 }

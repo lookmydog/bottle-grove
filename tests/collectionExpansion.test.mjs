@@ -13,10 +13,10 @@ before(async () => {
 });
 after(async () => { await vite?.close(); });
 
-test('all 24 observations and 24 postcards round-trip without touching accumulated BE or old memories', () => {
+test('all 27 observations and 24 postcards round-trip without touching accumulated BE or old memories', () => {
   const notes = journal.OBSERVATION_NOTES.map(note => ({ kind: note.kind }));
   const cards = postcards.POSTCARD_CATALOG.map(card => card.id);
-  assert.equal(new Set(notes.map(note => note.kind)).size, 24);
+  assert.equal(new Set(notes.map(note => note.kind)).size, 27);
   assert.equal(new Set(cards).size, 24);
   const observed = journal.recordObservations(undefined, notes, 'original', now - 60_000);
   const initial = storage.createInitialSaveData(now);
