@@ -1,0 +1,61 @@
+.bg-tutorial-open {
+  flex: 0 0 auto;
+  min-block-size: 36px;
+  padding: 0 8px;
+  border: 1px solid #678575;
+  border-radius: 11px;
+  background: #1b3028;
+  color: #e7f5df;
+  font: inherit;
+  font-size: .78rem;
+  white-space: nowrap;
+}
+.bg-tutorial {
+  box-sizing: border-box;
+  width: min(34rem, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #648175;
+  border-radius: 18px;
+  background: #172b25;
+  color: #edf5e8;
+  overflow: hidden;
+}
+.bg-tutorial[open] { display: flex; flex-direction: column; }
+.bg-tutorial::backdrop { background: #081310b8; }
+.bg-tutorial-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #486157;
+}
+.bg-tutorial-head h2 { margin: 3px 0 0; font-size: 1.36rem; }
+.bg-tutorial-head p { margin: 0; color: #c3d7c5; font-size: .8rem; }
+.bg-tutorial-head button { min-height: 44px; min-width: 48px; }
+.bg-tutorial-body {
+  padding: 0 16px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: .93rem;
+  line-height: 1.6;
+}
+.bg-tutorial-body details {
+  margin-block: 8px;
+  border: 1px solid #4f6f60;
+  border-radius: 10px;
+  background: #20382e;
+}
+.bg-tutorial-body details p,
+.bg-tutorial-body details ol { margin: 4px 12px 12px; }
+.bg-tutorial-body ol { padding-inline-start: 1.4em; }
+.bg-tutorial-body summary { min-height: 44px; padding: 10px 12px; box-sizing: border-box; cursor: pointer; font-weight: 650; }
+.bg-tutorial-foot { color: #c3d7c5; font-size: .8rem; margin: 14px 0 0; }
+.bg-journey-note .bg-journey-skip { align-self: center; font-size: 12px; white-space: nowrap; color: #bfd2c7; }
+
+/* Long BE totals should wrap the toolbar, not push Help off small screens. */
+.bg-top-bar .bg-resource-row { flex-wrap: wrap; }

@@ -2,10 +2,10 @@ import { firstDiscovery, homecomingStage } from '@/engine/bottleJourney';
 import type { GameSaveData } from '@/storage/saveStorage';
 
 export const FIRST_DISCOVERY_MARKUP = `
-  <aside class="bg-journey-note" data-ref="firstDiscovery" aria-label="第一則觀察" hidden>
-    <p data-ref="firstDiscoveryHint"></p>
+  <aside class="bg-journey-note" data-ref="firstDiscovery" aria-label="新手教學：第一則觀察" hidden>
+    <p data-ref="firstDiscoveryHint" aria-live="polite"></p>
     <button type="button" class="bg-album-tab" data-ref="firstDiscoveryAction"></button>
-    <button type="button" class="bg-journey-dismiss" aria-label="略過第一則觀察引導" data-ref="dismissFirstDiscovery">×</button>
+    <button type="button" class="bg-journey-dismiss bg-journey-skip" aria-label="略過新手引導" data-ref="dismissFirstDiscovery">略過</button>
   </aside>`;
 
 export const HOMECOMING_MARKUP = `
@@ -55,9 +55,9 @@ export class BottleJourneyPanel {
     this.guideAction = undefined;
     if (!step) return;
     const [hint, label, action] = {
-      layout: ['第一則手札：把苔原泉眼放在古樹旁，讓雨蛙有個落腳處。', '選泉眼', this.actions.spring],
-      rain: ['第一則手札：古樹旁的泉眼，有誰在等雨？', '等一場雨', this.actions.rain],
-      journal: ['蛙聲被記下來了。往後換個布局或天氣，還會遇見別的小景。', '翻開手札', this.actions.journal]
+      layout: ['教學 1/2：選泉眼，點古樹上下左右的空格。', '選泉眼', this.actions.spring],
+      rain: ['教學 1/2：切到雨夜，找找泉眼旁的雨蛙。', '切到雨夜', this.actions.rain],
+      journal: ['教學 2/2：找到雨蛙了！到手札看看第一筆記錄。', '翻開手札', this.actions.journal]
     }[step] as [string, string, () => void];
     if (this.guideHint.textContent !== hint) this.guideHint.textContent = hint;
     if (this.guideButton.textContent !== label) this.guideButton.textContent = label;
