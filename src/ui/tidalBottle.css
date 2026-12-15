@@ -173,10 +173,12 @@
   position:absolute; inset:3px; width:calc(100% - 6px); height:calc(100% - 6px);
   z-index:1; pointer-events:none; overflow:hidden;
 }
-.bg-tidal-panel .is-shore-preview .bg-tidal-cell {
+.bg-tidal-panel .has-waterline .bg-tidal-cell {
   background:radial-gradient(ellipse at 38% 32%,#b1a381,#9d906e 87%);
   transition:none;
 }
-.bg-tidal-panel .is-shore-preview .bg-tidal-object { z-index:2; }
+.bg-tidal-panel .has-waterline .bg-tidal-object { z-index:2; }
 /* The water field is translucent and clipped to the animated coastline; keep objects in front. */
-.bg-tidal-panel .is-shore-preview .bg-tidal-water-canvas { z-index:2; }
+.bg-tidal-panel .has-waterline .bg-tidal-water-canvas { z-index:2; }
+.bg-tidal-toggles { flex-wrap:wrap; }
+.bg-tidal-panel .has-waterline .bg-tidal-cell[data-tidal-water='pool'] .bg-tidal-object { z-index:1; }
