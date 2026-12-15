@@ -93,8 +93,8 @@ export class BottleWorkshop {
   private notice = '';
 
   constructor(root: HTMLElement, private readonly options: Options) {
-    const toolbar = el('div', undefined, 'bg-workshop-toolbar');
-    toolbar.append(button('🪴 工坊', () => this.open('looks')), button('📷 拍照', () => this.capture()));
+    const toolbar = root.querySelector<HTMLElement>('.bg-workshop-toolbar') ?? el('div', undefined, 'bg-workshop-toolbar');
+    toolbar.prepend(button('🪴 工坊', () => this.open('looks')), button('📷 拍照', () => this.capture()));
     this.featured.type = 'button';
     this.featureImage.alt = '';
     this.featured.append(this.featureImage, this.featureLabel);
@@ -125,7 +125,8 @@ export class BottleWorkshop {
     this.festivalRow.hidden = true;
     this.festivalRow.dataset.ref = 'festivalTransport';
     this.festivalCaption.setAttribute('role', 'status');
-    root.querySelector('.bg-bottle-row')?.after(toolbar, this.festivalRow, this.toolRow);
+    if (toolbar.parentElement) toolbar.after(this.festivalRow,this.toolRow);
+    else root.querySelector('.bg-bottle-row')?.after(toolbar,this.festivalRow,this.toolRow);
 
     const header = el('header');
     const heading = el('div');

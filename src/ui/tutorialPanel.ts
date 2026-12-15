@@ -38,7 +38,7 @@ export const TUTORIAL_MARKUP = `
         <summary>換手機前：備份存檔</summary>
         <p>從底部卡冊進入「存檔備份」，先下載備份檔，再換手機或移除主畫面圖示。在新裝置可匯入，確認備份摘要後才會覆蓋存檔。</p>
       </details>
-      <p class="bg-tutorial-foot">隨時都可以從畫面右上角的「教學」回來查。</p>
+      <p class="bg-tutorial-foot">隨時都可以從「工坊」和「拍照」旁邊的「教學」回來查。</p>
     </div>
   </dialog>`;
 

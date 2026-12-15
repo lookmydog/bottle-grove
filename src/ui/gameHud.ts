@@ -273,7 +273,6 @@ export class BottleGroveHud {
             <select class="bg-ambience-select" data-ref="ambienceSelect" aria-label="氛圍模式">
               ${ambienceOptions}
             </select>
-            ${TUTORIAL_BUTTON_MARKUP}
           </div>
         </div>
         <div class="bg-stats-grid">
@@ -301,6 +300,9 @@ export class BottleGroveHud {
           <button type="button" class="bg-bottle-btn" data-ref="tidalBottle" aria-haspopup="dialog">潮汐瓶</button>
           <span class="bg-empty-bottle-hint" data-ref="emptyBottleHint" hidden>選設施，點空格開始</span>
           <button type="button" class="bg-bottle-btn bg-visitor-collect" data-ref="collectVisitor" hidden></button>
+        </div>
+        <div class="bg-workshop-toolbar" role="group" aria-label="瓶景工具">
+          ${TUTORIAL_BUTTON_MARKUP}
         </div>
         ${FIRST_DISCOVERY_MARKUP}
         ${TRACKER_MARKUP}
