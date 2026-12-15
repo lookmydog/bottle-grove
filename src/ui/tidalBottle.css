@@ -168,3 +168,13 @@
 .bg-tidal-crab-trace circle { fill:#77584066; }
 .bg-tidal-crab-walker { position:absolute; width:13.5%; aspect-ratio:1; z-index:1; }
 .bg-tidal-crab-walker .bg-tidal-creatures { inset:0; }
+
+.bg-tidal-shore {
+  position:absolute; inset:3px; width:calc(100% - 6px); height:calc(100% - 6px);
+  z-index:1; pointer-events:none; overflow:hidden;
+}
+.bg-tidal-panel .is-shore-preview .bg-tidal-cell {
+  background:radial-gradient(ellipse at 38% 32%,#b1a381,#9d906e 87%);
+  transition:none;
+}
+.bg-tidal-panel .is-shore-preview .bg-tidal-object { z-index:2; }
