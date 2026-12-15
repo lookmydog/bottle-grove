@@ -1,4 +1,5 @@
 import type { ObservationKind } from '@/engine/observationJournal';
+import { GARDEN_VISITOR_NOTES } from '../engine/gardenVisitors.ts';
 import { JOURNAL_STUDIES } from '../engine/journalStudies.ts';
 
 interface Plate {
@@ -87,6 +88,16 @@ JOURNAL_STUDIES.forEach((study, index) => {
     fallbackFormat: 'jpg'
   };
 });
+
+for (const visitor of GARDEN_VISITOR_NOTES) {
+  plates[visitor.kind] = {
+    slug: visitor.kind.replaceAll('_', '-'),
+    lockedTitle: visitor.hiddenTitle,
+    alt: visitor.sighting,
+    clue: '<path d="' + visitor.motif + '" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>',
+    fallbackFormat: 'jpg'
+  };
+}
 
 export function plateTitle(kind: ObservationKind, fallback: string): string {
   return plates[kind]?.lockedTitle ?? fallback;

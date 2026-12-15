@@ -25,6 +25,8 @@ import { AfterRainLayer } from '@/render/afterRainLayer';
 import { planMossSnail } from '@/engine/mossSnail';
 import { MossSnailLayer } from '@/render/mossSnailLayer';
 import { planSkyVisitor } from '@/engine/skyVisitors';
+import { planGardenVisitor } from '@/engine/gardenVisitors';
+import { GardenVisitorLayer } from '@/render/gardenVisitorLayer';
 import { SkyVisitorLayer } from '@/render/skyVisitorLayer';
 import type { MoonshadowWalk } from '@/engine/moonshadowWalk';
 import type { HabitatScene } from '@/engine/habitatSystem';
@@ -136,6 +138,7 @@ export class IsoTerrariumGrid {
   private readonly afterRain = new AfterRainLayer();
   private readonly mossSnail = new MossSnailLayer();
   private readonly skyVisitor = new SkyVisitorLayer();
+  private readonly gardenVisitor = new GardenVisitorLayer();
   private readonly residentBird = new ResidentBirdLayer();
   private readonly branchBird = new ResidentBirdLayer();
   private readonly onDuskBirdSettles?: (tree: BirdPoint) => void;
@@ -213,7 +216,7 @@ export class IsoTerrariumGrid {
     this.editingGrid.visible = false;
     this.boardContainer.addChild(this.editingGrid, this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
-    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird);
+    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor);
     this.app.stage.addChild(this.stageContainer);
 
     this.drawBaseGrid();
@@ -228,6 +231,9 @@ export class IsoTerrariumGrid {
       this.afterRain.advance(ticker.deltaMS);
       this.mossSnail.advance(ticker.deltaMS);
       this.skyVisitor.advance(ticker.deltaMS);
+      const gardenSighting = this.gardenVisitor.advance(ticker.deltaMS,
+        !document.hidden && !this.exhibitionTiles && !this.layoutEditing && !this.decorating && (this.isWatchingSecrets?.() ?? true));
+      if (gardenSighting) this.reportObservation(gardenSighting);
       if (!this.residentBird.isInvited || (!document.hidden && this.isWatchingSecrets?.())) {
         this.residentBird.advance(ticker.deltaMS);
       }
@@ -465,6 +471,7 @@ export class IsoTerrariumGrid {
   private updateWeatherVisitors(): void {
     const position = (x: number, y: number) => this.gridToBoardLocal(x, y);
     this.mossSnail.setScene(planMossSnail(this.tiles, this.ambience, this.gridSize), position);
+    this.gardenVisitor.setScene(planGardenVisitor(this.tiles, this.ambience, this.gridSize), position);
     const scene = planSkyVisitor(this.tiles, this.ambience, this.gridSize);
     const sky = this.hasResidentBird && scene?.kind === 'dusk_bird' ? null : scene;
     this.skyVisitor.setScene(sky, position);
@@ -484,7 +491,7 @@ export class IsoTerrariumGrid {
   }
 
   private syncBubbleVisibility(): void {
-    const shouldShow = !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible;
+    const shouldShow = !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible && !this.gardenVisitor.isIntroducing;
     if (this.bubblesContainer.visible !== shouldShow) this.bubblesContainer.visible = shouldShow;
   }
 
@@ -512,7 +519,7 @@ export class IsoTerrariumGrid {
   public exhibitCommission(tiles?: readonly PlacedTile[]): void {
     if (this.exhibitionTiles === tiles) return;
     this.exhibitionTiles = tiles;
-    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.habitatContainer,
+    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.gardenVisitor, this.habitatContainer,
       this.afterRain, this.mossSnail, this.pairResonance, this.fullGardenLight, this.borrowedGlow,
       this.moonshadowKeepsake, this.highlightGraphic, this.synergyGraphic]) layer.renderable = !tiles;
     this.renderTiles();
@@ -586,6 +593,7 @@ export class IsoTerrariumGrid {
     this.reportedMoonlitSpring = false;
     this.mossSnail.clearScene();
     this.skyVisitor.clearScene();
+    this.gardenVisitor.clearScene();
     for (const sprite of this.habitatSprites.values()) sprite.root.destroy({ children: true });
     this.habitatSprites.clear();
   }

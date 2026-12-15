@@ -37,8 +37,8 @@ test('bad backup entries are ignored, while valid entries are kept', () => {
 
 test('journal covers every released encounter and expands old backups without overwriting them', () => {
   const kinds = OBSERVATION_NOTES.map(n => n.kind);
-  assert.equal(kinds.length, 24);
-  assert.equal(new Set(kinds).size, 24);
+  assert.equal(kinds.length, 27);
+  assert.equal(new Set(kinds).size, 27);
   assert.deepEqual(kinds.slice(0, 13), ['frog', 'moonshadow_cat', 'moonshadow_walk', 'moonshadow_home',
     'after_rain_reflection', 'dewdrop_deer', 'moss_snail', 'dusk_bird', 'aurora_ray',
     'borrowed_glow', 'moonshadow_keepsake', 'full_garden_light', 'lantern_fairy']);
