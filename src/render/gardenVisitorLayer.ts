@@ -102,7 +102,9 @@ export class GardenVisitorLayer extends Container {
       .circle(-1,-9,0.8).fill(0x42332e).circle(2,-9,0.8).fill(0x42332e);
     const seed = new Graphics().circle(0,0,7).fill({color:0xffd67e,alpha:.22})
       .ellipse(0,0,3.6,2.6).fill(0xffdd8e).stroke({color:0xfff6c4,width:1});
-    subject.addChild(wings,coat);
+    const art = new VisitorSprite('mist-seed-fairy');
+    art.anchor.set(.5);
+    subject.addChild(wings,coat,art);
     subject.scale.set(1.16);
     this.addChild(subject,seed);
     return t => {
@@ -113,6 +115,8 @@ export class GardenVisitorLayer extends Container {
       subject.position.set(p.x+depart*8,y-depart*31);
       subject.alpha = clamp((t-190)/300)*(1-depart);
       wings.scale.x = .56+Math.abs(Math.sin(t/78))*.43;
+      wings.visible = coat.visible = !art.draw(0,25);
+      if (!this.reduced.matches) art.scale.x *= .88+Math.abs(Math.sin(t/78))*.12;
       const drop = easing(clamp((t-2240)/280));
       seed.position.set(p.x+4,y+2);
       if (drop>0) seed.position.set(end.x+4,end.y+5);

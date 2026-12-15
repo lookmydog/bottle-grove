@@ -78,18 +78,13 @@
   border-color: #427f8638;
 }
 .bg-tidal-panel .bg-tidal-cell.is-selected { box-shadow: inset 0 0 0 2px #fff0a7; }
-.bg-tidal-object, .bg-tidal-resident { position: absolute; inset: 3%; width: 94%; height: 94%; pointer-events: none; }
-.bg-tidal-resident { z-index: 2; filter: drop-shadow(0 0 4px #fff9bd); transform: translate(10%, -21%) scale(.72); }
-.bg-tidal-cell[data-resident='jelly'] .bg-tidal-resident { filter: drop-shadow(0 0 5px #c4f8ff); animation: bg-tidal-float 3s ease-in-out infinite alternate; }
+.bg-tidal-object { position: absolute; inset: 3%; width: 94%; height: 94%; pointer-events: none; }
 .bg-tidal-reflection {
   position: absolute; inset: 44% 11% 18%; border: 1px solid #acf0e9a8; border-radius: 50%;
   box-shadow: 0 0 4px #bff9ed73; pointer-events: none; animation: bg-tidal-glimmer 3s ease-in-out infinite alternate;
 }
 @keyframes bg-tidal-glimmer { from { opacity: .38; } to { opacity: 1; } }
-@keyframes bg-tidal-float {
-  from { transform: translate(11%, -18%) scale(.72); }
-  to { transform: translate(12%, -29%) scale(.72); }
-}
+
 .bg-tidal-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .bg-tidal-tools button { display: flex; gap: 2px; align-items: center; justify-content: center; padding-inline: 3px; font-size: .8rem; }
 .bg-tidal-tools svg { display: inline-block; width: 1.25em; height: 1.25em; flex: 0 0 auto; }
@@ -107,7 +102,7 @@
 .bg-tidal-view, .bg-tidal-observations { display:flex; flex-wrap:wrap; gap:.42rem; align-items:center; margin:.55rem 0; }
 .bg-tidal-observations button { background:#394e39; border-color:#9ca77b; }
 .bg-tidal-encounter { padding:.35rem .55rem; border:1px solid #6b8e7e; border-radius:1rem; font-size:.78rem; color:#cde7cc; }
-.bg-tidal-sighting { position:absolute; right:12%; top:12%; width:.38rem; aspect-ratio:1; transform:rotate(45deg); background:#fff0a7; box-shadow:0 0 .5rem wheat; z-index:3; pointer-events:none; }
+.bg-tidal-sighting { position:absolute; right:12%; top:6%; width:.38rem; aspect-ratio:1; transform:rotate(45deg); background:#fff0a7; box-shadow:0 0 .5rem wheat; z-index:4; pointer-events:none; }
 .bg-tidal-entries { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
 .bg-tidal-entries button { display:flex; flex-direction:column; text-align:left; gap:.23rem; align-items:flex-start; min-height:3.1rem; min-width:0; font-size:.8rem; }
 .bg-tidal-entries button small { font-size:.68rem; opacity:.85; }
@@ -125,7 +120,7 @@
 .bg-tidal-water-canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;
 }
-.bg-tidal-object, .bg-tidal-reflection, .bg-tidal-resident { z-index: 2; }
+.bg-tidal-object, .bg-tidal-reflection { z-index: 2; }
 .bg-tidal-cell[data-tidal-water='pool'] .bg-tidal-object { z-index: 0; }
 .bg-tidal-reflection {
   transform: translate(var(--bg-tidal-wave-x, 0px), var(--bg-tidal-wave-y, 0px));
@@ -143,3 +138,25 @@
   pointer-events:none;
   filter:drop-shadow(0 0 2px #97eeef5c);
 }
+
+.bg-tidal-creatures {
+  position:absolute; inset:-20% 0 0; z-index:3; pointer-events:none;
+  display:flex; align-items:center; justify-content:center;
+}
+.bg-tidal-creature {
+  position:relative; display:grid; place-items:center; flex:0 1 95%;
+  min-width:0; aspect-ratio:1; filter:drop-shadow(0 2px 2px #14232cbb);
+  transform-origin:50% 75%;
+  animation:bg-tidal-creature-breathe 3.6s ease-in-out infinite alternate;
+}
+.bg-tidal-creature:nth-child(even) { animation-delay:-1.8s; }
+.bg-tidal-creature[data-tidal-species='jelly'],
+.bg-tidal-creature[data-tidal-species='ray'],
+.bg-tidal-creature[data-tidal-species='squid'],
+.bg-tidal-creature[data-tidal-species='moth'] { animation-name:bg-tidal-creature-swim; }
+.bg-tidal-creature img { width:100%; height:100%; object-fit:contain; user-select:none; }
+.bg-tidal-creature [hidden] { display:none; }
+.bg-tidal-creature-fallback { font-size:clamp(14px,4vw,24px); line-height:1; }
+@keyframes bg-tidal-creature-breathe { from {transform:translateY(0) scaleY(.96)} to {transform:translateY(-1px) scaleY(1.03)} }
+@keyframes bg-tidal-creature-swim { from {transform:translate(-1px,0) rotate(-3deg)} to {transform:translate(1px,-3px) rotate(3deg)} }
+@media (prefers-reduced-motion:reduce) { .bg-tidal-creature { animation:none; } }

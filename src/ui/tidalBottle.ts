@@ -4,6 +4,7 @@ import {
 } from '@/engine/tidalBottle';
 import { TidalWaterControl } from '@/ui/tidalWaterControl';
 import { TidalEelSprite } from './tidalEelSprite';
+import { tidalVisitorMarkup } from './tidalVisitorArt';
 import './tidalBottle.css';
 
 type Tool = 'move' | 'remove' | TidalObject;
@@ -15,7 +16,7 @@ export interface TidalBottlePanelHooks {
   edit: (action: TidalEdit) => Promise<boolean | undefined>;
 }
 
-const art: Record<TidalObject | 'hermit' | 'jelly', string> = {
+const art: Record<TidalObject, string> = {
   pool: '<ellipse cx="20" cy="27" rx="15" ry="7" fill="#568b90" stroke="#aacacc"/><path d="M10 27q10 4 20 0m-15-2 8-1" fill="none" stroke="#a8ddd8"/><path d="m5 27 3-7 5 1M27 22l4-3 4 7" fill="none" stroke="#c6ccb2" stroke-width="2"/>',
   reed: '<ellipse cx="20" cy="30" rx="12" ry="4" fill="#5a887a"/><path d="M17 30q0-12-4-21m8 21q1-13 7-24m-6 26q5-10 12-13M16 30q-4-8-9-9" fill="none" stroke="#9fc795" stroke-width="2" stroke-linecap="round"/><path d="M14 14q-7-2-6-8q7 1 6 8m12 0q0-9 7-10q0 7-7 10" fill="#d1de9f"/>',
   rock: '<ellipse cx="20" cy="31" rx="14" ry="4" fill="#525f69"/><path d="m6 29 4-10 8-5 11 2 6 12-8 4-14-1z" fill="#909da4" stroke="#c3c3ae"/><path d="m10 20 9 5 10-8m-10 8 2 6M8 28l5-2" fill="none" stroke="#64777b"/>',
@@ -25,8 +26,6 @@ const art: Record<TidalObject | 'hermit' | 'jelly', string> = {
   lamp: '<path d="M20 34V8m-9 0h18L26 24H14z" fill="#ffdb84" stroke="#836855" stroke-width="2"/><path d="M12 10l8-5 8 5M17 25h6" fill="none" stroke="#fff4cc" stroke-width="2"/>',
   kelp: '<path d="M18 35Q8 23 16 5q6 6 4 14 1-11 12-13 2 8-8 15 11-4 10 3-5 9-12 11z" fill="#497a59" stroke="#a8dba2"/><path d="M21 33q-3-11 8-23" fill="none" stroke="#c1df8d"/>',
   glass: '<path d="m9 22 12-14 12 12-6 11H14z" fill="#a4d8d2" stroke="#dafff2"/><path d="m21 8-2 14 8 9m-18-9h10l14-2" fill="none" stroke="#f7e5f7" stroke-width="2"/>',
-  hermit: '<path d="M9 28q-5-5-5 0l3 4m3-3-4 6m7-6-3 6" fill="none" stroke="#fcba82" stroke-width="2"/><path d="M8 29q-1-10 7-15 11-5 15 6l1 8-9 3z" fill="#e4a07e" stroke="#ffe1ad"/><path d="M15 24q0-6 6-5t3 6" fill="none" stroke="#a35e51"/><circle cx="9" cy="24" r="1.5" fill="#392e3b"/>',
-  jelly: '<path d="M6 23q0-14 14-15 14 1 14 15-14 5-28 0z" fill="#b5ecf0" stroke="#e9ffff" stroke-width="1.2"/><path d="M13 24q-4 4 0 10m7-9q5 5 0 11m7-11q-4 4 0 8" fill="none" stroke="#dafbff" stroke-width="1.5"/><circle cx="16" cy="20" r="1" fill="#41648b"/><circle cx="24" cy="20" r="1" fill="#41648b"/>',
 };
 const svg = (id: keyof typeof art, extra = '') =>
   '<svg viewBox="0 0 40 40" aria-hidden="true" class="' + extra + '">' + art[id] + '</svg>';
@@ -50,7 +49,16 @@ export class TidalBottlePanel {
     this.el.className = 'bg-tidal-panel';
     this.el.setAttribute('aria-label', '潮汐瓶');
     this.el.addEventListener('click', e => { void this.click(e); });
+    this.el.addEventListener('error', e => {
+      const art=e.target;
+      if (!(art instanceof HTMLImageElement) || !art.hasAttribute('data-tidal-creature-art')) return;
+      art.hidden=true;
+      const fallback=art.nextElementSibling;
+      if (fallback instanceof HTMLElement) fallback.hidden=false;
+    },true);
     this.el.addEventListener('close', () => {
+      // The browser dispatches close asynchronously; don't clear a reopened panel.
+      if (this.el.open) return;
       this.water.leave();
       this.eel.bind();
       this.opener?.focus();
@@ -116,21 +124,22 @@ export class TidalBottlePanel {
       const point = { x: i % TIDAL_SIZE, y: Math.floor(i / TIDAL_SIZE) };
       const tile = model.tiles.find(t => eq(t, point));
       const reflection = effects.reflections.some(t => eq(t, point));
-      const resident = eq(effects.hermit, point) ? 'hermit' : eq(effects.jelly, point) ? 'jelly' : '';
+      const visitors = sightings.filter(item=>eq(item.at,point));
+      const visitorNames = visitors.map(({id})=>TIDAL_DISCOVERIES.find(entry=>entry.id===id)!.name);
+      const creatures = tidalVisitorMarkup(visitors.map(({id})=>id));
       const occupant = tile ? TIDAL_OBJECTS[tile.kind].name : '空格';
       const wet = tideCovers(point, model.tide);
-      const signs = sightings.filter(item => !seen.has(item.id) && eq(item.at,point)).length;
+      const signs = visitors.some(({id})=>!seen.has(id));
       return '<button type="button" data-cell="' + i + '" class="bg-tidal-cell' +
         (wet ? ' is-wet' : '') + (eq(this.selected, point) ? ' is-selected' : '') +
         '" aria-label="第 ' + (point.y + 1) + ' 列，第 ' + (point.x + 1) + ' 格：' + occupant +
-        (resident === 'hermit' ? '，夕殼蟹' : resident === 'jelly' ? '，潮光水母' : '') + '"' +
+        (visitorNames.length ? '，' + visitorNames.join('、') : '') + '"' +
         (reflection ? ' data-reflection="true"' : '') +
-        (resident ? ' data-resident="' + resident + '"' : '') +
         (wet ? ' data-tidal-water="sea"' : tile?.kind === 'pool' ? ' data-tidal-water="pool"' : '') +
         (!bottle || this.busy ? ' disabled' : '') + '>' + (tile ? svg(tile.kind, 'bg-tidal-object') : '') +
         (reflection ? '<span class="bg-tidal-reflection"></span>' : '') +
         (signs ? '<span class="bg-tidal-sighting" aria-hidden="true"></span>' : '') +
-        (resident ? svg(resident, 'bg-tidal-resident') : '') + '</button>';
+        creatures + '</button>';
     }).join('');
     const scene = effects.hermit ? '夕殼蟹在石縫整理牠的殼。' : effects.jelly ?
       '潮光水母浮上水面，池裡映出銀葉。' : model.tide === 'low' ?
