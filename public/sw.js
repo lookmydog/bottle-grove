@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bottle-grove-v0.5.1-moonshadow-card-story1';
+const CACHE_VERSION = 'bottle-grove-v0.5.1-moonshadow-card-story2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

@@ -2,13 +2,16 @@ import { STORY_ENDINGS, STORY_OPENING, STORY_ROUTES, STORY_TITLE, isStoryEnding,
   type CardStoryRecord, type StoryEnding, type StoryLine } from '@/engine/cardStory';
 import './cardStoryReader.css';
 
-const sceneArt: Record<StoryLine[2], string> = {
+type ReaderScene = StoryLine[2] | 'eave-ending';
+const sceneArt: Record<ReaderScene, string> = {
+  'eave-ending':'/art/card-stories/eave-dawn.webp',
   garden:'/art/postcards/moonshadow-pawprint.webp',
   cat:'/cards/moonshadow_cat_spirit.jpg',
   pool:'/art/observations/rain-frog.webp',
   window:'/art/postcards/hollow-window-letter.webp',
 };
-const lineScene: Record<StoryLine[2],string> = {
+const lineScene: Record<ReaderScene,string> = {
+  'eave-ending':'天亮後的屋簷',
   garden:'雨後的瓶景',cat:'月影貓靈',pool:'泉眼旁的雨蛙',window:'亮起暖燈的屋簷',
 };
 
@@ -92,10 +95,16 @@ export class CardStoryReader {
     const ending=this.branch?STORY_ENDINGS[this.branch]:null;
     const stage=this.dialog.querySelector<HTMLElement>('[data-story-stage]')!;
     const scene=this.dialog.querySelector<HTMLImageElement>('[data-story-scene]')!;
-    const view=this.done?(this.branch==='spring'?'pool':'window'):line[2];
+    const view: ReaderScene = this.done ? (this.branch==='eave' ? 'eave-ending' : 'pool') : line[2];
     stage.dataset.scene=view;
+    scene.onerror = view==='eave-ending' ? () => {
+      scene.onerror=null;
+      stage.dataset.scene='window';
+      scene.alt=lineScene.window;
+      scene.src=sceneArt.window;
+    } : null;
     if(scene.getAttribute('src')!==sceneArt[view])scene.src=sceneArt[view];
-    scene.alt=lineScene[view];
+    scene.alt=view==='eave-ending'?'月影貓靈和雨蛙在屋簷下一起等到天亮，窗邊仍留著一盞暖燈。':lineScene[view];
     this.dialog.querySelector<HTMLElement>('[data-story-location]')!.textContent=lineScene[view];
     this.dialog.querySelector<HTMLElement>('[data-story-tag]')!.textContent=this.demo?'卡片短篇 · 不寫入卡背':'卡片短篇 · 月影貓靈 × 雨蛙';
     this.dialog.querySelector<HTMLElement>('[data-story-speaker]')!.textContent=this.done?'尾聲 · '+ending?.label:choosing?'月影貓靈':line[0];
