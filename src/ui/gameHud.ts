@@ -56,6 +56,7 @@ export interface GameHudCallbacks {
   onApplyBottleDraft: (draft: BottleDraft) => Promise<boolean | undefined>;
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
+  onQuietView: (entering: boolean) => boolean;
   onFindBird: () => void;
   onSeasonalAction: (action: SeasonalAction) => Promise<{ frame?: SolarTermFrameId } | null | undefined>;
   onToggleDeerMemory: () => Promise<void> | void;
@@ -95,6 +96,7 @@ const AMBIENCE_LABELS: Record<AmbienceMode, string> = {
 };
 
 export class BottleGroveHud {
+  private quietView = false;
   private readonly rootEl: HTMLElement;
   private readonly callbacks: GameHudCallbacks;
 
@@ -325,11 +327,16 @@ export class BottleGroveHud {
         </div>
         <div class="bg-workshop-toolbar" role="group" aria-label="瓶景工具">
           ${TUTORIAL_BUTTON_MARKUP}
+          <button type="button" class="bg-album-tab" data-ref="enterQuiet">靜觀</button>
         </div>
         ${FIRST_DISCOVERY_MARKUP}
         ${TRACKER_MARKUP}
       </header>
       ${TUTORIAL_MARKUP}
+      <div class="bg-quiet-controls" data-ref="quietControls" role="group" aria-label="靜觀模式" hidden>
+        <button type="button" class="bg-album-tab bg-quiet-sound" data-ref="quietSound" aria-label="切換音樂音效" aria-pressed="true">🔊</button>
+        <button type="button" class="bg-album-tab" data-ref="exitQuiet">退出靜觀</button>
+      </div>
 
       <div class="bg-bottom-dock">
         <div class="bg-toast is-hidden" data-ref="toast"></div>
@@ -571,9 +578,36 @@ export class BottleGroveHud {
   public updateSoundButtonState(enabled: boolean): void {
     this.soundBtnEl.textContent = enabled ? '🔊' : '🔇';
     this.soundBtnEl.classList.toggle('is-muted', !enabled);
+    const also = this.rootEl.querySelector<HTMLButtonElement>('[data-ref="quietSound"]')!;
+    also.textContent = enabled ? '🔊' : '🔇';
+    also.setAttribute('aria-pressed',String(enabled));
+  }
+
+  private setQuietView(entering: boolean): void {
+    if (entering === this.quietView) return;
+    if (!this.callbacks.onQuietView(entering)) {
+      if (entering) this.showToast('請稍候再開啟靜觀。');
+      return;
+    }
+    this.quietView = entering;
+    this.rootEl.classList.toggle('is-quiet-view',entering);
+    this.rootEl.querySelector<HTMLElement>('[data-ref="quietControls"]')!.hidden = !entering;
+    this.rootEl.querySelector<HTMLButtonElement>(entering
+      ? '[data-ref="exitQuiet"]' : '[data-ref="enterQuiet"]')?.focus({preventScroll:true});
   }
 
   private bindEvents(): void {
+    this.rootEl.querySelector('[data-ref="enterQuiet"]')?.addEventListener('click',()=>this.setQuietView(true));
+    this.rootEl.querySelector('[data-ref="exitQuiet"]')?.addEventListener('click',()=>this.setQuietView(false));
+    this.rootEl.querySelector('[data-ref="quietSound"]')?.addEventListener('click',()=>{
+      this.updateSoundButtonState(this.callbacks.onToggleSound());
+    });
+    document.addEventListener('keydown',event=>{
+      if (event.key === 'Escape' && this.quietView && !document.querySelector('dialog[open]')) {
+        event.preventDefault();
+        this.setQuietView(false);
+      }
+    });
     for (const btn of this.drawerEl.querySelectorAll<HTMLButtonElement>('[data-open-collection]')) {
       btn.addEventListener('click', () => this.openCollection(btn.dataset.openCollection as CollectionView, btn));
     }
