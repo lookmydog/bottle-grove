@@ -296,10 +296,10 @@ export class IsoTerrariumGrid {
     this.initParticles();
   }
 
-  public setPostcardFrame(hasFrame: boolean, url?: string, readExhibit?: () => void): void {
+  public setPostcardFrame(url?: string, readExhibit?: () => void): void {
     const front = this.gridToBoardLocal(this.gridSize - .5, this.gridSize - .5);
     this.postcardFrame.position.set(front.x + 45, front.y + 14);
-    this.postcardFrame.setPicture(hasFrame, url, readExhibit);
+    this.postcardFrame.setPicture(url, readExhibit);
   }
 
   public setBottleDecor(style: BottleStyling | undefined): void {

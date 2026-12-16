@@ -1230,14 +1230,31 @@
   padding: 0;
 }
 .bg-hud-layer .bg-quiet-controls { pointer-events: none; }
-.bg-quiet-controls .bg-album-tab {
+.bg-workshop-toolbar button.bg-quiet-button,
+.bg-quiet-controls button.bg-quiet-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
   min-height: 44px;
   min-width: 44px;
-  padding-inline: 11px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.bg-quiet-button > span {
+  display: grid;
+  place-items: center;
+  height: 29px;
+  min-width: 29px;
+  padding: 0 7px;
+  border: 1px solid #80a48d8c;
+  border-radius: 8px;
   background: #162b21e8;
-  border-color: #80a48d8c;
-  color: inherit;
+  color: #ecf6ee;
+  font-size: 12px;
+  line-height: 1;
   backdrop-filter: blur(6px);
 }
-.bg-quiet-controls .bg-quiet-sound { padding-inline: 6px; }
-.bg-workshop-toolbar [data-ref="enterQuiet"] { min-height: 44px; }
+.bg-quiet-sound > span { padding: 0 4px; }
+.bg-quiet-button:focus-visible { outline: 2px solid #a6e5bb; outline-offset: 1px; }

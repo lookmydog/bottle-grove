@@ -289,7 +289,7 @@ async function bootstrap() {
     const frame = save.postcardDisplay?.frames[activeBottleId(save)];
     const exhibit = save.postcardDisplay?.exhibits?.[bottle];
     const artId = exhibit?.active ? exhibit.cards[0] : frame?.displayed;
-    grid.setPostcardFrame(Boolean(exhibit?.active || frame), artId ? postcardIllustrationUrl(artId) : undefined,
+    grid.setPostcardFrame(artId ? postcardIllustrationUrl(artId) : undefined,
       exhibit?.active ? readPostcardExhibit : undefined);
     postcardFrame?.update(save);
     const slots = save.cardResonance?.bottles[activeBottleId(save)] ?? [];

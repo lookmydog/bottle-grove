@@ -208,7 +208,7 @@ export class PostcardFramePanel {
       apply.disabled = frame.displayed === this.selected && !exhibit?.active;
       apply.dataset.applyPostcardFrame = 'display';
       const current = POSTCARD_CATALOG.find(card=>card.id===frame.displayed);
-      content.push(make('p',current ? '目前展示：'+current.title : '目前沒有展示明信片'),apply);
+      content.push(make('p',current ? '目前展示：'+current.title : '空框已從瓶景收起，選一張明信片就能免費重新掛上。'),apply);
     }
     const status = make('p',message ?? '');
     status.setAttribute('role','status');

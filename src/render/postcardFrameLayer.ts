@@ -32,15 +32,15 @@ export class PostcardFrameLayer extends Container {
       .circle(-31,-22,1).circle(31,-22,1).fill(0xf1c887);
   }
 
-  setPicture(hasFrame: boolean, url: string | undefined, readExhibit?: () => void): void {
-    this.visible = hasFrame;
+  setPicture(url: string | undefined, readExhibit?: () => void): void {
     this.readExhibit = readExhibit;
     this.deck.visible = Boolean(readExhibit);
     this.eventMode = readExhibit ? 'static' : 'none';
     this.cursor = readExhibit ? 'pointer' : 'default';
     if (url === this.url) return;
     this.url = url;
-    this.picture.visible = false;
+    // A purchased but empty frame stays in the workshop, not in the scene.
+    this.visible = this.picture.visible = false;
     if (!url) return;
     void Assets.load<Texture>(url).then(texture => {
       if (this.destroyed || this.url !== url) return;
@@ -48,7 +48,7 @@ export class PostcardFrameLayer extends Container {
       const fit = Math.min(56 / texture.width, 34 / texture.height);
       this.picture.scale.set(fit);
       this.picture.y = -1;
-      this.picture.visible = true;
+      this.visible = this.picture.visible = true;
     }).catch(() => { /* A missing image should not show a stale picture. */ });
   }
 }
