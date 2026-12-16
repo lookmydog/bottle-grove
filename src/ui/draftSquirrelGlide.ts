@@ -1,5 +1,6 @@
 import { SQUIRREL_LANDINGS, type SquirrelGlide, type SquirrelPoint } from '@/engine/lanternSquirrel';
-import { squirrelSVG } from '@/render/squirrelArt';
+import { SQUIRREL_ATLAS_SIZE, SQUIRREL_FRAME, squirrelSVG, type SquirrelPose } from '@/render/squirrelArt';
+import { VISITOR_ATLAS, visitorAtlasUrl } from '@/render/visitorAtlas';
 
 export class DraftSquirrelGlide {
   private marker?: HTMLElement;
@@ -11,6 +12,23 @@ export class DraftSquirrelGlide {
   clear(): void {this.animation?.cancel(); this.animation=undefined; this.marker=undefined; this.plan=undefined;}
   private position({x,y}:SquirrelPoint) {
     return {left:(x+.5)*100/this.size+'%',top:(y+.5)*100/this.size+'%'};
+  }
+  private setPose(marker:HTMLElement, pose:SquirrelPose):void {
+    const [x,y,width,height]=VISITOR_ATLAS.squirrel[SQUIRREL_FRAME[pose]];
+    const {width:w,height:h}=SQUIRREL_ATLAS_SIZE;
+    // Display the same atlas and frame as the live bottle, not an alternate drawing.
+    marker.innerHTML=squirrelSVG(pose) + '<span class="bg-draft-squirrel-paint" hidden></span>';
+    const painted=marker.querySelector<HTMLElement>('.bg-draft-squirrel-paint')!;
+    const atlas=new Image();
+    atlas.alt='';
+    atlas.onload=()=>{
+      if(!marker.contains(painted))return;
+      marker.firstElementChild?.classList.add('bg-draft-squirrel-fallback-off');
+      painted.hidden=false;
+    };
+    atlas.style.cssText=`width:${w/width*100}%;height:${h/height*100}%;left:${-x/width*100}%;top:${-y/height*100}%`;
+    atlas.src=visitorAtlasUrl('squirrel');
+    painted.append(atlas);
   }
   draw(plan:SquirrelGlide): HTMLElement {
     this.clear();
@@ -27,7 +45,7 @@ export class DraftSquirrelGlide {
       <circle cx="${landing.x}" cy="${landing.y}" r=".10" vector-effect="non-scaling-stroke"/></svg>`;
     const marker=document.createElement('span');
     marker.className='bg-draft-cat-marker bg-draft-squirrel-marker';
-    marker.innerHTML=squirrelSVG('perch');
+    this.setPose(marker,plan.kind==='eave'?'peek':'groom');
     Object.assign(marker.style,this.position(landing));
     if(landing.x<tree.x)marker.style.scale='-1 1';
     overlay.append(marker);
@@ -37,12 +55,12 @@ export class DraftSquirrelGlide {
   replay(): void {
     if(!this.marker||!this.plan||!this.canReplay)return;
     this.animation?.cancel();
-    const marker=this.marker, {tree,landing}=this.plan;
-    marker.innerHTML=squirrelSVG('glide');
+    const marker=this.marker, {tree,landing,kind}=this.plan;
+    this.setPose(marker,'glide');
     const mid={x:(tree.x+landing.x)/2,y:(tree.y+landing.y)/2-.4};
     const anim=marker.animate([this.position(tree),this.position(mid),this.position(landing)],{duration:1400,easing:'ease-in-out'});
     this.animation=anim;
-    anim.onfinish=()=>{if(this.animation===anim)marker.innerHTML=squirrelSVG('perch');};
+    anim.onfinish=()=>{if(this.animation===anim)this.setPose(marker,kind==='eave'?'peek':'groom');};
   }
 }
 
