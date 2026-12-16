@@ -1,3 +1,6 @@
+import { applyPostcardDisplayAction } from '@/engine/postcardDisplay';
+import { PostcardFramePanel, postcardIllustrationUrl } from '@/ui/postcardFramePanel';
+import type { PostcardDisplayAction } from '@/engine/postcardDisplay';
 import { prepareDraftApply } from '@/engine/bottleDraft';
 import './ui/bottleDraft.css';
 import { buyTidalBottle, collectTidalDiscovery, editTidalBottle, type TidalDiscoveryId, type TidalEdit } from '@/engine/tidalBottle';
@@ -108,6 +111,7 @@ async function bootstrap() {
   let grid!: IsoTerrariumGrid;
   let hud!: BottleGroveHud;
   let workshop!: BottleWorkshop;
+  let postcardFrame!: PostcardFramePanel;
   let decorTool: DecorTool = null;
   let pendingMoonlitSpring = false;
   let pendingBird: DuskBirdResident | undefined;
@@ -273,6 +277,9 @@ async function bootstrap() {
       pendingKeepsakes.get(bottle) ?? save.moonshadowKeepsakes?.[bottle], save.tiles, save.ambience
     ));
     grid.setBottleDecor(save.decor?.bottles[activeBottleId(save)]);
+    const frame = save.postcardDisplay?.frames[activeBottleId(save)];
+    grid.setPostcardFrame(Boolean(frame),frame?.displayed ? postcardIllustrationUrl(frame.displayed) : undefined);
+    postcardFrame?.update(save);
     const slots = save.cardResonance?.bottles[activeBottleId(save)] ?? [];
     grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, slots));
     grid.setPairResonance(detectPairScene(save.tiles, save.ambience, slots));
@@ -689,6 +696,15 @@ async function bootstrap() {
         hud.showToast('存檔已還原');
         return true;
       }),
+      onOpenPostcardFrame: (id) => postcardFrame.open(save,id),
+      onTogglePostcardFavorite: exclusive(async (id) => {
+        const changed = applyPostcardDisplayAction(save,{type:'favorite',id});
+        if (!changed) return;
+        try {
+          save = await saveGameToIndexedDB(changed);
+          refreshAll();
+        } catch { hud.showToast('沒能儲存最愛，請再試一次。'); }
+      }),
       onClaimFieldPostcard: exclusive(async (id) => {
         const result = claimFieldPostcard(save, id);
         if (!result?.postcard) return;
@@ -882,11 +898,11 @@ async function bootstrap() {
       pendingMoonlitSpring = true;
       return true;
     },
-    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen(),
+    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow,
     onFrogCall: () => sound.playFrogCall(),
     onBirdPhotoFrame: () => {
       const request = birdPhotoRequest;
-      if (!request || !workshop || document.hidden || workshop.isOpen() || !hud.isWatchingBottle() ||
+      if (!request || !workshop || document.hidden || workshop.isOpen() || postcardFrame?.openNow || !hud.isWatchingBottle() ||
           !grid.isBirdPhotoReady(request.activity)) return;
       birdPhotoRequest = undefined;
       try {
@@ -921,7 +937,18 @@ async function bootstrap() {
 
   void grid.loadPaintedFacilities();
 
+  postcardFrame = new PostcardFramePanel(container, exclusive(async (action: PostcardDisplayAction) => {
+    if (action.type === 'favorite' || action.bottle !== activeBottleId(save)) return false;
+    const changed = applyPostcardDisplayAction(save,action);
+    if (!changed) return false;
+    try { save = await saveGameToIndexedDB(changed); }
+    catch { return false; }
+    refreshAll();
+    return true;
+  }), () => sound.playSoftClick());
+
   workshop = new BottleWorkshop(container, {
+    openPostcardFrame: () => postcardFrame.open(save),
     edit: exclusive(changeDecor),
     switchBottle: switchActiveBottle,
     festivalEdit: editFestival,
@@ -1013,7 +1040,7 @@ async function bootstrap() {
       grid.setBubbles(activeBubbles);
     }
 
-    if (homecomingArmed && !document.hidden && hud.isWatchingBottle() && !workshop.isOpen() &&
+    if (homecomingArmed && !document.hidden && hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow &&
         grid.isMoonshadowHomeLit()) {
       setHomecomingArmed(false);
       try {

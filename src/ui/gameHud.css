@@ -1161,3 +1161,59 @@
     max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
 }
 .bg-collection-portrait .bg-modal-card { max-height: min(88dvh, 100%); }
+
+/* Postcard wall: two mobile columns, one scrolling reader. */
+.bg-postcard-album-intro { padding: 0 1px 10px; }
+.bg-postcard-album-intro h3 { margin: 0 0 4px; color: #f5e6c9; font-size: 1.15rem; }
+.bg-postcard-album-intro p { margin: 3px 0; color: #c4d9ca; font-size: .83rem; line-height: 1.55; }
+.bg-postcard-album-intro strong,
+.bg-postcard-album-intro p span { color: #f4d691; }
+.bg-postcard-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.bg-postcard-filters button { flex: 1 0 auto; padding-inline: 8px; min-height: 44px; white-space: nowrap; }
+.bg-postcard-filters button[aria-pressed="true"],
+.bg-postcard-detail-actions button[aria-pressed="true"] { color: #fdf2cd; border-color: #caab66; background: #49432e; }
+.bg-postcard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.bg-postcard-tile {
+  min-width: 0; display: grid; grid-template-rows: auto 1fr; padding: 0; overflow: hidden;
+  border: 1px solid #526455; border-radius: 12px; background: #243a2e; color: #f7f1e5;
+  font: inherit; text-align: start; cursor: pointer;
+}
+.bg-postcard-tile:focus-visible, .bg-postcard-filters button:focus-visible {
+  outline: 2px solid #efd390; outline-offset: 2px;
+}
+.bg-postcard-tile[data-postcard-state="pending"] { border-color: #d3ad58; }
+.bg-postcard-thumb {
+  display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 1.64;
+  overflow: hidden; background: radial-gradient(ellipse, #50513d, #303d33);
+  border-bottom: 1px solid #607162;
+}
+.bg-postcard-thumb img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
+.bg-postcard-stamp {
+  display: grid; place-items: center; inline-size: 45px; block-size: 34px; color: #ddca98;
+  border: 1px solid #a59165; border-radius: 4px; font: 1.48rem Georgia, serif;
+  box-shadow: 0 0 0 3px #29382e, 0 0 0 4px #786b4f; rotate: -8deg;
+}
+.bg-postcard-tile-copy { display: grid; grid-template-rows: auto 1fr auto; gap: 3px; padding: 8px; position: relative; }
+.bg-postcard-tile-copy strong { font-size: .85rem; line-height: 1.35; overflow-wrap: anywhere; }
+.bg-postcard-tile-code { font-size: .72rem; color: #c4b993; display: flex; justify-content: space-between; }
+.bg-postcard-favorite { color: #f5cc6f; }
+.bg-postcard-tile-note { color: #b8cfbf; font-size: .7rem; }
+.bg-postcard-tile[data-postcard-state="pending"] .bg-postcard-tile-note { color: #f0d48e; }
+.bg-postcard-count { font-size: .73rem; color: #ffe1a3; background: #484334; border-radius: 12px; padding: 1px 6px; }
+.bg-postcard-tile-copy .bg-postcard-count { position: absolute; inset-inline-end: 8px; inset-block-end: 8px; }
+.bg-postcard-empty { color: #c7d9ce; padding: 16px 8px; font-size: .9rem; }
+.bg-postcard-detail { margin-inline: auto; max-width: 520px; }
+.bg-postcard-detail-code { font-size: .8rem; color: #efd390; margin: 3px 0; }
+.bg-postcard-detail h3 { margin: 0 0 10px; font-size: 1.22rem; }
+.bg-postcard-detail h3:focus { outline: none; }
+.bg-postcard-detail figure { margin: 0; padding: 6px; background: #f0dfb8; border-radius: 11px; }
+.bg-postcard-detail img { width: 100%; height: auto; display: block; border-radius: 6px; }
+.bg-postcard-detail p { line-height: 1.55; }
+.bg-postcard-detail-seal { display: grid; place-items: center; height: 120px; color: #efcf84; font-size: 2rem; background: #304333; border: 1px dashed #8a8e67; border-radius: 10px; }
+.bg-postcard-benefit { color: #d4c6a5; font-size: .82rem; }
+.bg-postcard-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bg-postcard-detail-actions button { flex: 1 0 auto; min-height: 44px; }
+@media (min-width: 520px) { .bg-postcard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.bg-postcard-tile[data-postcard-state="unseen"] .bg-postcard-tile-note {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
