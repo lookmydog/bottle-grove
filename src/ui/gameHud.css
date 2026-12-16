@@ -1055,3 +1055,57 @@
 [data-filtered-out] { display: none !important; }
 
 [data-claim-field-postcard] { min-height: 44px; }
+
+/* One full-height reading surface; the card drawer no longer scrolls the journal. */
+.bg-observation-reader {
+  --bg-reader-safe-top: env(safe-area-inset-top, 0px);
+  --bg-reader-safe-bottom: env(safe-area-inset-bottom, 0px);
+  width: min(660px, 100%);
+  height: min(860px, 100vh);
+  height: min(860px, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  color: #eef6f0;
+  background: #17271f;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 12px 52px #0008;
+}
+.bg-observation-reader::backdrop { background: #091813bd; }
+.bg-observation-reader-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: calc(10px + var(--bg-reader-safe-top))
+    max(14px, env(safe-area-inset-right, 0px)) 10px max(14px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid #4b6b57;
+  background: #192c22;
+}
+.bg-observation-reader-header h2 { margin: 0; font-size: 1.27rem; line-height: 1.25; }
+.bg-observation-reader-header span { color: #bdd9ca; font-size: .79rem; }
+.bg-observation-reader-header .bg-observation-reader-close {
+  flex: 0 0 auto;
+  min-width: 54px;
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.bg-observation-reader > .bg-observations {
+  margin: 0;
+  padding: 12px max(14px, env(safe-area-inset-right, 0px))
+    calc(18px + var(--bg-reader-safe-bottom)) max(14px, env(safe-area-inset-left, 0px));
+}
+.bg-observation-reader .bg-observation-heading h3 { font-size: 1.02rem; }
+.bg-observation-reader .bg-observation-title { font-size: inherit; white-space: normal; color: #e3f5ea; }
+.bg-observation-reader .bg-observation-card p { font-size: .93rem; line-height: 1.6; }
+@media (max-width: 660px), (max-height: 570px) {
+  .bg-observation-reader { border-radius: 0; }
+}
+.bg-observation-reader [hidden] { display: none !important; }
