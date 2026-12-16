@@ -13,7 +13,7 @@ import {
   CAT_CARD, isResonanceCard, MOONLIT_SPRING_VOICE, readyResonanceRecipe, RESONANCE_RECIPES,
   RESONANCE_SLOT_LIMIT, type ResonanceCard
 } from '@/engine/cardResonance';
-import { bindPostcardArt, postcardArtMarkup } from '@/ui/postcardArt';
+import { PostcardAlbum } from '@/ui/postcardAlbum';
 import {
   AmbienceMode,
   CardAlbumDefinition,
@@ -40,7 +40,6 @@ import {
 } from '@/engine/facilityActions';
 import {
   POSTCARD_CATALOG,
-  claimableFieldPostcardIds,
   SaveWithPostcards
 } from '@/engine/postcardSystem';
 import {
@@ -73,6 +72,8 @@ export interface GameHudCallbacks {
   onDismissFirstDiscovery: () => Promise<void | undefined>;
   onWatchHomecoming: () => Promise<void | undefined>;
   onClaimFieldPostcard: (id: string) => Promise<void>;
+  onTogglePostcardFavorite: (id: string) => Promise<void>;
+  onOpenPostcardFrame: (id: string) => void;
   onClaimOfflineReward: () => Promise<void> | void;
   onToggleLayoutEditing: () => void;
   onSelectBuildFacility: (facilityId: FacilityId) => void;
@@ -145,7 +146,7 @@ export class BottleGroveHud {
   private cardListEl!: HTMLElement;
   private resonanceSectionEl!: HTMLElement;
   private readonly observationFilter: CollectionFilter;
-  private readonly postcardFilter: CollectionFilter;
+  private readonly postcardAlbum: PostcardAlbum;
   private readonly memoryFilter: CollectionFilter;
   private readonly journey: BottleJourneyPanel;
   private readonly tutorial: HTMLDialogElement;
@@ -194,8 +195,20 @@ export class BottleGroveHud {
     });
     this.observationFilter = new CollectionFilter(this.observationSectionEl, '[data-observation-kind]',
       entry => entry.classList.contains('is-observed'));
-    this.postcardFilter = new CollectionFilter(this.postcardsSectionEl, '[data-postcard-id]',
-      entry => entry.classList.contains('is-unlocked'));
+    this.postcardAlbum = new PostcardAlbum(
+      this.postcardsSectionEl, this.collectionReaderEl,
+      this.collectionReaderEl.querySelector<HTMLButtonElement>('[data-ref="closeCollection"]')!, {
+        claim: callbacks.onClaimFieldPostcard,
+        favorite: callbacks.onTogglePostcardFavorite,
+        frame: id => {
+          this.closeDrawerForScene();
+          callbacks.onOpenPostcardFrame(id);
+        },
+        tap: callbacks.onPlayUiTap,
+        reportError: () => this.showToast('沒有儲存成功，請再試一次。'),
+        ambienceName: mode => mode === 'any' ? '任意氛圍' : AMBIENCE_LABELS[mode]
+      }
+    );
     this.memoryFilter = new CollectionFilter(this.rootEl.querySelector<HTMLElement>('[data-ref="extraMemories"]')!,
       '[data-extra-memory-card]', entry => entry.dataset.collected === 'true');
     this.seasonalCollection = new SeasonalCollectionPanel(this.rootEl, callbacks.onSeasonalAction);
@@ -414,7 +427,7 @@ export class BottleGroveHud {
             ${SEASONAL_COLLECTION_MARKUP}
             <div class="bg-card-list" data-ref="cardList"></div>
           </div>
-          <div class="bg-card-list" data-ref="postcardsSection" hidden></div>
+          <section class="bg-postcard-album" data-ref="postcardsSection" aria-label="奇遇明信片" hidden></section>
           <section class="bg-resonance-panel" data-ref="resonanceSection" aria-label="卡片入瓶" hidden>
             <p>每瓶最多放兩張已解鎖的卡，可免費放入或收回，不影響星等、加成或收益。</p>
             ${RESONANCE_RECIPES.map(recipe => `
@@ -570,10 +583,14 @@ export class BottleGroveHud {
     });
     this.collectionReaderEl.querySelector('[data-ref="closeCollection"]')?.addEventListener('click', () => {
       this.callbacks.onPlayUiTap?.();
-      this.collectionReaderEl.close();
+      if (this.collectionView !== 'postcards' || !this.postcardAlbum.closeDetail()) this.collectionReaderEl.close();
+    });
+    this.collectionReaderEl.addEventListener('cancel', e => {
+      if (this.collectionView === 'postcards' && this.postcardAlbum.closeDetail()) e.preventDefault();
     });
     this.collectionReaderEl.addEventListener('close', () => {
       if (this.collectionReaderEl.open) return;
+      this.postcardAlbum.leave();
       const opener = this.collectionOpener;
       this.collectionOpener = undefined;
       const target = opener?.getClientRects().length ? opener : this.rootEl.querySelector<HTMLElement>('[data-ref="drawerToggle"]');
@@ -725,28 +742,6 @@ export class BottleGroveHud {
       this.activeAlbumId = target.dataset.albumId as CardAlbumDefinition['id'];
       if (this.latestSave) {
         this.renderCollectionContent(this.latestSave);
-      }
-    });
-
-    this.postcardsSectionEl.addEventListener('click', async (e) => {
-      if (!(e.target instanceof Element)) return;
-      const button = e.target.closest<HTMLButtonElement>('[data-claim-field-postcard]');
-      const id = button?.dataset.claimFieldPostcard;
-      if (!button || !id || button.disabled) return;
-      button.disabled = true;
-      this.callbacks.onPlayUiTap?.();
-      try {
-        await this.callbacks.onClaimFieldPostcard(id);
-      } finally {
-        if (button.isConnected) button.disabled = false;
-        else {
-          const visibleArt = this.postcardsSectionEl.querySelector<HTMLElement>(
-            `[data-postcard-id="${id}"]:not([data-filtered-out]) summary`
-          );
-          (visibleArt ?? this.postcardsSectionEl.querySelector<HTMLElement>(
-            '[data-filter][aria-pressed="true"]'
-          ))?.focus({ preventScroll: true });
-        }
       }
     });
 
@@ -961,6 +956,7 @@ export class BottleGroveHud {
   }
 
   private setCollectionView(view: CollectionView): void {
+    if (view !== 'postcards') this.postcardAlbum.leave();
     this.collectionView = view;
     this.collectionToastEl.classList.add('is-hidden');
     this.collectionToastEl.textContent = '';
@@ -1038,26 +1034,19 @@ export class BottleGroveHud {
       this.renderResonance(save);
       return;
     }
-    if (!isPostcards) {
-      this.renderExtraMemories(save);
-      this.memoryFilter.update();
-      this.seasonalCollection.update(save.seasonalCollection, save.resources.bioEssence);
-    }
-    const nextSignature = isPostcards
-      ? `postcards:${JSON.stringify((save as SaveWithPostcards).unlockedPostcardIds ?? [])}:${JSON.stringify((save as SaveWithPostcards).postcardCounts ?? {})}:${claimableFieldPostcardIds(save).join(',')}`
-      : this.buildAlbumSignature(save, this.activeAlbumId);
-
-    if (nextSignature === this.lastRenderedCollectionSignature) {
+    if (isPostcards) {
+      this.postcardAlbum.update(save);
       return;
     }
-    this.lastRenderedCollectionSignature = nextSignature;
 
-    if (isPostcards) {
-      this.renderPostcardList(save as SaveWithPostcards);
-      this.postcardFilter.update();
-    } else {
-      this.renderAlbumDrawer(save);
-    }
+    this.renderExtraMemories(save);
+    this.memoryFilter.update();
+    this.seasonalCollection.update(save.seasonalCollection, save.resources.bioEssence);
+
+    const nextSignature = this.buildAlbumSignature(save, this.activeAlbumId);
+    if (nextSignature === this.lastRenderedCollectionSignature) return;
+    this.lastRenderedCollectionSignature = nextSignature;
+    this.renderAlbumDrawer(save);
   }
 
   private renderResonance(save: GameSaveData): void {
@@ -1302,51 +1291,6 @@ export class BottleGroveHud {
       .join('');
 
     this.cardListEl.innerHTML = cardsHtml;
-  }
-
-  private renderPostcardList(save: SaveWithPostcards): void {
-    const unlockedSet = new Set(save.unlockedPostcardIds ?? []);
-    const counts = save.postcardCounts ?? {};
-    const ready = new Set(claimableFieldPostcardIds(save));
-    const openArt = new Set(Array.from(
-      this.postcardsSectionEl.querySelectorAll<HTMLDetailsElement>('[data-postcard-art][open]'),
-      el => el.dataset.postcardArt
-    ));
-
-    const headerHtml = `
-      <div class="bg-album-reward-banner">
-        ✉️ 已收集明信片：${POSTCARD_CATALOG.filter(pc => unlockedSet.has(pc.id)).length} / ${POSTCARD_CATALOG.length} 張
-        ${ready.size ? ` · ${ready.size} 張可收下` : ''}
-      </div>
-    `;
-
-    const itemsHtml = POSTCARD_CATALOG.map((pc) => {
-      const owned = unlockedSet.has(pc.id);
-      const count = counts[pc.id] ?? 0;
-      const available = ready.has(pc.id);
-      const hintLabel = pc.ambienceHint === 'any' ? '任意氛圍' : AMBIENCE_LABELS[pc.ambienceHint];
-
-      return `
-        <article class="bg-card-item ${owned ? 'is-unlocked' : ''}" data-postcard-id="${pc.id}">
-          <div class="bg-card-header">
-            <span class="bg-card-title">${pc.code} ${owned ? pc.title : '？？？'}</span>
-            <span class="bg-rarity-badge">${owned ? `×${count}` : available ? '可收下' : '未收集'}</span>
-          </div>
-          <div class="bg-card-desc">${owned ? pc.caption : available ? '已有觀察紀錄，可以收下這張明信片。' : pc.field ? `線索：${pc.field.hint}` : `線索：於「${hintLabel}」或訪客奇遇中尋獲`}</div>
-          <div class="bg-card-footer">
-            <span>${pc.field ? '觀察紀念 · 不影響產量' : `永久加成：+${pc.bonusBePerMin.toFixed(2)} BE/分`}</span>
-            <span>${owned ? '已收錄' : available ? '' : '尚未獲得'}</span>
-          </div>
-          ${available ? `<button type="button" class="bg-btn-primary" data-claim-field-postcard="${pc.id}">收下明信片</button>` : ''}
-          ${postcardArtMarkup(pc.id, owned, openArt.has(pc.id))}
-        </article>
-      `;
-    }).join('');
-
-    this.postcardsSectionEl.innerHTML = headerHtml +
-      '<p class="bg-card-desc">PC-01 至 PC-09 仍從氣泡與離線結算獲得。PC-10 起，依照線索完成手札或潮汐圖鑑，再回這裡收下。</p>' +
-      COLLECTION_FILTER_MARKUP + itemsHtml;
-    bindPostcardArt(this.postcardsSectionEl);
   }
 
   private resetMaxStarArt(): void {

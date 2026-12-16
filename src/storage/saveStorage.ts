@@ -1,3 +1,4 @@
+import { normalizePostcardDisplay, type PostcardDisplay } from '@/engine/postcardDisplay';
 import { normalizeTidalBottle, type TidalBottle } from '@/engine/tidalBottle';
 import { normalizeSeasonalCollection, type SeasonalCollection } from '@/engine/seasonalCollection';
 import { normalizeExtraMemories, type ExtraMemories } from '@/engine/extraMemories';
@@ -50,6 +51,7 @@ export interface GameSaveData {
   unlockedSkinIds: string[];
   unlockedPostcardIds?: string[];
   postcardCounts?: Record<string, number>;
+  postcardDisplay?: PostcardDisplay;
 }
 
 interface ExportEnvelope {
@@ -183,6 +185,11 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     }
   }
 
+  const unlockedPostcardIds = Array.isArray(raw.unlockedPostcardIds)
+    ? raw.unlockedPostcardIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  const postcardDisplay = normalizePostcardDisplay(raw.postcardDisplay, unlockedPostcardIds, Boolean(bottlePair));
+
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : now,
@@ -214,9 +221,8 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     unlockedSkinIds: Array.isArray(raw.unlockedSkinIds)
       ? raw.unlockedSkinIds.filter((id): id is string => typeof id === 'string')
       : [],
-    unlockedPostcardIds: Array.isArray(raw.unlockedPostcardIds)
-      ? raw.unlockedPostcardIds.filter((id): id is string => typeof id === 'string')
-      : [],
+    unlockedPostcardIds,
+    ...(postcardDisplay ? { postcardDisplay } : {}),
     postcardCounts: normalizedPostcardCounts
   };
 }

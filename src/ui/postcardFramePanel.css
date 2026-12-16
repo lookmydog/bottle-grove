@@ -1,0 +1,27 @@
+.bg-postcard-frame-content {
+  display: grid; gap: 10px;
+  padding: 12px max(14px, env(safe-area-inset-right, 0px))
+    calc(18px + var(--bg-reader-safe-bottom)) max(14px, env(safe-area-inset-left, 0px));
+  color: #e2ede3; font-size: .93rem;
+}
+.bg-postcard-frame-content :is(p,h3,figure) { margin: 0; }
+.bg-postcard-frame-content :is(button,select) { min-height: 44px; }
+.bg-postcard-frame-content label { display: grid; gap: 6px; }
+.bg-postcard-frame-content select {
+  width: 100%; font: inherit; padding: 6px 8px;
+  border: 1px solid #618473; border-radius: 8px; background: #1f382a; color: #ebf7ee;
+}
+.bg-postcard-frame-kicker { font-weight: 700; color: #d6c8a3; }
+.bg-postcard-frame-preview {
+  justify-self: center; display: grid; place-items: center;
+  width: min(100%, 385px); min-height: 96px; box-sizing: border-box;
+  padding: 7px; border-radius: 7px; border: 5px ridge #ac7d51; background: #f0e0b6; color: #354438;
+}
+.bg-postcard-frame-preview img { width: 100%; display: block; }
+.bg-postcard-frame-material {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 5px 8px; background: #223b2e; border-radius: 7px;
+}
+.bg-postcard-frame-material span:last-child { display: flex; align-items: center; gap: 10px; }
+.bg-postcard-frame-material button { min-width: 44px; padding-inline: 6px; }
+.bg-postcard-frame-content [role=status]:empty { display: none; }

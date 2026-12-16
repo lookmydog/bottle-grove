@@ -59,6 +59,10 @@ const illustrations = new Map<string, PostcardArt>([
   ['pc_tide_squid_letter', { slug: 'tide-squid-letter', height: 576, stamp: '◈', alt: '潮玻璃折出淡彩，小烏賊繞過兩叢深色海藻。' }]
 ]);
 
+export function postcardIllustration(id: string): Readonly<PostcardArt> | undefined {
+  return illustrations.get(id);
+}
+
 export function postcardArtMarkup(id: string, owned: boolean, open: boolean): string {
   const art = illustrations.get(id);
   if (!art) return '';

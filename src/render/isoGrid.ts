@@ -1,3 +1,4 @@
+import { PostcardFrameLayer } from '@/render/postcardFrameLayer';
 import { VisitorSprite } from './visitorSprite';
 import { frogShelterPose, FROG_SHELTER_ARRIVAL_MS } from '@/render/frogShelterMotion';
 import { createFacilitySkinArt } from '@/render/facilitySkinArt';
@@ -128,6 +129,7 @@ export class IsoTerrariumGrid {
   private readonly moonshadowKeepsake = new MoonshadowKeepsakeLayer();
   private readonly placeScene = (x: number, y: number) => this.gridToBoardLocal(x, y);
   private reportedMoonlitSpring = false;
+  private readonly postcardFrame = new PostcardFrameLayer();
   private readonly bottleDecor = new BottleDecorLayer();
   private facilitySkins?: FacilitySkinStyle;
   private decorating = false;
@@ -205,7 +207,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.bottleDecor.base);
     this.boardContainer.addChild(this.baseGridGraphics);
     this.boardContainer.addChild(this.frameGraphics);
-    this.boardContainer.addChild(this.bottleDecor.frame, this.bottleDecor.ornaments);
+    this.boardContainer.addChild(this.bottleDecor.frame, this.bottleDecor.ornaments, this.postcardFrame);
     this.boardContainer.addChild(this.afterRain);
     this.boardContainer.addChild(this.tilesContainer);
     this.boardContainer.addChild(this.mossSnail);
@@ -291,6 +293,12 @@ export class IsoTerrariumGrid {
     this.drawBoardFrame();
     this.renderTiles();
     this.initParticles();
+  }
+
+  public setPostcardFrame(hasFrame: boolean, url?: string): void {
+    const front = this.gridToBoardLocal(this.gridSize - .5, this.gridSize - .5);
+    this.postcardFrame.position.set(front.x + 45, front.y + 14);
+    this.postcardFrame.setPicture(hasFrame, url);
   }
 
   public setBottleDecor(style: BottleStyling | undefined): void {

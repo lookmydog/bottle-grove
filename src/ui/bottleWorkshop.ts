@@ -22,6 +22,7 @@ type Snapshot = {
   ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident;
 };
 interface Options {
+  openPostcardFrame: () => void;
   edit: (action: DecorAction) => Promise<boolean | undefined>;
   setTool: (tool: DecorTool) => void;
   capture: (homecoming?: boolean) => SceneCard;
@@ -309,7 +310,10 @@ export class BottleWorkshop {
     }
     const birdTab = button('訪客邀請', () => { this.birdInvitesOpen = true; this.notice = ''; this.render(); });
     birdTab.setAttribute('aria-pressed', String(this.birdInvitesOpen));
-    nav.append(birdTab);
+    nav.append(birdTab, button('瓶邊相框', () => {
+      this.dialog.close();
+      this.options.openPostcardFrame();
+    }));
     this.content.replaceChildren(nav);
 
     if (this.birdInvitesOpen) {
