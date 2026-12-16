@@ -105,6 +105,7 @@ export class CardStoryReader {
     this.dialog.querySelector<HTMLElement>('[data-story-line]')!.textContent=this.done?'「'+ending?.keepsake+'」':line[1];
     this.dialog.querySelector<HTMLElement>('[data-story-status]')!.textContent=this.done?(this.demo?'試讀不會改動卡冊或存檔。':'這段回憶已留在'+chapter.name+'卡背。'):'';
     const actions=this.dialog.querySelector<HTMLElement>('[data-story-actions]')!;
+    actions.dataset.choices=String(choosing);
     actions.replaceChildren();
     const button=(id:string,label:string)=>{const el=document.createElement('button');el.type='button';el.dataset.storyAction=id;el.textContent=label;actions.append(el);};
     if(this.done){button('close','回到卡冊');button('replay','重讀這一篇');}

@@ -30,7 +30,7 @@ test('chapters have independent card pairs, two endings and one dedicated CG tha
       }
     }
   }
-  assert.equal(illustrations.size,3);
+  assert.equal(illustrations.size,5);
 });
 test('replays retain the first quote and never accept another chapter’s route',()=>{
   const leaf=completeChapter(completeChapter(undefined,'duet'),'listen');
@@ -50,7 +50,7 @@ test('backups preserve the original moon story and both new chapter records inde
     const read=save=>s.verifySaveBackup(s.exportSaveToBase64(save));
     assert.deepEqual(read(legacy).cardStory,legacy.cardStory);
     assert.equal(read(legacy).cardStoryShelf,undefined);
-    const save={...legacy,cardStoryShelf:{leaf:{first:'duet',seen:['duet','listen']},aurora:{first:'stay',seen:['stay','release']}}};
+    const save={...legacy,cardStoryShelf:{leaf:{first:'duet',seen:['duet','listen']},aurora:{first:'stay',seen:['stay','release']},mist:{first:'ripple',seen:['ripple','hum']},amber:{first:'sow',seen:['sow','seal']}}};
     const result=read(save);
     assert.deepEqual(result.cardStory,legacy.cardStory);
     assert.deepEqual(result.cardStoryShelf,save.cardStoryShelf);

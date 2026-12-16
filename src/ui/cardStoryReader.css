@@ -62,8 +62,12 @@
 .bg-story-stage[data-scene=flute] img,
 .bg-story-stage[data-scene=tree] img,
 .bg-story-stage[data-scene=dancer] img,
-.bg-story-stage[data-scene=moth] img { object-position:center 24%; }
-.bg-story-actions button:is([data-story-action=spring],[data-story-action=eave],[data-story-action=listen],[data-story-action=duet],[data-story-action=stay],[data-story-action=release]) {
+.bg-story-stage[data-scene=moth] img,
+.bg-story-stage[data-scene=singer] img,
+.bg-story-stage[data-scene=dew] img,
+.bg-story-stage[data-scene=keeper] img,
+.bg-story-stage[data-scene=sylph] img { object-position:center 24%; }
+.bg-story-actions[data-choices=true] button {
   background:#253c43;color:#fbebca;font-weight:600;
 }
 .bg-story-demo-shelf:not([hidden]) { display:flex;flex-wrap:wrap;gap:8px;margin:8px 0; }
