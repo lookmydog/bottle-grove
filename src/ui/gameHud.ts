@@ -327,7 +327,7 @@ export class BottleGroveHud {
         </div>
         <div class="bg-workshop-toolbar" role="group" aria-label="瓶景工具">
           ${TUTORIAL_BUTTON_MARKUP}
-          <button type="button" class="bg-album-tab bg-quiet-button" data-ref="enterQuiet"><span>靜觀</span></button>
+          <button type="button" class="bg-tutorial-open" data-ref="enterQuiet">靜觀</button>
         </div>
         ${FIRST_DISCOVERY_MARKUP}
         ${TRACKER_MARKUP}

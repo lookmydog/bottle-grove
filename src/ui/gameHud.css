@@ -1230,7 +1230,6 @@
   padding: 0;
 }
 .bg-hud-layer .bg-quiet-controls { pointer-events: none; }
-.bg-workshop-toolbar button.bg-quiet-button,
 .bg-quiet-controls button.bg-quiet-button {
   display: inline-grid;
   flex: 0 0 auto;
