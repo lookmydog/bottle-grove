@@ -1,3 +1,4 @@
+import { planMoonshadowRoutine } from '@/engine/moonshadowRoutine';
 import { suspendBubbleExpiry, resumeBubbleExpiry } from '@/engine/quietView';
 import { applyPostcardDisplayAction } from '@/engine/postcardDisplay';
 import { PostcardFramePanel, postcardIllustrationUrl } from '@/ui/postcardFramePanel';
@@ -294,6 +295,9 @@ async function bootstrap() {
     postcardFrame?.update(save);
     const slots = save.cardResonance?.bottles[activeBottleId(save)] ?? [];
     grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, slots));
+    const catKnown = Boolean(save.observations?.moonshadow_cat || save.observations?.moonshadow_walk ||
+      save.cards.moonshadow_cat_spirit?.unlocked);
+    grid.setMoonshadowRoutine(catKnown ? planMoonshadowRoutine(save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize) : null);
     grid.setPairResonance(detectPairScene(save.tiles, save.ambience, slots));
     grid.setJournalStudies(planJournalStudies(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, save.observations));
     grid.setBubbles(activeBubbles);

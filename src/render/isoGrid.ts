@@ -1,3 +1,5 @@
+import { MoonshadowRoutineLayer } from '@/render/moonshadowRoutineLayer';
+import type { MoonshadowRoutine } from '@/engine/moonshadowRoutine';
 import { PostcardFrameLayer } from '@/render/postcardFrameLayer';
 import { VisitorSprite } from './visitorSprite';
 import { frogShelterPose, FROG_SHELTER_ARRIVAL_MS } from '@/render/frogShelterMotion';
@@ -127,6 +129,7 @@ export class IsoTerrariumGrid {
   private readonly borrowedGlow = new BorrowedGlowLayer();
   private readonly fullGardenLight = new FullGardenLightLayer();
   private readonly moonshadowKeepsake = new MoonshadowKeepsakeLayer();
+  private readonly moonshadowRoutine = new MoonshadowRoutineLayer();
   private readonly placeScene = (x: number, y: number) => this.gridToBoardLocal(x, y);
   private reportedMoonlitSpring = false;
   private readonly postcardFrame = new PostcardFrameLayer();
@@ -222,7 +225,7 @@ export class IsoTerrariumGrid {
     this.editingGrid.visible = false;
     this.boardContainer.addChild(this.editingGrid, this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
-    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor);
+    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.moonshadowRoutine);
     this.app.stage.addChild(this.stageContainer);
 
     this.drawBaseGrid();
@@ -244,6 +247,8 @@ export class IsoTerrariumGrid {
         this.residentBird.advance(ticker.deltaMS);
       }
       this.branchBird.advance(ticker.deltaMS);
+      this.moonshadowRoutine.advance(ticker.deltaMS, !document.hidden &&
+        !this.layoutEditing && !this.decorating && !this.exhibitionTiles && Boolean(this.isWatchingSecrets?.()));
       options.onBirdPhotoFrame?.();
       this.advanceBirdArrival(ticker.deltaMS);
       this.pairResonance.advance(ticker.deltaMS);
@@ -552,6 +557,10 @@ export class IsoTerrariumGrid {
     this.borrowedGlow.setScene(plan, this.placeScene);
   }
 
+  public setMoonshadowRoutine(plan: MoonshadowRoutine | null): void {
+    this.moonshadowRoutine.setScene(plan,this.placeScene);
+  }
+
   public setMoonshadowKeepsake(gift?: MoonshadowKeepsake): void {
     this.moonshadowKeepsake.setScene(gift, this.placeScene);
   }
@@ -564,6 +573,7 @@ export class IsoTerrariumGrid {
     this.journalStudies.reset();
     this.setBorrowedGlow();
     this.setMoonshadowKeepsake();
+    this.setMoonshadowRoutine(null);
     this.fullGardenLight.clear();
   }
 
