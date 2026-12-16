@@ -26,7 +26,12 @@ export class PostcardFramePanel {
   private readonly dialog = make('dialog');
   private readonly body = make('div');
   private readonly close = button('返回', () => this.dialog.close());
+  private readonly heading = make('h2','瓶邊相框');
   private save?: SaveWithPostcards;
+  private mode: 'frame' | 'exhibit' | 'read' = 'frame';
+  private exhibitTitle = '';
+  private cards: string[] = [];
+  private page = 0;
   private selected?: string;
   private materials = new Map<string,number>();
   private signature = '';
@@ -40,9 +45,8 @@ export class PostcardFramePanel {
     this.close.classList.add('bg-observation-reader-close');
     const header = make('header');
     header.className = 'bg-observation-reader-header';
-    const title = make('h2','瓶邊相框');
-    title.id = 'bg-postcard-frame-title';
-    header.append(title, this.close);
+    this.heading.id = 'bg-postcard-frame-title';
+    header.append(this.heading, this.close);
     this.body.className = 'bg-postcard-frame-content';
     this.dialog.append(header,this.body);
     this.dialog.addEventListener('cancel', ev => {if (this.busy) ev.preventDefault();});
@@ -60,14 +64,19 @@ export class PostcardFramePanel {
 
   private viewSignature(save: SaveWithPostcards): string {
     const bottle = activeBottleId(save);
-    return JSON.stringify([bottle, save.postcardDisplay?.frames[bottle], save.unlockedPostcardIds, getPostcardDuplicates(save)]);
+    return JSON.stringify([bottle, save.postcardDisplay?.frames[bottle], save.postcardDisplay?.exhibits?.[bottle], save.unlockedPostcardIds, getPostcardDuplicates(save)]);
   }
 
-  open(save: SaveWithPostcards, id?: string): void {
+  open(save: SaveWithPostcards, id?: string, mode: PostcardFramePanel['mode'] = 'frame'): void {
     if (this.busy) return;
     this.tap();
     this.save = save;
+    this.mode = mode;
+    this.page = 0;
     const frame = save.postcardDisplay?.frames[activeBottleId(save)];
+    const exhibit = save.postcardDisplay?.exhibits?.[activeBottleId(save)];
+    this.exhibitTitle = exhibit?.title ?? '';
+    this.cards = exhibit ? [...exhibit.cards] : ['', '', ''];
     this.selected = id ?? frame?.displayed ?? POSTCARD_CATALOG.find(x=>save.unlockedPostcardIds?.includes(x.id))?.id;
     this.materials = new Map(suggestPostcardMaterials(save).map(({id,count}) => [id,count]));
     this.render();
@@ -82,7 +91,7 @@ export class PostcardFramePanel {
     this.tap();
     this.close.disabled = true;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    this.body.querySelectorAll('button,select').forEach(el=>(el as HTMLButtonElement | HTMLSelectElement).disabled = true);
+    this.body.querySelectorAll('button,select,input').forEach(el=>(el as HTMLButtonElement | HTMLSelectElement | HTMLInputElement).disabled = true);
     let ok = false;
     try { ok = Boolean(await this.apply(action)); } catch { /* Shown below without discarding preview. */ }
     finally {
@@ -100,8 +109,17 @@ export class PostcardFramePanel {
     this.signature = this.viewSignature(save);
     const bottle = activeBottleId(save);
     const frame = save.postcardDisplay?.frames[bottle];
+    const exhibit = save.postcardDisplay?.exhibits?.[bottle];
     const owned = POSTCARD_CATALOG.filter(entry => save.unlockedPostcardIds?.includes(entry.id));
-    const title = make('p', (bottle === 'second' ? '第二瓶' : '原始瓶') + ' · ' + (frame ? '已有木框' : '尚未製作'));
+    this.heading.textContent = this.mode === 'frame' ? '瓶邊相框' : '瓶邊明信片展';
+    if (this.mode === 'read') {
+      if (exhibit) this.showPage(exhibit.title,exhibit.cards);
+      return;
+    }
+    const isExhibit = this.mode === 'exhibit';
+    const ownedDisplay = isExhibit ? exhibit : frame;
+    const title = make('p', (bottle === 'second' ? '第二瓶' : '原始瓶') + ' · ' +
+      (ownedDisplay ? (isExhibit ? '展架已製作' : '已有木框') : '尚未製作'));
     title.className = 'bg-postcard-frame-kicker';
     const intro = make('p', '木框掛在瓶身邊緣，不占格子。已收藏的明信片都可展示，換圖免費。');
     const picker = make('label','先挑一張要展示的明信片');
@@ -127,9 +145,20 @@ export class PostcardFramePanel {
       img.src = url;
       preview.append(img);
     } else preview.append(make('p','相框預覽'));
-    const content: HTMLElement[] = [title,intro,picker,preview];
+    const content: HTMLElement[] = [title];
+    if (isExhibit) {
+      content.push(...this.exhibitEditor(owned));
+      if (exhibit?.active) content.push(button('觀看目前展覽', () => {
+        this.mode = 'read';
+        this.page = 0;
+        this.render();
+        this.dialog.scrollTop = 0;
+        this.close.focus({preventScroll:true});
+      }));
+    } else content.push(intro,picker,preview);
+    const validCards = this.cards.every(id => owned.some(card=>card.id===id)) && new Set(this.cards).size===3;
 
-    if (!frame) {
+    if (!ownedDisplay) {
       const duplicates = getPostcardDuplicates(save);
       const available = duplicates.reduce((total,row)=>total+row.count,0);
       const chosen = duplicates.flatMap(({id,count})=>{
@@ -158,13 +187,25 @@ export class PostcardFramePanel {
         controls.append(minus,make('strong',String(selected)),plus);
         line.append(controls); content.push(line);
       }
-      const apply = button('扣除所選 3 張並製作',()=>{void this.commit({type:'craft',bottle,materials:chosen,displayed:this.selected});},true);
-      apply.disabled = total !== POSTCARD_FRAME_COST;
-      apply.dataset.applyPostcardFrame = 'craft';
+      const apply = button(isExhibit ? '扣除 3 張副本並開展' : '扣除所選 3 張並製作',()=>{
+        void this.commit(isExhibit
+          ? {type:'craft-exhibit',bottle,materials:chosen,title:this.exhibitTitle,cards:[...this.cards]}
+          : {type:'craft',bottle,materials:chosen,displayed:this.selected});
+      },true);
+      apply.disabled = total !== POSTCARD_FRAME_COST || (isExhibit && !validCards);
+      apply.dataset.applyPostcardFrame = isExhibit ? 'craft-exhibit' : 'craft';
       content.push(apply);
-    } else {
-      const apply = button(this.selected ? '確認掛到瓶邊' : '收起明信片',()=>{void this.commit({type:'display',bottle,id:this.selected});},true);
-      apply.disabled = frame.displayed === this.selected;
+    } else if (isExhibit && exhibit) {
+      const apply = button(exhibit.active ? '儲存本次布展（免費）' : '開展（免費）',()=>{
+        void this.commit({type:'edit-exhibit',bottle,title:this.exhibitTitle,cards:[...this.cards]});
+      },true);
+      apply.disabled = !validCards;
+      apply.dataset.applyPostcardFrame = 'edit-exhibit';
+      content.push(apply);
+      if (exhibit.active) content.push(button('收起展覽，保留布展',()=>{void this.commit({type:'hide-exhibit',bottle});}));
+    } else if (frame) {
+      const apply = button(exhibit?.active ? '切回木框（免費）' : this.selected ? '確認掛到瓶邊' : '收起明信片',()=>{void this.commit({type:'display',bottle,id:this.selected});},true);
+      apply.disabled = frame.displayed === this.selected && !exhibit?.active;
       apply.dataset.applyPostcardFrame = 'display';
       const current = POSTCARD_CATALOG.find(card=>card.id===frame.displayed);
       content.push(make('p',current ? '目前展示：'+current.title : '目前沒有展示明信片'),apply);
@@ -174,6 +215,7 @@ export class PostcardFramePanel {
     content.push(status);
     this.body.replaceChildren(...content);
     if (focusKey === 'picker') select.focus({preventScroll:true});
+    else if (focusKey?.startsWith('exhibit-')) this.body.querySelector<HTMLSelectElement>(`[data-exhibit-slot="${focusKey.slice(8)}"]`)?.focus({preventScroll:true});
     else if (focusKey) {
       const next = Array.from(this.body.querySelectorAll<HTMLButtonElement>('[data-material]')).find(btn=>btn.dataset.material===focusKey);
       if (next?.disabled) {
@@ -182,4 +224,86 @@ export class PostcardFramePanel {
       } else next?.focus({preventScroll:true});
     }
   }
+  private image(id: string): HTMLImageElement | undefined {
+    const url = postcardIllustrationUrl(id);
+    if (!url) return;
+    const img = make('img');
+    img.src = url;
+    img.alt = postcardIllustration(id)?.alt ?? '明信片插畫';
+    return img;
+  }
+
+  private exhibitEditor(owned: typeof POSTCARD_CATALOG): HTMLElement[] {
+    const intro = make('p','選三張不同的已收藏明信片，第一張是瓶邊封面。同一瓶一次展示展覽或木框；換展免費。');
+    const titleLabel = make('label','展覽名稱（可留空）');
+    const input = make('input');
+    input.type = 'text';
+    input.maxLength = 36;
+    input.placeholder = '例如：雨前、雨中、雨停';
+    input.value = this.exhibitTitle;
+    input.dataset.exhibitTitle = '';
+    input.oninput = () => {this.exhibitTitle = input.value;};
+    titleLabel.append(input);
+    const gallery = make('div');
+    gallery.className = 'bg-postcard-exhibit-preview';
+    const labels = ['第 1 張・封面','第 2 張','第 3 張'];
+    const pickers = labels.map((label,index)=>{
+      const picker = make('label',label);
+      const select = make('select');
+      select.dataset.exhibitSlot = String(index);
+      const empty = make('option','選一張明信片');
+      empty.value = '';
+      select.append(empty);
+      for (const card of owned) {
+        const opt = make('option',card.code+' '+card.title);
+        opt.value = card.id;
+        opt.disabled = this.cards.some((id,pos)=>id === card.id && pos !== index);
+        select.append(opt);
+      }
+      select.value = this.cards[index] ?? '';
+      select.onchange = () => {
+        this.cards[index] = select.value;
+        this.render(undefined,'exhibit-'+index);
+      };
+      picker.append(select);
+      const frame = make('figure');
+      const img = this.image(this.cards[index]);
+      frame.append(img ?? make('p',String(index+1)));
+      gallery.append(frame);
+      return picker;
+    });
+    return [intro,titleLabel,...pickers,gallery,...(owned.length < 3 ? [make('p','先收藏至少三張不同的明信片，才能布展。')] : [])];
+  }
+
+  private showPage(title: string, cards: readonly string[]): void {
+    const entry = POSTCARD_CATALOG.find(pc=>pc.id === cards[this.page]);
+    if (!entry) return;
+    const count = make('p',`第 ${this.page+1}／${cards.length} 張`);
+    count.className = 'bg-postcard-frame-kicker';
+    count.setAttribute('aria-live','polite');
+    const art = make('figure');
+    art.className = 'bg-postcard-exhibit-page';
+    const image = this.image(entry.id);
+    if (image) art.append(image);
+    const controls = make('div');
+    controls.className = 'bg-postcard-exhibit-nav';
+    const turn = (offset: number) => {
+      this.tap();
+      this.page += offset;
+      this.showPage(title,cards);
+      this.dialog.scrollTop = 0;
+      (this.body.querySelector<HTMLButtonElement>('[data-exhibit-step="'+offset+'"]:not(:disabled)') ??
+        this.body.querySelector<HTMLButtonElement>('[data-exhibit-step]:not(:disabled)'))?.focus({preventScroll:true});
+    };
+    const prev = button('上一張',()=>turn(-1));
+    const next = button('下一張',()=>turn(1));
+    prev.dataset.exhibitStep = '-1';
+    next.dataset.exhibitStep = '1';
+    prev.disabled = this.page === 0;
+    next.disabled = this.page === cards.length-1;
+    controls.append(prev,next);
+    this.heading.textContent = title;
+    this.body.replaceChildren(count,make('h3',entry.code+' '+entry.title),art,make('p',entry.caption),controls);
+  }
+
 }

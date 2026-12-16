@@ -243,10 +243,17 @@ async function bootstrap() {
     workshop.resetBottle(restoring);
   };
 
+  const readPostcardExhibit = () => {
+    if (pendingOffline || pendingMoveSource || decorTool || workshop.isOpen() || postcardFrame.openNow) return;
+    if (!save.postcardDisplay?.exhibits?.[activeBottleId(save)]?.active) return;
+    hud.closeDrawerForScene();
+    postcardFrame.open(save,undefined,'read');
+  };
+
   const refreshWorkshop = (render: boolean) => workshop.update({
     bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
     festival: save.mistFestival, commissions: save.gardenCommissions, ambience: save.ambience, waterDesignbook: save.waterDesignbook,
-    tiles: save.tiles, hasSecond: Boolean(save.bottlePair), resident: pendingBird ?? save.duskBirdResident
+    tiles: save.tiles, hasSecond: Boolean(save.bottlePair), hasPostcardExhibit: Boolean(save.postcardDisplay?.exhibits?.[activeBottleId(save)]?.active), resident: pendingBird ?? save.duskBirdResident
   }, render);
 
   const updateResidentBird = () => {
@@ -278,7 +285,10 @@ async function bootstrap() {
     ));
     grid.setBottleDecor(save.decor?.bottles[activeBottleId(save)]);
     const frame = save.postcardDisplay?.frames[activeBottleId(save)];
-    grid.setPostcardFrame(Boolean(frame),frame?.displayed ? postcardIllustrationUrl(frame.displayed) : undefined);
+    const exhibit = save.postcardDisplay?.exhibits?.[bottle];
+    const artId = exhibit?.active ? exhibit.cards[0] : frame?.displayed;
+    grid.setPostcardFrame(Boolean(exhibit?.active || frame), artId ? postcardIllustrationUrl(artId) : undefined,
+      exhibit?.active ? readPostcardExhibit : undefined);
     postcardFrame?.update(save);
     const slots = save.cardResonance?.bottles[activeBottleId(save)] ?? [];
     grid.setHabitats(detectHabitats(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, slots));
@@ -949,6 +959,8 @@ async function bootstrap() {
 
   workshop = new BottleWorkshop(container, {
     openPostcardFrame: () => postcardFrame.open(save),
+    editPostcardExhibit: () => postcardFrame.open(save,undefined,'exhibit'),
+    readPostcardExhibit,
     edit: exclusive(changeDecor),
     switchBottle: switchActiveBottle,
     festivalEdit: editFestival,

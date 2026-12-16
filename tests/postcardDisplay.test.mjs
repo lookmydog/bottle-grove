@@ -68,3 +68,33 @@ test('import validates ownership, paid material records and bottle access withou
   const old=verifySaveBackup(exportSaveToBase64(createInitialSaveData(100)),200);
   assert.equal(old.postcardDisplay,undefined);
 });
+
+test('an exhibit costs three copies once; arranging three different owned cards and alternating with a wood frame is free',()=>{
+  const save=fixture();save.postcardCounts[a]=7;
+  const frame=apply(save,{type:'craft',bottle:'original',materials:material,displayed:a});
+  const request={type:'craft-exhibit',bottle:'original',title:'  瓶外的雨  ',cards:[a,field,b],materials:[{id:a,count:3}]};
+  assert.equal(apply(frame,{...request,cards:[a,a,b]}),undefined);
+  assert.equal(apply(frame,{...request,cards:[a,b,'unknown']}),undefined);
+  assert.equal(apply(frame,{...request,materials:[{id:field,count:3}]}),undefined);
+  const exhibit=apply(frame,request);
+  assert.equal(exhibit.postcardCounts[a],2);
+  assert.equal(exhibit.postcardCounts[field],1);
+  assert.equal(exhibit.postcardDisplay.exhibits.original.title,'瓶外的雨');
+  assert.deepEqual(exhibit.postcardDisplay.exhibits.original.cards,[a,field,b]);
+  assert.deepEqual(exhibit.postcardDisplay.frames,frame.postcardDisplay.frames);
+  assert.equal(exhibit.postcardDisplay.exhibits.second,undefined);
+  assert.equal(apply(exhibit,request),undefined);
+  const changed=apply(exhibit,{type:'edit-exhibit',bottle:'original',title:'',cards:[b,a,field]});
+  assert.deepEqual(changed.postcardCounts,exhibit.postcardCounts);
+  assert.equal(changed.postcardDisplay.exhibits.original.title,'瓶邊明信片展');
+  const back=apply(changed,{type:'display',bottle:'original',id:a});
+  assert.equal(back.postcardDisplay.exhibits.original.active,false);
+  assert.deepEqual(back.postcardDisplay.exhibits.original.cards,[b,a,field]);
+  const restored=verifySaveBackup(exportSaveToBase64(back),250);
+  assert.deepEqual(restored.postcardDisplay,back.postcardDisplay);
+  const reOpen=apply(restored,{type:'edit-exhibit',bottle:'original',title:'再開展',cards:[a,b,field]});
+  const hide=apply(reOpen,{type:'hide-exhibit',bottle:'original'});
+  assert.equal(hide.postcardDisplay.exhibits.original.active,false);
+  assert.deepEqual(hide.postcardCounts,exhibit.postcardCounts);
+  assert.equal(getPostcardBonusBePerMin(hide),getPostcardBonusBePerMin(save));
+});
