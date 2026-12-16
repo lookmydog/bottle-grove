@@ -1,4 +1,5 @@
 import type { ObservationKind } from '@/engine/observationJournal';
+import { SQUIRREL_NOTE } from '../engine/lanternSquirrel.ts';
 import { GARDEN_VISITOR_NOTES } from '../engine/gardenVisitors.ts';
 import { JOURNAL_STUDIES } from '../engine/journalStudies.ts';
 
@@ -89,7 +90,7 @@ JOURNAL_STUDIES.forEach((study, index) => {
   };
 });
 
-for (const visitor of GARDEN_VISITOR_NOTES) {
+for (const visitor of [...GARDEN_VISITOR_NOTES, SQUIRREL_NOTE]) {
   plates[visitor.kind] = {
     slug: visitor.kind.replaceAll('_', '-'),
     lockedTitle: visitor.hiddenTitle,
