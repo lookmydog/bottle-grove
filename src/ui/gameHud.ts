@@ -82,7 +82,7 @@ export interface GameHudCallbacks {
   onUndo: () => Promise<void> | void;
 }
 
-type DrawerViewMode = 'cards' | 'postcards' | 'observations' | 'backup' | 'resonance';
+type DrawerViewMode = 'cards' | 'postcards' | 'backup' | 'resonance';
 
 const AMBIENCE_LABELS: Record<AmbienceMode, string> = {
   day: '☀️ 晨光日間',
@@ -132,6 +132,9 @@ export class BottleGroveHud {
   private cardsSectionEl!: HTMLElement;
   private postcardsSectionEl!: HTMLElement;
   private observationSectionEl!: HTMLElement;
+  private observationReaderEl!: HTMLDialogElement;
+  private observationReaderCountEl!: HTMLElement;
+  private observationOpener?: HTMLElement;
   private observationCountEl!: HTMLElement;
   private albumTabsEl!: HTMLElement;
   private albumRewardEl!: HTMLElement;
@@ -184,7 +187,7 @@ export class BottleGroveHud {
     this.tracker = new DiscoveryTracker(this.rootEl, {
       draft: (from, goal) => { if (this.latestSave) this.draftPanel.open(this.latestSave, from, goal); },
       rain: () => void callbacks.onChangeAmbience('rain_night'),
-      collapse: () => this.setDrawerCollapsed(true)
+      collapse: () => this.closeDrawerForScene()
     });
     this.observationFilter = new CollectionFilter(this.observationSectionEl, '[data-observation-kind]',
       entry => entry.classList.contains('is-observed'));
@@ -199,15 +202,15 @@ export class BottleGroveHud {
       spring: () => this.callbacks.onSelectBuildFacility('spring'),
       rain: () => void this.callbacks.onChangeAmbience('rain_night'),
       journal: () => {
-        this.drawerMode = 'observations';
-        this.observationFilter.showAll();
-        this.setDrawerCollapsed(false);
-        this.observationSectionEl.querySelector('[data-observation-kind="frog"]')?.scrollIntoView({ block: 'nearest' });
-        void this.callbacks.onDismissFirstDiscovery();
-      },
-      second: () => void this.callbacks.onSwitchBottle('second'),
-      watch: () => {
         this.setDrawerCollapsed(true);
+        if (this.openObservationReader(true)) void this.callbacks.onDismissFirstDiscovery();
+      },
+      second: () => {
+        this.closeDrawerForScene();
+        void this.callbacks.onSwitchBottle('second');
+      },
+      watch: () => {
+        this.closeDrawerForScene();
         void this.callbacks.onWatchHomecoming();
       }
     });
@@ -223,11 +226,12 @@ export class BottleGroveHud {
   }
 
   public closeDrawerForScene(): void {
+    this.observationReaderEl.close();
     this.setDrawerCollapsed(true);
   }
 
   public isWatchingBottle(): boolean {
-    return !this.tutorial.open && this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden') &&
+    return !this.tutorial.open && !this.observationReaderEl.open && this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden') &&
       document.querySelector('.bg-tidal-panel[open], .bg-draft[open]') === null;
   }
 
@@ -340,7 +344,7 @@ export class BottleGroveHud {
           <div class="bg-drawer-tabs" data-ref="modeSwitch" role="group" aria-label="卡冊與存檔">
             <button type="button" class="bg-album-tab is-active" data-drawer-mode="cards" aria-pressed="true">記憶卡冊</button>
             <button type="button" class="bg-album-tab" data-drawer-mode="postcards" aria-pressed="false">奇遇明信片</button>
-            <button type="button" class="bg-album-tab" data-drawer-mode="observations" aria-pressed="false">
+            <button type="button" class="bg-album-tab" data-open-observations aria-haspopup="dialog">
               觀察手札 <span data-ref="observationCount">0/${OBSERVATION_NOTES.length}</span>
             </button>
             <button type="button" class="bg-album-tab" data-drawer-mode="resonance" aria-pressed="false">卡片入瓶</button>
@@ -372,26 +376,6 @@ export class BottleGroveHud {
               <div class="bg-card-list" data-ref="cardList"></div>
             </div>
             <div class="bg-card-list" data-ref="postcardsSection" style="display:none"></div>
-            <section class="bg-observations" data-ref="observationSection" aria-label="觀察手札" hidden>
-              <p class="bg-observation-intro">小景在瓶裡出現時，手札會自動記下。這不會改變記憶卡的收集進度。</p>
-              <article class="bg-homecoming bg-resident-note" data-ref="residentBirdNote" hidden>
-                <div class="bg-homecoming-kicker">瓶中住戶</div>
-                <h3>🐦 拾光雀的小日子</h3>
-                <p data-ref="residentBirdText"></p>
-                <button type="button" class="bg-album-tab" data-ref="findResidentBird">回瓶景找牠</button>
-                <p data-ref="extraBirdJournal"></p>
-                <p data-ref="birdPhotoHint" hidden>選一個當前可見的活動，牠到位時就會免費拍下生活照。</p>
-                <div data-ref="birdPhotoChoices" hidden>
-                  <button type="button" class="bg-album-tab" data-bird-photo="deliver">拍暖燈送葉</button>
-                  <button type="button" class="bg-album-tab" data-bird-photo="bathe">拍泉邊洗羽</button>
-                </div>
-              </article>
-              ${FROG_GOAL_MARKUP}
-              ${HOMECOMING_MARKUP}
-              ${COLLECTION_FILTER_MARKUP}
-              ${observationEntries}
-            </section>
-
             <section class="bg-resonance-panel" data-ref="resonanceSection" aria-label="卡片入瓶" hidden>
               <div class="bg-resonance-heading">
                 <strong data-ref="resonanceBottle">原始瓶</strong>
@@ -426,6 +410,35 @@ export class BottleGroveHud {
           </div>
         </section>
       </div>
+
+      <dialog class="bg-observation-reader" data-ref="observationReader" aria-labelledby="bg-observation-reader-title">
+        <header class="bg-observation-reader-header" data-ref="observationReaderHeader">
+          <div>
+            <h2 id="bg-observation-reader-title">觀察手札</h2>
+            <span data-ref="observationReaderCount"></span>
+          </div>
+          <button type="button" class="bg-album-tab bg-observation-reader-close" data-ref="closeObservationReader">返回</button>
+        </header>
+        <section class="bg-observations" data-ref="observationSection" aria-label="手札內容">
+              <p class="bg-observation-intro">小景在瓶裡出現時，手札會自動記下。這不會改變記憶卡的收集進度。</p>
+              <article class="bg-homecoming bg-resident-note" data-ref="residentBirdNote" hidden>
+                <div class="bg-homecoming-kicker">瓶中住戶</div>
+                <h3>🐦 拾光雀的小日子</h3>
+                <p data-ref="residentBirdText"></p>
+                <button type="button" class="bg-album-tab" data-ref="findResidentBird">回瓶景找牠</button>
+                <p data-ref="extraBirdJournal"></p>
+                <p data-ref="birdPhotoHint" hidden>選一個當前可見的活動，牠到位時就會免費拍下生活照。</p>
+                <div data-ref="birdPhotoChoices" hidden>
+                  <button type="button" class="bg-album-tab" data-bird-photo="deliver">拍暖燈送葉</button>
+                  <button type="button" class="bg-album-tab" data-bird-photo="bathe">拍泉邊洗羽</button>
+                </div>
+              </article>
+              ${FROG_GOAL_MARKUP}
+              ${HOMECOMING_MARKUP}
+              ${COLLECTION_FILTER_MARKUP}
+              ${observationEntries}
+            </section>
+      </dialog>
 
       <div class="bg-modal-backdrop is-hidden" data-ref="offlineModal">
         <div class="bg-modal-card">
@@ -489,6 +502,8 @@ export class BottleGroveHud {
     this.cardsSectionEl = q('cardsSection');
     this.postcardsSectionEl = q('postcardsSection');
     this.observationSectionEl = q('observationSection');
+    this.observationReaderEl = q<HTMLDialogElement>('observationReader');
+    this.observationReaderCountEl = q('observationReaderCount');
     this.observationCountEl = q('observationCount');
     this.albumTabsEl = q('albumTabs');
     this.albumRewardEl = q('albumReward');
@@ -514,6 +529,20 @@ export class BottleGroveHud {
   }
 
   private bindEvents(): void {
+    this.rootEl.querySelector('[data-open-observations]')?.addEventListener('click', () => {
+      this.callbacks.onPlayUiTap?.();
+      this.openObservationReader();
+    });
+    this.observationReaderEl.querySelector('[data-ref="closeObservationReader"]')?.addEventListener('click', () => {
+      this.observationReaderEl.close();
+    });
+    this.observationReaderEl.addEventListener('close', () => {
+      if (this.observationReaderEl.open) return;
+      const opener = this.observationOpener;
+      this.observationOpener = undefined;
+      if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
+      else this.rootEl.querySelector<HTMLElement>('[data-ref="drawerToggle"]')?.focus({ preventScroll: true });
+    });
     const extras = this.rootEl.querySelector<HTMLDetailsElement>('[data-ref="extraMemories"]')!;
     extras.addEventListener('toggle', () => { if (this.latestSave) this.renderExtraMemories(this.latestSave); }, true);
     const deer = extras.querySelector<HTMLButtonElement>('[data-ref="extraEquipDeer"]')!;
@@ -532,10 +561,10 @@ export class BottleGroveHud {
       const save = this.latestSave;
       if (!save?.duskBirdResident) return;
       const target = save.duskBirdResident.bottle;
+      this.closeDrawerForScene();
       if (activeBottleId(save) !== target) {
         void this.callbacks.onSwitchBottle(target);
       } else {
-        this.closeDrawerForScene();
         this.callbacks.onFindBird();
       }
     });
@@ -836,14 +865,18 @@ export class BottleGroveHud {
     this.drawerCountEl.textContent =
       `卡 ${unlockedCards}/${TERRARIUM_CONFIG.cards.length} · ✉️ ${unlockedPostcards}/${POSTCARD_CATALOG.length}`;
 
-    if (!this.isDrawerCollapsed) {
-      this.renderDrawerContent(params.save);
-    }
+    const observed = OBSERVATION_NOTES.filter(({kind}) => Boolean(params.save.observations?.[kind])).length;
+    const count = observed + '/' + OBSERVATION_NOTES.length;
+    if (this.observationCountEl.textContent !== count) this.observationCountEl.textContent = count;
+    const progress = '已觀察 ' + count;
+    if (this.observationReaderCountEl.textContent !== progress) this.observationReaderCountEl.textContent = progress;
+    if (this.observationReaderEl.open) this.refreshObservationReader(params.save);
+    if (!this.isDrawerCollapsed) this.renderDrawerContent(params.save);
   }
 
   public setHomecomingArmed(armed: boolean): void {
     this.homecomingArmed = armed;
-    if (!this.isDrawerCollapsed && this.drawerMode === 'observations' && this.latestSave) {
+    if (this.observationReaderEl.open && this.latestSave) {
       this.journey.updateTheme(this.latestSave, armed);
     }
   }
@@ -911,7 +944,6 @@ export class BottleGroveHud {
 
   private renderDrawerContent(save: GameSaveData): void {
     const isPostcards = this.drawerMode === 'postcards';
-    const isObservations = this.drawerMode === 'observations';
     const isBackup = this.drawerMode === 'backup';
 
     this.modeSwitchEl.querySelectorAll<HTMLButtonElement>('[data-drawer-mode]').forEach((btn) => {
@@ -922,24 +954,13 @@ export class BottleGroveHud {
 
     this.cardsSectionEl.style.display = this.drawerMode === 'cards' ? '' : 'none';
     this.postcardsSectionEl.style.display = isPostcards ? '' : 'none';
-    this.observationSectionEl.hidden = !isObservations;
     this.backupSectionEl.hidden = !isBackup;
     this.resonanceSectionEl.hidden = this.drawerMode !== 'resonance';
-    const count = OBSERVATION_NOTES.filter(({ kind }) => Boolean(save.observations?.[kind])).length;
-    const countText = `${count}/${OBSERVATION_NOTES.length}`;
-    if (this.observationCountEl.textContent !== countText) this.observationCountEl.textContent = countText;
     if (this.drawerMode === 'resonance') {
       this.renderResonance(save);
       return;
     }
     if (isBackup) return;
-    if (isObservations) {
-      this.journey.updateTheme(save, this.homecomingArmed);
-      this.renderObservations(save);
-      this.observationFilter.update();
-      return;
-    }
-
     if (!isPostcards) {
       this.renderExtraMemories(save);
       this.memoryFilter.update();
@@ -991,6 +1012,32 @@ export class BottleGroveHud {
     }
     this.resonanceSectionEl.querySelector<HTMLElement>('[data-ref="resonanceVoice"]')!.hidden =
       !save.cardResonance?.sawMoonlitSpring;
+  }
+
+  private openObservationReader(fromGuide = false): boolean {
+    if (!this.latestSave) return false;
+    if (this.observationReaderEl.open) return true;
+    this.observationOpener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    if (fromGuide) this.observationFilter.showAll();
+    this.refreshObservationReader(this.latestSave);
+    this.observationReaderEl.showModal();
+    this.observationReaderEl.querySelector<HTMLElement>('[data-ref="closeObservationReader"]')?.focus({ preventScroll: true });
+    this.observationReaderEl.scrollTop = 0;
+    if (fromGuide) {
+      const frog = this.observationSectionEl.querySelector<HTMLElement>('[data-observation-kind="frog"]');
+      const header = this.observationReaderEl.querySelector<HTMLElement>('[data-ref="observationReaderHeader"]');
+      if (frog && header) {
+        this.observationReaderEl.scrollTop = frog.getBoundingClientRect().top -
+          this.observationReaderEl.getBoundingClientRect().top - header.offsetHeight - 12;
+      }
+    }
+    return true;
+  }
+
+  private refreshObservationReader(save: GameSaveData): void {
+    this.journey.updateTheme(save, this.homecomingArmed);
+    this.renderObservations(save);
+    this.observationFilter.update();
   }
 
   private renderObservations(save: GameSaveData): void {
