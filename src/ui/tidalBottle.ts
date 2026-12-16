@@ -5,7 +5,7 @@ import {
 import { TidalWaterControl } from '@/ui/tidalWaterControl';
 import { TidalEelSprite } from './tidalEelSprite';
 import { tidalVisitorMarkup } from './tidalVisitorArt';
-import { tidalCrabDemo, tidalCrabRoute } from '@/engine/tidalCrabRoute';
+import { isTidalCrabSteppingRock, tidalCrabDemo, tidalCrabRoute } from '@/engine/tidalCrabRoute';
 import { playTidalCrabWalk, tidalCrabMarkup } from './tidalCrabWalk';
 import { TidalShorePreview } from './tidalShorePreview';
 import './tidalBottle.css';
@@ -48,6 +48,8 @@ export class TidalBottlePanel {
   private showBook = false;
   private showCrabDemo = false;
   private crabDemoAlternate = false;
+  private crabDemoTide: Tide = 'low';
+  private crabTrace = false;
   private routeKey = '';
   private routeStarted = 0;
   private selectedCard?: TidalDiscoveryId;
@@ -84,6 +86,8 @@ export class TidalBottlePanel {
     this.showBook = false;
     this.showCrabDemo = false;
     this.crabDemoAlternate = false;
+    this.crabDemoTide = 'low';
+    this.crabTrace = false;
     this.routeKey = '';
     this.selectedCard = undefined;
     this.selected = undefined;
@@ -98,7 +102,7 @@ export class TidalBottlePanel {
   private render(focusSelector?: string): void {
     const { bottle, balance, canPurchase } = this.hooks.read();
     const demo = this.showCrabDemo;
-    const model = demo ? tidalCrabDemo(this.crabDemoAlternate) :
+    const model = demo ? tidalCrabDemo(this.crabDemoAlternate,this.crabDemoTide) :
       bottle ?? { ...createTidalBottle(), tide: this.previewTide };
     const editable = !demo && !!bottle;
     if (demo || this.showBook) {
@@ -112,7 +116,7 @@ export class TidalBottlePanel {
     const seen = new Set(bottle?.discoveries);
     const sightings = tidalSightings(model);
     const crab = tidalCrabRoute(model, sightings.find(s=>s.id==='hermit')?.at, demo || seen.has('hermit'));
-    const nextRoute = JSON.stringify([demo,crab]);
+    const nextRoute = JSON.stringify([demo,model.tide,crab]);
     if (nextRoute !== this.routeKey) {
       this.routeKey = nextRoute;
       this.routeStarted = performance.now();
@@ -162,11 +166,12 @@ export class TidalBottlePanel {
       if (crab.length && eq(crab[crab.length-1],point) && !visitorNames.includes('夕殼蟹')) visitorNames.push('夕殼蟹停留處');
       const occupant = tile ? TIDAL_OBJECTS[tile.kind].name : '空格';
       const wet = tideCovers(point, model.tide);
+      const steppingRock = tile?.kind === 'rock' && isTidalCrabSteppingRock(point,model.tide) && (demo || seen.has('hermit'));
       const signs = visitors.some(({id})=>!seen.has(id));
       return '<button type="button" data-cell="' + i + '" class="bg-tidal-cell' +
-        (wet && demo ? ' is-wet' : '') + (!demo && eq(this.selected, point) ? ' is-selected' : '') +
+        (wet && demo ? ' is-wet' : '') + (steppingRock ? ' is-crab-stepping-rock' : '') + (!demo && eq(this.selected, point) ? ' is-selected' : '') +
         '" aria-label="第 ' + (point.y + 1) + ' 列，第 ' + (point.x + 1) + ' 格：' + occupant +
-        (visitorNames.length ? '，' + visitorNames.join('、') : '') + '"' +
+        (steppingRock ? '，石頂露出水面' : '') + (visitorNames.length ? '，' + visitorNames.join('、') : '') + '"' +
         (reflection ? ' data-reflection="true"' : '') +
         (tile?.kind === 'pool' ? ' data-tidal-water="pool"' : '') +
         (!editable || this.busy ? ' disabled' : '') + '>' + (tile ? svg(tile.kind, 'bg-tidal-object') : '') +
@@ -174,12 +179,18 @@ export class TidalBottlePanel {
         (signs ? '<span class="bg-tidal-sighting" aria-hidden="true"></span>' : '') +
         creatures + '</button>';
     }).join('');
-    const scene = crab.length ? (crab[crab.length-1].stop === 'wood'
-      ? '夕殼蟹從潮水池出發，沿著露出的岸走到浮木。'
-      : '附近沒有走得到的浮木，夕殼蟹留在潮痕石旁探頭。') : effects.jelly ?
-      '潮光水母浮上水面，池裡映出銀葉。' : model.tide === 'low' ?
-      '退潮了。試著把潮水池和浮木放在同一塊潮痕石旁。' :
-      '潮水升高了。把潮水池放在淹水區，再將銀葉蘆葦擺在相鄰處。';
+    const high = model.tide === 'high', arrived = crab.at(-1)?.stop === 'wood';
+    const stoneHops = crab.some(p=>p.stop === 'stepping-rock');
+    const crabScene = crab.length ? arrived
+      ? high ? stoneHops ? '漲潮淹過沙地，夕殼蟹踩著露出水面的石頂，繞回浮木。' : '漲潮了，夕殼蟹沿著仍露出的岸回到浮木。'
+        : '夕殼蟹從潮水池出發，沿著露出的岸走到浮木。'
+      : high ? '回浮木的路被水隔開了，夕殼蟹先在石上等退潮。試著移一塊潮痕石，或把浮木移到沒淹的岸上。'
+        : '附近沒有走得到的浮木，夕殼蟹留在潮痕石旁探頭。'
+      : high && seen.has('hermit') ? '原本的潮痕石淹深了。試著在水線旁擺一塊石，讓夕殼蟹有落腳處。' : '';
+    const otherScene = effects.jelly && !demo ? '潮光水母浮上水面，池裡映出銀葉。' : '';
+    const scene = [crabScene,otherScene].filter(Boolean).join(' ') || (high
+      ? '潮水升高了。把潮水池放在淹水區，再將銀葉蘆葦擺在相鄰處。'
+      : '退潮了。試著把潮水池和浮木放在同一塊潮痕石旁。');
     const choices = (Object.entries(TIDAL_OBJECTS) as [TidalObject, typeof TIDAL_OBJECTS[TidalObject]][])
       .map(([kind, option]) => '<button type="button" data-tool="' + kind +
         '" aria-pressed="' + (kind === this.tool) + '" title="' + option.detail + '">' + svg(kind) + option.name + '</button>').join('');
@@ -194,7 +205,7 @@ export class TidalBottlePanel {
     const tideControls =
       '<div class="bg-tidal-toggles" role="group" aria-label="切換瓶景水位">' + tideButtons + '</div>';
     this.el.innerHTML = heading + viewNav +
-      (demo ? '<p class="bg-tidal-about">試走不花 BE、不改你的瓶景。挪動浮木，看看夕殼蟹會往哪走。</p>' +
+      (demo ? '<p class="bg-tidal-about">試走不花 BE、不改你的瓶景。先切水位對照路線，再挪動浮木看看牠會怎麼走。</p>' + tideControls +
         '<div class="bg-tidal-crab-actions"><button type="button" data-command="crab-move">浮木移到' +
         (this.crabDemoAlternate ? '左側' : '上方') +
         '</button><button type="button" data-command="crab-replay">再看一次</button></div>' :
@@ -202,10 +213,11 @@ export class TidalBottlePanel {
         tideControls + this.water.markup) +
       '<div class="bg-tidal-grid tide-' + model.tide + (demo ? '' : ' has-waterline') +
       '" role="group" aria-label="潮汐瓶 8×8 造景">' + cells +
-      (demo ? '' : this.shore.markup()) + tidalCrabMarkup(crab,demo) + '</div>' +
+      (demo ? '' : this.shore.markup()) + tidalCrabMarkup(crab,demo || this.crabTrace,high) + '</div>' +
       '<p class="bg-tidal-scene" role="status">' + scene + '</p>' +
       (observation ? '<div class="bg-tidal-observations" aria-label="當前發現">' + observation + '</div>' : '') +
-      (!demo && crab.length ? '<button type="button" data-command="crab-replay">再看夕殼蟹走一趟</button>' : '') +
+      (!demo && crab.length ? '<div class="bg-tidal-crab-actions"><button type="button" data-command="crab-replay">再看夕殼蟹走一趟</button>' +
+        '<button type="button" data-command="crab-trace" aria-pressed="' + this.crabTrace + '">顯示蟹路</button></div>' : '') +
       (demo ? '' : editable ? '<div class="bg-tidal-tools" aria-label="造景工具">' +
         '<button type="button" data-tool="move" aria-pressed="' + (this.tool === 'move') + '">移動／交換</button>' +
         '<button type="button" data-tool="remove" aria-pressed="' + (this.tool === 'remove') + '">移除</button>' +
@@ -247,6 +259,11 @@ export class TidalBottlePanel {
     if (target.dataset.command === 'motion') { await this.water.toggle(); return; }
     if (target.dataset.command === 'ripple') { this.water.tap(); return; }
     if (this.busy) return;
+    if (target.dataset.command === 'crab-trace') {
+      this.crabTrace = !this.crabTrace;
+      this.render('[data-command="crab-trace"]');
+      return;
+    }
     if (target.dataset.command === 'crab-demo') {
       this.shoreReady = false;
       this.showCrabDemo = true;
@@ -267,7 +284,14 @@ export class TidalBottlePanel {
       this.render('[data-command="' + target.dataset.command + '"]');
       return;
     }
-    if (this.showCrabDemo) return;
+    if (this.showCrabDemo) {
+      const tide = target.dataset.tide;
+      if (tide === 'low' || tide === 'high') {
+        this.crabDemoTide = tide;
+        this.render('[data-tide="' + tide + '"]');
+      }
+      return;
+    }
     const card = TIDAL_DISCOVERIES.find(entry => entry.id === target.dataset.tidalCard);
     if (card) {
       this.selectedCard = card.id;

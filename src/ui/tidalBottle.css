@@ -182,3 +182,11 @@
 .bg-tidal-panel .has-waterline .bg-tidal-water-canvas { z-index:2; }
 .bg-tidal-toggles { flex-wrap:wrap; }
 .bg-tidal-panel .has-waterline .bg-tidal-cell[data-tidal-water='pool'] .bg-tidal-object { z-index:1; }
+
+.bg-tidal-crab-trace.is-high :is(polyline,circle) { stroke: #bbf1e6; }
+.bg-tidal-cell.is-crab-stepping-rock .bg-tidal-object {
+  filter: drop-shadow(0 -1px 1px #9fffea);
+}
+.bg-tidal-crab-actions button[aria-pressed="true"] {
+  border-color: #b8eee1; color: #183a3b;
+}
