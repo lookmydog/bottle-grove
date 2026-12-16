@@ -133,6 +133,7 @@ export class IsoTerrariumGrid {
   private readonly bottleDecor = new BottleDecorLayer();
   private facilitySkins?: FacilitySkinStyle;
   private decorating = false;
+  private quietView = false;
   private readonly baseGridGraphics = new Graphics();
   private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
@@ -313,6 +314,11 @@ export class IsoTerrariumGrid {
       ornaments: style.ornaments.filter(piece => !this.tiles.some(tile => tile.x === piece.x && tile.y === piece.y))
     };
     this.bottleDecor.set(visible, this.gridSize, (x, y) => this.gridToBoardLocal(x, y));
+  }
+
+  public setQuietView(active: boolean): void {
+    this.quietView = active;
+    this.syncBubbleVisibility();
   }
 
   public setDecorating(enabled: boolean): void {
@@ -502,7 +508,7 @@ export class IsoTerrariumGrid {
   }
 
   private syncBubbleVisibility(): void {
-    const shouldShow = !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible && !this.gardenVisitor.isIntroducing;
+    const shouldShow = !this.quietView && !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible && !this.gardenVisitor.isIntroducing;
     if (this.bubblesContainer.visible !== shouldShow) this.bubblesContainer.visible = shouldShow;
   }
 
@@ -1391,7 +1397,7 @@ export class IsoTerrariumGrid {
     this.app.stage.on('pointerdown', (e: FederatedPointerEvent) => {
       if (this.activePointerId !== null) return;
       this.activePointerId = e.pointerId;
-      this.pressedBubbleId = this.decorating ? null : this.bubbleAt(e.global)?.id ?? null;
+      this.pressedBubbleId = this.decorating || this.quietView ? null : this.bubbleAt(e.global)?.id ?? null;
       this.isDraggingBoard = false;
       this.pointerDownScreen = { x: e.global.x, y: e.global.y };
       this.boardStartScreen = { x: this.boardContainer.x, y: this.boardContainer.y };
@@ -1428,7 +1434,7 @@ export class IsoTerrariumGrid {
       ) > this.dragThresholdPx;
       const startedOn = this.pressedBubbleId;
       cancelGesture(e);
-      if (wasDragging) return;
+      if (wasDragging || this.quietView) return;
 
       // Resolve a tap once. Letting pointerup place a tile first would race pointertap.
       const bubble = this.decorating ? null : this.bubbleAt(e.global);

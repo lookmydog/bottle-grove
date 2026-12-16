@@ -1,3 +1,4 @@
+import { suspendBubbleExpiry, resumeBubbleExpiry } from '@/engine/quietView';
 import { applyPostcardDisplayAction } from '@/engine/postcardDisplay';
 import { PostcardFramePanel, postcardIllustrationUrl } from '@/ui/postcardFramePanel';
 import type { PostcardDisplayAction } from '@/engine/postcardDisplay';
@@ -103,6 +104,7 @@ async function bootstrap() {
   let selectedBuildFacility: FacilityId = 'spring';
   let pendingMoveSource: PlacedTile | null = null;
   let activeBubbles: ActiveBubble[] = [];
+  let quietSince: number | undefined;
   let undoStack: UndoSnapshot[] = [];
   let passiveBeAccumulator = 0;
   let saveBusy = false;
@@ -244,7 +246,7 @@ async function bootstrap() {
   };
 
   const readPostcardExhibit = () => {
-    if (pendingOffline || pendingMoveSource || decorTool || workshop.isOpen() || postcardFrame.openNow) return;
+    if (quietSince !== undefined || pendingOffline || pendingMoveSource || decorTool || workshop.isOpen() || postcardFrame.openNow) return;
     if (!save.postcardDisplay?.exhibits?.[activeBottleId(save)]?.active) return;
     hud.closeDrawerForScene();
     postcardFrame.open(save,undefined,'read');
@@ -436,7 +438,7 @@ async function bootstrap() {
   };
 
   const collectBubble = exclusive(async (bubble: ActiveBubble) => {
-    if (bubble.expiresAt <= Date.now() || !activeBubbles.some((active) => active.id === bubble.id)) return;
+    if (quietSince !== undefined || bubble.expiresAt <= Date.now() || !activeBubbles.some((active) => active.id === bubble.id)) return;
     activeBubbles = activeBubbles.filter((b) => b.id !== bubble.id);
     sound.playBubblePop();
     grid.spawnFloatingText(bubble.gridX, bubble.gridY, `+${bubble.beReward} BE`);
@@ -576,6 +578,28 @@ async function bootstrap() {
         return true;
       }),
       onToggleSound: () => sound.toggleEnabled(),
+      onQuietView: (entering) => {
+        const now = Date.now();
+        if (entering) {
+          if (pendingOffline || saveBusy) return false;
+          quietSince = now;
+          activeBubbles = suspendBubbleExpiry(activeBubbles,now);
+          workshop.cancelTool();
+          setLayoutMode(null);
+          pendingMoveSource = null;
+          grid.setPreviewPlacement(null);
+          grid.setSelectedCoord(null);
+          hud.setInspectedTile(null);
+          hud.closeDrawerForScene();
+        } else if (quietSince !== undefined) {
+          activeBubbles = resumeBubbleExpiry(activeBubbles,quietSince,now);
+          quietSince = undefined;
+        }
+        grid.setQuietView(entering);
+        grid.setBubbles(activeBubbles);
+        refreshAll();
+        return true;
+      },
       onFindBird: () => grid.findResidentBird(),
       onSeasonalAction: exclusive(async (action: SeasonalAction) => {
         const snapshot = backupSnapshot();
@@ -1039,17 +1063,17 @@ async function bootstrap() {
       };
     }
 
-    const beforeLen = activeBubbles.length;
-    activeBubbles = activeBubbles.filter((b) => b.expiresAt > now);
-
     tickCounter += 1;
-    if (tickCounter % 10 === 0 && save.tiles.length > 0) {
-      const spawned = trySpawnBubble(save, activeBubbles, now, postcardBonus);
-      if (spawned) activeBubbles.push(spawned);
-    }
-
-    if (activeBubbles.length !== beforeLen || tickCounter % 10 === 0) {
-      grid.setBubbles(activeBubbles);
+    if (quietSince === undefined) {
+      const beforeLen = activeBubbles.length;
+      activeBubbles = activeBubbles.filter((b) => b.expiresAt > now);
+      if (tickCounter % 10 === 0 && save.tiles.length > 0) {
+        const spawned = trySpawnBubble(save, activeBubbles, now, postcardBonus);
+        if (spawned) activeBubbles.push(spawned);
+      }
+      if (activeBubbles.length !== beforeLen || tickCounter % 10 === 0) {
+        grid.setBubbles(activeBubbles);
+      }
     }
 
     if (homecomingArmed && !document.hidden && hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow &&
