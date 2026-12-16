@@ -1,3 +1,4 @@
+import { canReadCardStory, rememberCardStory, type StoryEnding } from '@/engine/cardStory';
 import { planMoonshadowRoutine } from '@/engine/moonshadowRoutine';
 import { suspendBubbleExpiry, resumeBubbleExpiry } from '@/engine/quietView';
 import { applyPostcardDisplayAction } from '@/engine/postcardDisplay';
@@ -551,6 +552,16 @@ async function bootstrap() {
   hud = new BottleGroveHud(
     container,
     {
+      onRememberCardStory: exclusive(async (ending: StoryEnding) => {
+        const snapshot = backupSnapshot();
+        if (!canReadCardStory(snapshot.cards)) return undefined;
+        const cardStory = rememberCardStory(snapshot.cardStory, ending);
+        if (cardStory !== snapshot.cardStory) {
+          save = await saveGameToIndexedDB({ ...snapshot, cardStory }, Date.now(), false);
+          refreshAll();
+        }
+        return cardStory;
+      }),
       onChangeAmbience: exclusive(async (ambience) => {
         const previous = save.ambience;
         save = await saveGameToIndexedDB({ ...save, ambience });
