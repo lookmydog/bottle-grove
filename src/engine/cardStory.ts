@@ -17,7 +17,8 @@ export function normalizeCardStory(value:unknown): CardStoryRecord | undefined {
   if(!value||typeof value!=='object')return;
   const {first,seen} = value as {first?:unknown;seen?:unknown};
   if(!isStoryEnding(first))return;
-  return {first,seen:[first,...(Array.isArray(seen)&&seen.includes(first==='spring'?'eave':'spring')?[first==='spring'?'eave':'spring'] as StoryEnding[]:[])]};
+  const other: StoryEnding = first==='spring'?'eave':'spring';
+  return {first,seen:Array.isArray(seen)&&seen.includes(other)?[first,other]:[first]};
 }
 export function rememberCardStory(previous:CardStoryRecord|undefined, ending:StoryEnding):CardStoryRecord {
   if(!previous)return {first:ending,seen:[ending]};
