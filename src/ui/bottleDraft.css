@@ -92,4 +92,7 @@
 .bg-draft .bg-draft-cat-overlay * { pointer-events: none; }
 
 .bg-draft-squirrel-overlay > svg path { fill:none; stroke:#ffe4ae; stroke-width:2.6px; stroke-dasharray:4 4; stroke-linecap:round; }
-.bg-draft-squirrel-marker { width:clamp(32px,8.5vw,48px); aspect-ratio:54/28; }
+.bg-draft-squirrel-marker { width:clamp(38px,10vw,52px); aspect-ratio:180/132; }
+.bg-draft-squirrel-marker .bg-draft-squirrel-fallback-off { display:none; }
+.bg-draft-squirrel-paint { position:absolute; inset:0; overflow:hidden; display:block; }
+.bg-draft-squirrel-paint img { position:absolute; max-width:none; display:block; }

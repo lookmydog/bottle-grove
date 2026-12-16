@@ -1,16 +1,18 @@
 import { Container, Graphics } from 'pixi.js';
 import type { SquirrelGlide, SquirrelPoint } from '@/engine/lanternSquirrel';
-import { squirrelSVG } from './squirrelArt';
+import { SQUIRREL_FRAME, squirrelSVG, type SquirrelPose } from './squirrelArt';
+import { VisitorSprite } from './visitorSprite';
 
 type Project = (x:number,y:number)=>SquirrelPoint;
 const clamp = (n:number)=>Math.max(0,Math.min(1,n));
 const ease = (n:number)=>n*n*(3-2*n);
 
 export class SquirrelGlideLayer extends Container {
-  // Graphics.svg keeps the three scene poses local and supports offline play.
+  // Lightweight fallback when the painted atlas has not loaded yet.
   private glide = new Graphics().svg(squirrelSVG('glide'));
   private perch = new Graphics().svg(squirrelSVG('perch'));
   private groom = new Graphics().svg(squirrelSVG('groom'));
+  private painted = new VisitorSprite('squirrel');
   private halo = new Graphics().ellipse(0,0,14,6).fill({color:0xf0bf7a,alpha:.19})
     .ellipse(0,0,8,3.6).fill({color:0x382927,alpha:.48});
   private subject = new Container();
@@ -24,7 +26,8 @@ export class SquirrelGlideLayer extends Container {
   constructor() {
     super();
     this.eventMode = 'none';
-    this.subject.addChild(this.glide,this.perch,this.groom);
+    this.painted.anchor.set(.58,.86);
+    this.subject.addChild(this.glide,this.perch,this.groom,this.painted);
     this.addChild(this.halo,this.subject);
     this.visible = false;
   }
@@ -66,9 +69,12 @@ export class SquirrelGlideLayer extends Container {
       this.start.y+(this.end.y-this.start.y)*f-Math.sin(Math.PI*f)*13+(this.plan.kind==='eave'&&look?-2:0));
     this.subject.scale.set((Math.sign(this.end.x-this.start.x)||1)*.96,.96);
     this.subject.rotation = moving ? Math.sin(Math.PI*f)*.09*(Math.sign(this.end.x-this.start.x)||1) : 0;
-    this.glide.visible = moving;
-    this.groom.visible = Boolean(this.plan.kind==='lantern'&&look);
-    this.perch.visible = !moving&&!this.groom.visible;
+    const pose: SquirrelPose = moving?'glide':look?(this.plan.kind==='lantern'?'groom':'peek'):'perch';
+    this.painted.anchor.y = moving ? .60 : .86;
+    const hasPaint = this.painted.draw(SQUIRREL_FRAME[pose],50);
+    this.glide.visible = !hasPaint && pose==='glide';
+    this.groom.visible = !hasPaint && pose==='groom';
+    this.perch.visible = !hasPaint && (pose==='perch' || pose==='peek');
     this.halo.alpha = f===1?.92:0;
     this.witnessedMs = landing&&alpha>.8&&onscreen(this.subject.position) ? this.witnessedMs+ms : 0;
     return this.witnessedMs>=450;
