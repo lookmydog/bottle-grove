@@ -4,7 +4,7 @@ import test from 'node:test';
 import {VISITOR_ATLAS,visitorAtlasUrl} from '../src/render/visitorAtlas.ts';
 
 test('painted visitors ship as compact alpha WebP atlases with every frame inside the canvas',()=>{
-  const expected={frog:1,cat:4,bird:4,gecko:4,snail:4,ray:2,eel:4,dragonfly:2};
+  const expected={frog:1,cat:4,bird:4,gecko:4,snail:4,ray:2,eel:4,dragonfly:2,tit:3};
   let bytes=0;
   assert.deepEqual(Object.keys(VISITOR_ATLAS).sort(),Object.keys(expected).sort());
   for(const [art,frames] of Object.entries(VISITOR_ATLAS)){

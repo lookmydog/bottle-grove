@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { VisitorSprite } from './visitorSprite';
 import type { PairScene } from '@/engine/cardResonance';
 
 type Point = { x: number; y: number };
@@ -9,6 +10,8 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Board-space animations only; they neither intercept taps nor touch the economy. */
 export class PairResonanceLayer extends Container {
   private readonly art = new Graphics();
+  private readonly tit = new VisitorSprite('tit');
+  private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private scene?: { key: string; kind: PairScene['kind']; tree: Point; feature: Point };
   private age = 0;
 
@@ -16,7 +19,7 @@ export class PairResonanceLayer extends Container {
     super();
     this.eventMode = 'none';
     this.visible = false;
-    this.addChild(this.art);
+    this.addChild(this.tit, this.art);
   }
 
   setScene(plan: PairScene | undefined, project: Project): void {
@@ -29,6 +32,7 @@ export class PairResonanceLayer extends Container {
     } : undefined;
     this.age = 0;
     this.visible = Boolean(this.scene);
+    this.tit.visible = false;
     this.art.clear();
   }
 
@@ -82,7 +86,15 @@ export class PairResonanceLayer extends Container {
     const x = perch.x + side * (28 * (1 - fly) - 25 * depart);
     const y = perch.y - 15 * (1 - fly) - 17 * depart + Math.sin(t / 140) * (fly === 1 && !depart ? .35 : 2);
     const fade = clamp(t / 260) * clamp((5500 - t) / 360);
-    if (fade) {
+    const airborne = fly < 1 || depart > 0;
+    this.tit.position.set(x, y + 3);
+    this.tit.alpha = fade;
+    const frame = airborne && !this.reduced.matches ? Math.floor(t / 115) % 2 : 2;
+    this.tit.anchor.set(.63, [.69, .47, .9][frame]);
+    const painted = fade > 0 && this.tit.draw(frame, 33);
+    this.tit.visible = painted;
+    this.tit.scale.x = -side * Math.abs(this.tit.scale.x);
+    if (fade && !painted) {
       g.poly([x - side * 3, y + 1, x + side * 10, y - 4, x + side * 7, y + 3])
         .fill({ color: 0x493850, alpha: fade });
       g.ellipse(x, y, 6, 4).fill({ color: 0xf0bc6e, alpha: fade })

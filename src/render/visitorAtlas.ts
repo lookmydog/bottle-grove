@@ -165,6 +165,11 @@ export const VISITOR_ATLAS = {
       187,
       87
     ]
+  ],
+  "tit": [
+    [6, 6, 180, 174],
+    [198, 6, 180, 161],
+    [390, 6, 180, 170]
   ]
 } as const;
 export type VisitorArt = keyof typeof VISITOR_ATLAS;
