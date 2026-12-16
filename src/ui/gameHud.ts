@@ -327,15 +327,15 @@ export class BottleGroveHud {
         </div>
         <div class="bg-workshop-toolbar" role="group" aria-label="瓶景工具">
           ${TUTORIAL_BUTTON_MARKUP}
-          <button type="button" class="bg-album-tab" data-ref="enterQuiet">靜觀</button>
+          <button type="button" class="bg-album-tab bg-quiet-button" data-ref="enterQuiet"><span>靜觀</span></button>
         </div>
         ${FIRST_DISCOVERY_MARKUP}
         ${TRACKER_MARKUP}
       </header>
       ${TUTORIAL_MARKUP}
       <div class="bg-quiet-controls" data-ref="quietControls" role="group" aria-label="靜觀模式" hidden>
-        <button type="button" class="bg-album-tab bg-quiet-sound" data-ref="quietSound" aria-label="切換音樂音效" aria-pressed="true">🔊</button>
-        <button type="button" class="bg-album-tab" data-ref="exitQuiet">退出靜觀</button>
+        <button type="button" class="bg-album-tab bg-quiet-button bg-quiet-sound" data-ref="quietSound" aria-label="切換音樂音效" aria-pressed="true"><span aria-hidden="true">🔊</span></button>
+        <button type="button" class="bg-album-tab bg-quiet-button" data-ref="exitQuiet"><span>退出靜觀</span></button>
       </div>
 
       <div class="bg-bottom-dock">
@@ -579,7 +579,7 @@ export class BottleGroveHud {
     this.soundBtnEl.textContent = enabled ? '🔊' : '🔇';
     this.soundBtnEl.classList.toggle('is-muted', !enabled);
     const also = this.rootEl.querySelector<HTMLButtonElement>('[data-ref="quietSound"]')!;
-    also.textContent = enabled ? '🔊' : '🔇';
+    also.querySelector('span')!.textContent = enabled ? '🔊' : '🔇';
     also.setAttribute('aria-pressed',String(enabled));
   }
 
