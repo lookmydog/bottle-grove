@@ -1,4 +1,5 @@
 import type { BottleId } from '@/engine/bottleSystem';
+import { SQUIRREL_NOTE } from './lanternSquirrel.ts';
 import { GARDEN_VISITOR_NOTES } from './gardenVisitors.ts';
 import { JOURNAL_STUDIES } from './journalStudies.ts';
 
@@ -105,7 +106,7 @@ export const OBSERVATION_NOTES = [
     sighting: '最後一點光長出薄薄一對翅膀。小仙子打了個轉，把光還給了森林。'
   },
   ...JOURNAL_STUDIES,
-  ...GARDEN_VISITOR_NOTES
+  ...GARDEN_VISITOR_NOTES, SQUIRREL_NOTE
 ] as const;
 
 export type ObservationKind = typeof OBSERVATION_NOTES[number]['kind'];

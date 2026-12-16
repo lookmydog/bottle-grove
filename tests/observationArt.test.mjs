@@ -1,3 +1,4 @@
+import { SQUIRREL_NOTE } from '../src/engine/lanternSquirrel.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -34,7 +35,7 @@ function fixture() {
 
 test('every observation has a unique local illustration; locked plates disclose no URL and remove prior art', () => {
   const unique = new Set();
-  const newStudies = new Set([...JOURNAL_STUDIES, ...GARDEN_VISITOR_NOTES].map(study => study.kind));
+  const newStudies = new Set([...JOURNAL_STUDIES, ...GARDEN_VISITOR_NOTES,SQUIRREL_NOTE].map(study => study.kind));
   for (const note of OBSERVATION_NOTES) {
     const title = plateTitle(note.kind, 'missing');
     assert.notEqual(title, 'missing');
