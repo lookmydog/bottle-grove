@@ -18,11 +18,13 @@ type Tab = 'looks' | 'ornaments' | 'photos' | 'festival' | 'facility-skins';
 export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | null;
 type Snapshot = {
   bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
-  tiles: readonly PlacedTile[]; hasSecond: boolean; commissions?: GardenCommissions;
+  tiles: readonly PlacedTile[]; hasSecond: boolean; hasPostcardExhibit?: boolean; commissions?: GardenCommissions;
   ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident;
 };
 interface Options {
   openPostcardFrame: () => void;
+  editPostcardExhibit: () => void;
+  readPostcardExhibit: () => void;
   edit: (action: DecorAction) => Promise<boolean | undefined>;
   setTool: (tool: DecorTool) => void;
   capture: (homecoming?: boolean) => SceneCard;
@@ -85,6 +87,7 @@ export class BottleWorkshop {
   private repeatScenePreview?: () => void;
   private waterStyle: WaterStyle = 'relay';
   private snap!: Snapshot;
+  private readonly postcardExhibitButton: HTMLButtonElement;
   private tab: Tab = 'looks';
   private birdInvitesOpen = false;
   private draft: SceneCard | null = null;
@@ -109,7 +112,10 @@ export class BottleWorkshop {
     this.birdPhotoButton = button('🐦 查看拾光雀生活照', () => this.open('photos'));
     this.birdPhotoButton.dataset.ref = 'residentBirdPhoto';
     this.birdPhotoButton.hidden = true;
-    toolbar.append(this.featured, this.homecomingButton, this.birdPhotoButton);
+    this.postcardExhibitButton = button('看展', () => this.options.readPostcardExhibit());
+    this.postcardExhibitButton.hidden = true;
+    this.postcardExhibitButton.setAttribute('aria-label','看明信片展');
+    toolbar.append(this.featured, this.homecomingButton, this.birdPhotoButton,this.postcardExhibitButton);
     this.festivalTransportButton = button('重播', () => {
       if (this.repeatScenePreview) this.repeatScenePreview();
       else if (this.festivalPreview) this.options.previewFestival(this.festivalPreview.commission, this.festivalPreview.anchor);
@@ -149,6 +155,7 @@ export class BottleWorkshop {
       this.festivalSelection = point ? `${point.x},${point.y}` : '';
     }
     this.snap = snap;
+    this.postcardExhibitButton.hidden = !snap.hasPostcardExhibit;
     this.updateFestivalTransport();
     this.homecomingButton.hidden = this.homecomingDraft?.bottle !== snap.bottle;
     this.birdPhotoButton.hidden = ![...this.birdDrafts.values()].some(({ card }) => card.bottle === snap.bottle);
@@ -313,6 +320,10 @@ export class BottleWorkshop {
     nav.append(birdTab, button('瓶邊相框', () => {
       this.dialog.close();
       this.options.openPostcardFrame();
+    }));
+    nav.append(button('明信片展', () => {
+      this.dialog.close();
+      this.options.editPostcardExhibit();
     }));
     this.content.replaceChildren(nav);
 

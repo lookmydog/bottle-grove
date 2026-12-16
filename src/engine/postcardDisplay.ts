@@ -14,9 +14,16 @@ export interface PostcardFrame {
   materials: PostcardMaterial[];
   displayed?: string;
 }
+export interface PostcardExhibit {
+  title: string;
+  cards: [string, string, string];
+  materials: PostcardMaterial[];
+  active: boolean;
+}
 export interface PostcardDisplay {
   favorites: string[];
   frames: Partial<Record<BottleId, PostcardFrame>>;
+  exhibits?: Partial<Record<BottleId, PostcardExhibit>>;
 }
 
 type PostcardState = Pick<SaveWithPostcards, 'unlockedPostcardIds' | 'postcardCounts' | 'postcardDisplay' | 'bottlePair'>;
@@ -38,6 +45,16 @@ function readMaterials(input: unknown): PostcardMaterial[] | undefined {
   return output;
 }
 
+const cleanTitle = (title: unknown) => typeof title === 'string'
+  ? Array.from(title.trim()).slice(0,24).join('') || '瓶邊明信片展'
+  : '瓶邊明信片展';
+
+function readExhibitCards(input: unknown, owned: (id: string) => boolean): PostcardExhibit['cards'] | undefined {
+  if (!Array.isArray(input) || input.length !== 3 || new Set(input).size !== 3 ||
+      input.some(id => typeof id !== 'string' || !owned(id))) return;
+  return [input[0],input[1],input[2]];
+}
+
 export function normalizePostcardDisplay(input: unknown, unlocked: readonly string[], hasSecond: boolean): PostcardDisplay | undefined {
   const state = object(input);
   const owned = (id: unknown): id is string => typeof id === 'string' && known.has(id) && unlocked.includes(id);
@@ -50,7 +67,19 @@ export function normalizePostcardDisplay(input: unknown, unlocked: readonly stri
     if (!materials || materials.some(({id}) => !owned(id))) continue;
     frames[bottle] = {materials, ...(owned(frame.displayed) ? {displayed: frame.displayed} : {})};
   }
-  return favorites.length || Object.keys(frames).length ? {favorites, frames} : undefined;
+  const exhibits: NonNullable<PostcardDisplay['exhibits']> = {};
+  for (const bottle of ['original','second'] as const) {
+    if (bottle === 'second' && !hasSecond) continue;
+    const ex = object(object(state.exhibits)[bottle]);
+    const cards = readExhibitCards(ex.cards,owned);
+    const materials = readMaterials(ex.materials);
+    if (cards && materials && materials.every(({id}) => owned(id))) {
+      exhibits[bottle] = {title:cleanTitle(ex.title),cards,materials,active:ex.active === true};
+    }
+  }
+  const hasExhibits = Object.keys(exhibits).length > 0;
+  return favorites.length || Object.keys(frames).length || hasExhibits
+    ? {favorites,frames,...(hasExhibits ? {exhibits} : {})} : undefined;
 }
 
 export function getPostcardDuplicates(save: PostcardState): PostcardMaterial[] {
@@ -76,10 +105,13 @@ export function suggestPostcardMaterials(save: PostcardState): PostcardMaterial[
 export type PostcardDisplayAction =
   | {type: 'favorite'; id: string}
   | {type: 'craft'; bottle: BottleId; materials: PostcardMaterial[]; displayed?: string}
-  | {type: 'display'; bottle: BottleId; id?: string};
+  | {type: 'display'; bottle: BottleId; id?: string}
+  | {type: 'craft-exhibit'; bottle: BottleId; title: string; cards: string[]; materials: PostcardMaterial[]}
+  | {type: 'edit-exhibit'; bottle: BottleId; title: string; cards: string[]}
+  | {type: 'hide-exhibit'; bottle: BottleId};
 
 export function applyPostcardDisplayAction<T extends PostcardState>(save: T, action: PostcardDisplayAction): T | undefined {
-  const state = save.postcardDisplay ?? {favorites: [], frames: {}};
+  const state: PostcardDisplay = save.postcardDisplay ?? {favorites: [], frames: {}};
   const owned = (id: string) => known.has(id) && Boolean(save.unlockedPostcardIds?.includes(id));
   if (action.type === 'favorite') {
     if (!owned(action.id)) return;
@@ -88,21 +120,44 @@ export function applyPostcardDisplayAction<T extends PostcardState>(save: T, act
     return {...save, postcardDisplay:{...state, favorites}};
   }
   if (action.bottle !== 'original' && (action.bottle !== 'second' || !save.bottlePair)) return;
-  const existing = state.frames[action.bottle];
+  const bottle = action.bottle;
+  const existing = state.frames[bottle];
+  const exhibit = state.exhibits?.[bottle];
+  const updateExhibit = (next: PostcardExhibit) => ({...state,exhibits:{...state.exhibits,[bottle]:next}});
+  if (action.type === 'hide-exhibit') {
+    if (!exhibit?.active) return;
+    return {...save,postcardDisplay:updateExhibit({...exhibit,active:false})};
+  }
+  if (action.type === 'edit-exhibit') {
+    if (!exhibit) return;
+    const cards = readExhibitCards(action.cards,owned);
+    if (!cards) return;
+    return {...save,postcardDisplay:updateExhibit({...exhibit,cards,title:cleanTitle(action.title),active:true})};
+  }
   if (action.type === 'display') {
     if (!existing || (action.id !== undefined && !owned(action.id))) return;
-    return {...save, postcardDisplay:{...state, frames:{...state.frames,[action.bottle]:{
+    const display = exhibit ? updateExhibit({...exhibit,active:false}) : state;
+    return {...save, postcardDisplay:{...display,frames:{...state.frames,[bottle]:{
       materials:existing.materials,...(action.id ? {displayed:action.id} : {})
     }}}};
   }
-  if (existing || (action.displayed !== undefined && !owned(action.displayed))) return;
+  if (action.type === 'craft' && (existing || (action.displayed !== undefined && !owned(action.displayed)))) return;
+  if (action.type === 'craft-exhibit' && exhibit) return;
   const materials = readMaterials(action.materials);
   if (!materials) return;
   const available = new Map(getPostcardDuplicates(save).map(({id,count}) => [id,count]));
   if (materials.some(({id,count}) => count > (available.get(id) ?? 0))) return;
   const postcardCounts = {...save.postcardCounts};
   for (const {id,count} of materials) postcardCounts[id] -= count;
-  return {...save, postcardCounts, postcardDisplay:{...state, frames:{...state.frames,[action.bottle]:{
+  if (action.type === 'craft-exhibit') {
+    const cards = readExhibitCards(action.cards,owned);
+    if (!cards) return;
+    return {...save,postcardCounts,postcardDisplay:updateExhibit({
+      cards,materials,active:true,title:cleanTitle(action.title)
+    })};
+  }
+  const display = exhibit ? updateExhibit({...exhibit,active:false}) : state;
+  return {...save, postcardCounts, postcardDisplay:{...display,frames:{...state.frames,[bottle]:{
     materials,...(action.displayed ? {displayed:action.displayed} : {})
   }}}};
 }
