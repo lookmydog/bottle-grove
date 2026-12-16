@@ -1,3 +1,4 @@
+import { normalizeStoryShelf, type CardStoryShelf } from '@/engine/cardStoryBook';
 import { canReadCardStory, normalizeCardStory, type CardStoryRecord } from '@/engine/cardStory';
 import { normalizePostcardDisplay, type PostcardDisplay } from '@/engine/postcardDisplay';
 import { normalizeTidalBottle, type TidalBottle } from '@/engine/tidalBottle';
@@ -27,6 +28,7 @@ import {
 export interface GameSaveData {
   tidalBottle?: TidalBottle;
   cardStory?: CardStoryRecord;
+  cardStoryShelf?: CardStoryShelf;
   schemaVersion: number;
   savedAt: number;
   lastActiveAt: number;
@@ -191,6 +193,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     ? raw.unlockedPostcardIds.filter((id): id is string => typeof id === 'string')
     : [];
   const cardStory = canReadCardStory(mergedCards) ? normalizeCardStory(raw.cardStory) : undefined;
+  const cardStoryShelf = normalizeStoryShelf(raw.cardStoryShelf, mergedCards);
   const postcardDisplay = normalizePostcardDisplay(raw.postcardDisplay, unlockedPostcardIds, Boolean(bottlePair));
 
   return {
@@ -209,6 +212,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     ...(raw.firstDiscoveryDismissed === true ? { firstDiscoveryDismissed: true as const } : {}),
     ...(observations ? { observations } : {}),
     ...(cardStory ? { cardStory } : {}),
+    ...(cardStoryShelf ? { cardStoryShelf } : {}),
     ...(moonshadowKeepsakes ? { moonshadowKeepsakes } : {}),
     ...(mistFestival ? { mistFestival } : {}),
     ...(gardenCommissions ? { gardenCommissions } : {}),

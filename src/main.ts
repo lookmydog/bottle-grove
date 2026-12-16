@@ -1,4 +1,5 @@
-import { canReadCardStory, rememberCardStory, type StoryEnding } from '@/engine/cardStory';
+import { isStoryEnding, rememberCardStory } from '@/engine/cardStory';
+import { canPlayChapter, completeChapter, isChapterRoute, type CardStoryId } from '@/engine/cardStoryBook';
 import { planMoonshadowRoutine } from '@/engine/moonshadowRoutine';
 import { suspendBubbleExpiry, resumeBubbleExpiry } from '@/engine/quietView';
 import { applyPostcardDisplayAction } from '@/engine/postcardDisplay';
@@ -552,15 +553,25 @@ async function bootstrap() {
   hud = new BottleGroveHud(
     container,
     {
-      onRememberCardStory: exclusive(async (ending: StoryEnding) => {
+      onRememberCardStory: exclusive(async (chapter: CardStoryId, ending: string) => {
         const snapshot = backupSnapshot();
-        if (!canReadCardStory(snapshot.cards)) return undefined;
-        const cardStory = rememberCardStory(snapshot.cardStory, ending);
-        if (cardStory !== snapshot.cardStory) {
-          save = await saveGameToIndexedDB({ ...snapshot, cardStory }, Date.now(), false);
+        if (!canPlayChapter(chapter,snapshot.cards)||!isChapterRoute(chapter,ending)) return undefined;
+        if(chapter==='moon'){
+          if(!isStoryEnding(ending))return undefined;
+          const cardStory=rememberCardStory(snapshot.cardStory,ending);
+          if(cardStory!==snapshot.cardStory){
+            save=await saveGameToIndexedDB({...snapshot,cardStory},Date.now(),false);
+            refreshAll();
+          }
+          return cardStory;
+        }
+        const prior=snapshot.cardStoryShelf?.[chapter];
+        const record=completeChapter(prior,ending);
+        if(record!==prior){
+          save=await saveGameToIndexedDB({...snapshot,cardStoryShelf:{...snapshot.cardStoryShelf,[chapter]:record}},Date.now(),false);
           refreshAll();
         }
-        return cardStory;
+        return record;
       }),
       onChangeAmbience: exclusive(async (ambience) => {
         const previous = save.ambience;

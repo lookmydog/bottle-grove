@@ -1,4 +1,4 @@
-import { STORY_CAT, STORY_ENDINGS, STORY_TITLE, canReadCardStory, type CardStoryRecord, type StoryEnding } from '@/engine/cardStory';
+import { STORY_IDS, cardChapter, canPlayChapter, isCardStoryId, type StoryRecord, type CardStoryId } from '@/engine/cardStoryBook';
 import { CardStoryReader,isCardStoryPreview } from '@/ui/cardStoryReader';
 import { bindTutorial, TUTORIAL_BUTTON_MARKUP, TUTORIAL_MARKUP } from '@/ui/tutorialPanel';
 import { BottleDraftPanel } from '@/ui/bottleDraftPanel';
@@ -55,7 +55,7 @@ import { BottleJourneyPanel, FIRST_DISCOVERY_MARKUP, HOMECOMING_MARKUP } from '@
 import { getMaxStarArt, type MaxStarArtState } from '@/ui/maxStarArt';
 
 export interface GameHudCallbacks {
-  onRememberCardStory: (ending:StoryEnding)=>Promise<CardStoryRecord|undefined>;
+  onRememberCardStory: (chapter:CardStoryId,ending:string)=>Promise<StoryRecord|undefined>;
   onApplyBottleDraft: (draft: BottleDraft) => Promise<boolean | undefined>;
   onChangeAmbience: (ambience: AmbienceMode) => Promise<void> | void;
   onToggleSound: () => boolean;
@@ -194,9 +194,12 @@ export class BottleGroveHud {
 
     this.storyReader = new CardStoryReader(this.rootEl, callbacks.onRememberCardStory);
     this.bindElements();
-    const preview = this.rootEl.querySelector<HTMLButtonElement>('[data-story-demo]')!;
+    const preview = this.rootEl.querySelector<HTMLElement>('[data-story-demo-shelf]')!;
     preview.hidden = !isCardStoryPreview();
-    preview.onclick = () => this.storyReader.open(true,()=>preview.focus({preventScroll:true}));
+    if(!preview.hidden)for(const btn of preview.querySelectorAll<HTMLButtonElement>('[data-story-demo]')){
+      const id=btn.dataset.storyDemo;
+      if(isCardStoryId(id))btn.onclick=()=>this.storyReader.open(id,true,()=>btn.focus({preventScroll:true}));
+    }
     this.draftPanel = new BottleDraftPanel(this.rootEl, async draft => Boolean(await callbacks.onApplyBottleDraft(draft)));
     this.tracker = new DiscoveryTracker(this.rootEl, {
       draft: (from, goal) => { if (this.latestSave) this.draftPanel.open(this.latestSave, from, goal); },
@@ -440,7 +443,9 @@ export class BottleGroveHud {
               ${EXTRA_MEMORY_CHAPTERS_MARKUP}
             </details>
             ${SEASONAL_COLLECTION_MARKUP}
-            <button class="bg-card-story-action" type="button" data-story-demo hidden>試讀｜今晚，燈留給誰？</button>
+            <section class="bg-story-demo-shelf" aria-label="免解鎖試讀" data-story-demo-shelf hidden>
+              ${STORY_IDS.map(id=>'<button class="bg-card-story-action" type="button" data-story-demo="'+id+'">試讀｜'+cardChapter(id).title+'</button>').join('')}
+            </section>
             <div class="bg-card-list" data-ref="cardList"></div>
           </div>
           <section class="bg-postcard-album" data-ref="postcardsSection" aria-label="奇遇明信片" hidden></section>
@@ -790,9 +795,10 @@ export class BottleGroveHud {
 
     this.cardListEl.addEventListener('click', async (e) => {
       const storyBtn=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-card-story]');
-      if(storyBtn&&this.latestSave&&canReadCardStory(this.latestSave.cards)){
+      const chapter=storyBtn?.dataset.cardStory;
+      if(isCardStoryId(chapter)&&this.latestSave&&canPlayChapter(chapter,this.latestSave.cards)){
         this.callbacks.onPlayUiTap?.();
-        this.storyReader.open(false,()=>this.cardListEl.querySelector<HTMLElement>('[data-card-story]')?.focus({preventScroll:true}));
+        this.storyReader.open(chapter,false,()=>this.cardListEl.querySelector<HTMLElement>(`[data-card-story="${chapter}"]`)?.focus({preventScroll:true}));
         return;
       }
       const flavorBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-view-flavor]');
@@ -1093,7 +1099,7 @@ export class BottleGroveHud {
     this.seasonalCollection.update(save.seasonalCollection, save.resources.bioEssence);
 
     const nextSignature = this.buildAlbumSignature(save, this.activeAlbumId) + '|' +
-      canReadCardStory(save.cards) + '|' + (save.cardStory?.first ?? '');
+      STORY_IDS.map(id=>canPlayChapter(id,save.cards)+':'+((id==='moon'?save.cardStory:save.cardStoryShelf?.[id])?.first??'')).join('|');
     if (nextSignature === this.lastRenderedCollectionSignature) return;
     this.lastRenderedCollectionSignature = nextSignature;
     this.renderAlbumDrawer(save);
@@ -1312,13 +1318,16 @@ export class BottleGroveHud {
               }>升星（碎片 ${state.shards}/${nextStarRequiredShards}）</button>`
             : `<span>已滿星（碎片 ${state.shards}）</span>`;
 
-        const record=save.cardStory;
-        const story=card.id!==STORY_CAT||!state.unlocked?'':`
+        const storyId=STORY_IDS.find(id=>cardChapter(id).card===card.id);
+        const chapter=storyId?cardChapter(storyId):undefined;
+        const record=storyId==='moon'?save.cardStory:storyId?save.cardStoryShelf?.[storyId]:undefined;
+        const line=record&&chapter?chapter.routes[record.first]?.keepsake:undefined;
+        const story=!chapter||!storyId||!state.unlocked?'':`
           <section class="bg-card-story-entry">
-            <strong>${STORY_TITLE}</strong>
-            ${record?'<p class="bg-card-story-keepsake">卡背留話：「'+STORY_ENDINGS[record.first].keepsake+'」</p>':''}
-            ${canReadCardStory(save.cards)?'<button type="button" class="bg-card-story-action" data-card-story>'+
-              (record?'重讀這一晚':'今晚邀請')+'</button>':'<p>再收集雨蛙，今晚就能邀牠們到瓶邊。</p>'}
+            <strong>${chapter.title}</strong>
+            ${line?'<p class="bg-card-story-keepsake">卡背留話：「'+line+'」</p>':''}
+            ${canPlayChapter(storyId,save.cards)?'<button type="button" class="bg-card-story-action" data-card-story="'+storyId+'">'+
+              (record?'重讀這一篇':'今晚邀請')+'</button>':'<p>再收集'+chapter.guest+'，就能讀這篇故事。</p>'}
           </section>`;
         return `
           <article class="bg-card-item ${state.unlocked ? 'is-unlocked' : ''}">

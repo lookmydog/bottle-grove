@@ -54,7 +54,17 @@
 .bg-story-stage { flex:1 1 160px; }
 
 /* Preserve both subjects in the ending painting on wide or short displays. */
-.bg-story-stage[data-scene=eave-ending] {
+.bg-story-stage[data-ending-art=true] {
   background:radial-gradient(ellipse at 60% 40%,#2c3b48,#101e26 82%);
 }
-.bg-story-stage[data-scene=eave-ending] img { object-fit:contain; object-position:center; }
+.bg-story-stage[data-ending-art=true] img { object-fit:contain; object-position:center; }
+
+.bg-story-stage[data-scene=flute] img,
+.bg-story-stage[data-scene=tree] img,
+.bg-story-stage[data-scene=dancer] img,
+.bg-story-stage[data-scene=moth] img { object-position:center 24%; }
+.bg-story-actions button:is([data-story-action=spring],[data-story-action=eave],[data-story-action=listen],[data-story-action=duet],[data-story-action=stay],[data-story-action=release]) {
+  background:#253c43;color:#fbebca;font-weight:600;
+}
+.bg-story-demo-shelf:not([hidden]) { display:flex;flex-wrap:wrap;gap:8px;margin:8px 0; }
+.bg-story-demo-shelf button { flex:1 1 155px; }
