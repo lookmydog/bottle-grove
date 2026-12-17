@@ -3,6 +3,7 @@ import type { AmbienceMode } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 
 export const FACILITY_ART_PATH = '/art/facilities/grove-facilities-v2.webp';
+const GREENHOUSE_ART_PATH = '/art/facilities/greenhouse-lv2.webp';
 const W = 160, H = 176;
 const rows: Readonly<Partial<Record<PlacedTile['facilityId'], number>>> = {
   spring: 0, ancient_tree: 1, lantern: 2, sanctuary: 3
@@ -22,12 +23,18 @@ const color: Record<AmbienceMode, number> = {
 
 let textures: Promise<Texture[]> | undefined;
 export function loadFacilityArt(): Promise<Texture[]> {
-  textures ??= Assets.load<Texture>(FACILITY_ART_PATH).then(atlas => {
+  textures ??= Promise.all([
+    Assets.load<Texture>(FACILITY_ART_PATH),
+    Assets.load<Texture>(GREENHOUSE_ART_PATH).catch(() => undefined)
+  ]).then(([atlas, greenhouse]) => {
     if (atlas.width !== W * 3 || atlas.height !== H * 5) throw new Error('Unexpected facility art dimensions.');
-    return Array.from({ length: 14 }, (_, index) => new Texture({
+    const frames = Array.from({ length: 14 }, (_, index) => new Texture({
       source: atlas.source,
       frame: new Rectangle(W * (index % 3), H * Math.floor(index / 3), W, H)
     }));
+    // A separate small frame leaves every existing facility and blueprint asset untouched.
+    if (greenhouse?.width === W && greenhouse.height === H) frames[3 * rows.sanctuary! + 1] = greenhouse;
+    return frames;
   }).catch(err => {
     textures = undefined;
     throw err;

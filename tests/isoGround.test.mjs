@@ -42,3 +42,12 @@ test('painted cottages and tree lodges do not hide back tiles while arranging', 
   }
   assert.ok(layoutArtOpacity('bp_glowshroom_cluster', 1, true, false) > 0.8);
 });
+
+test('the optional Lv.2 greenhouse frame keeps the shared facility anchor and transparency', () => {
+  const img = readFileSync(new URL('../public/art/facilities/greenhouse-lv2.webp', import.meta.url));
+  assert.equal(img.toString('ascii', 8, 16), 'WEBPVP8X');
+  assert.ok(img[20] & 0x10);
+  assert.equal(img.readUIntLE(24, 3) + 1, 160);
+  assert.equal(img.readUIntLE(27, 3) + 1, 176);
+  assert.ok(img.byteLength < 18_000);
+});

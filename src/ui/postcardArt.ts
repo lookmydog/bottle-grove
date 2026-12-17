@@ -45,7 +45,7 @@ const illustrations = new Map<string, PostcardArt>([
   ['pc_rain_frog_letter', { slug: 'rain-frog-letter', height: 576, stamp: '≋', alt: '雨蛙伏在積水的樹根旁，水面散開細小漣漪。' }],
   ['pc_hollow_window_letter', { slug: 'hollow-window-letter', height: 576, stamp: '❍', alt: '藍色暮雨裡，月影貓從古木樹洞屋的暖窗望出。' }],
   ['pc_first_clear_puddle', { slug: 'first-clear-puddle', height: 576, stamp: '◇', alt: '晨光照入水窪，深色樹枝倒映在安靜的水中。' }],
-  ['pc_snail_silver_road', { slug: 'snail-silver-road', height: 576, stamp: '❧', alt: '苔帽小蝸穿過薄霧，銀白足跡延伸到水邊。' }],
+  ['pc_snail_silver_road', { slug: 'snail-silver-road', height: 576, stamp: '❧', alt: '戴著露珠苔帽的綠殼小蝸穿過薄霧，銀白足跡延伸到水邊。' }],
   ['pc_bird_amber_post', { slug: 'bird-amber-post', height: 576, stamp: '✦', alt: '拾光雀銜著一片琥珀色葉子飛過黃昏樹冠。' }],
   ['pc_ray_airwater_post', { slug: 'ray-airwater-post', height: 576, stamp: '✧', alt: '青紫色星尾鰩穿過夜空，兩泓泉水間落下星點。' }],
   ['pc_glow_across_glass', { slug: 'glow-across-glass', height: 576, stamp: '✷', alt: '瓶底晨霧掩映著泉水，水裡倒映另一瓶的暖燈。' }],
