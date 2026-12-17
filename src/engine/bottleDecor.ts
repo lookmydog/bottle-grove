@@ -8,7 +8,7 @@ export const ANIMATED_STYLES = {
   rgb: { title: '電競 RGB', base: 'rgb_base', frame: 'rgb_frame',
     detail: '霧黑機身與光帶，青藍、紫紅慢慢流過瓶景外緣，不閃爍。' }
 } as const;
-interface Ornament extends Item { icon: string; seasonal?: true; crafted?: true }
+interface Ornament extends Item { icon: string; seasonal?: true; crafted?: true; christmas?: true; span?: 2 }
 export interface SceneCard { id: string; bottle: DecorBottle; bottleName: string; takenAt: number; image: string }
 export const FACILITY_SKINS = [
   { id: 'celadon_moon_pool', facility: 'spring', label: '青瓷月池', cost: 18000, icon: '🏺', detail: '泉眼外觀；雨夜浮出青白釉面倒影。' },
@@ -19,7 +19,10 @@ export type FacilitySkinId = (typeof FACILITY_SKINS)[number]['id'];
 export type FacilitySkinSlot = (typeof FACILITY_SKINS)[number]['facility'];
 export type FacilitySkinStyle = Partial<Record<FacilitySkinSlot, FacilitySkinId>>;
 
-export interface BottleStyling { facilitySkins?: FacilitySkinStyle; base: string; frame: string; ornaments: { id: string; x: number; y: number }[]; featuredCardId?: string }
+export const CHRISTMAS_TREE = 'christmas_grand_tree';
+export type OrnamentCell = { x: number; y: number };
+export type GardenOrnament = OrnamentCell & { id: string };
+export interface BottleStyling { facilitySkins?: FacilitySkinStyle; base: string; frame: string; ornaments: GardenOrnament[]; featuredCardId?: string }
 export interface BottleDecor {
   owned: Record<Slot, string[]>;
   ownedFacilitySkins?: FacilitySkinId[];
@@ -57,7 +60,18 @@ export const ORNAMENTS: readonly Ornament[] = [
   { id: 'blue_hydrangea', label: '森藍繡球', cost: 380, icon: '🪻', crafted: true },
   { id: 'rain_gauge', label: '銅杯雨量器', cost: 520, icon: '🌧️', crafted: true },
   { id: 'acorn_feeder', label: '橡果鳥食盤', cost: 460, icon: '🌰', crafted: true },
-  { id: 'driftwood_boat', label: '漂木小舟', cost: 560, icon: '⛵', crafted: true }
+  { id: 'driftwood_boat', label: '漂木小舟', cost: 560, icon: '⛵', crafted: true },
+  { id: CHRISTMAS_TREE, label: '大聖誕樹', cost: 48000, icon: '🎄', christmas: true, span: 2 },
+  { id: 'christmas_snowman', label: '迎賓雪人', cost: 3600, icon: '⛄', christmas: true },
+  { id: 'christmas_wreath', label: '紅結松枝花環', cost: 3200, icon: '🎀', christmas: true },
+  { id: 'christmas_arch', label: '金鈴拱門', cost: 6800, icon: '🔔', christmas: true },
+  { id: 'christmas_nutcracker', label: '胡桃鉗衛兵', cost: 4200, icon: '💂', christmas: true },
+  { id: 'christmas_candy', label: '糖果杖小徑', cost: 2800, icon: '🍬', christmas: true },
+  { id: 'christmas_gingerbread', label: '薑餅小屋', cost: 7500, icon: '🍪', christmas: true },
+  { id: 'christmas_gifts', label: '緞帶禮物堆', cost: 3900, icon: '🎁', christmas: true },
+  { id: 'christmas_sleigh', label: '馴鹿雪橇', cost: 8800, icon: '🦌', christmas: true },
+  { id: 'christmas_candle', label: '雪夜燭燈', cost: 3400, icon: '🕯️', christmas: true },
+  { id: 'christmas_mailbox', label: '雪地郵筒', cost: 4200, icon: '📮', christmas: true }
 ];
 export const POSTCARD_COST = 600;
 export const MAX_SCENE_CARDS = 6;
@@ -77,6 +91,36 @@ const defaults = (): BottleStyling => ({ base: 'none', frame: 'none', ornaments:
 const obj = (x: unknown): Record<string, unknown> => x && typeof x === 'object' ? x as Record<string, unknown> : {};
 const list = (x: unknown): unknown[] => Array.isArray(x) ? x : [];
 const validCell = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < 8;
+
+export function ornamentSpan(id: string): 1 | 2 {
+  return id === CHRISTMAS_TREE ? 2 : 1;
+}
+
+export function ornamentCovers(piece: GardenOrnament, cell: OrnamentCell): boolean {
+  const size = ornamentSpan(piece.id);
+  return cell.x >= piece.x && cell.x < piece.x + size && cell.y >= piece.y && cell.y < piece.y + size;
+}
+
+export function ornamentCells(piece: GardenOrnament): OrnamentCell[] {
+  const { x,y } = piece;
+  return ornamentSpan(piece.id) === 2 ? [{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}] : [{x,y}];
+}
+
+export function ornamentPlacementIssue(piece: GardenOrnament, ornaments: readonly GardenOrnament[],
+  facilities: readonly OrnamentCell[] = []): string | undefined {
+  const item = ORNAMENTS.find(it => it.id === piece.id);
+  if (!item || !validCell(piece.x) || !validCell(piece.y)) return '不能放在這裡。';
+  const cells = ornamentCells(piece);
+  if (cells.some(({x,y}) => !validCell(x) || !validCell(y))) return '大聖誕樹需要完整的 2×2 空地，不能超出瓶景。';
+  if (facilities.some(cell => ornamentCovers(piece,cell))) return item.span ?
+    '這 4 格裡有設施，請找完整的 2×2 空地。' : '請選沒有設施的格子。';
+  if (ornaments.some(other => cells.some(cell => ornamentCovers(other,cell)))) return item.span ?
+    '這 4 格裡已有小物，請找完整的 2×2 空地。' : '這格已經有小物。';
+}
+
+export function layoutHitsLargeOrnament(ornaments: readonly GardenOrnament[], cells: readonly OrnamentCell[]): boolean {
+  return ornaments.some(piece => ornamentSpan(piece.id) > 1 && cells.some(cell => ornamentCovers(piece,cell)));
+}
 
 function cardFrom(raw: unknown): SceneCard | undefined {
   const { id, bottle, bottleName, takenAt, image } = obj(raw);
@@ -121,8 +165,10 @@ export function normalizeDecor(raw: unknown): BottleDecor | undefined {
     }
     for (const rawOrnament of list(rawStyle.ornaments)) {
       const { id, x, y } = obj(rawOrnament);
-      if (typeof id === 'string' && ORNAMENTS.some(item => item.id === id) && validCell(x) && validCell(y) &&
-          !style.ornaments.some(item => item.x === x && item.y === y)) style.ornaments.push({ id, x, y });
+      if (typeof id === 'string' && validCell(x) && validCell(y)) {
+        const piece = { id,x,y };
+        if (!ornamentPlacementIssue(piece,style.ornaments)) style.ornaments.push(piece);
+      }
       if (style.ornaments.length === 64) break;
     }
     if (cards.some(c => c.id === rawStyle.featuredCardId && c.bottle === bottle)) style.featuredCardId = rawStyle.featuredCardId as string;
@@ -141,7 +187,7 @@ export function normalizeDecor(raw: unknown): BottleDecor | undefined {
 type Result = { ok: true; decor: BottleDecor; balance: number } | { ok: false; reason: string };
 const fail = (reason: string): Result => ({ ok: false, reason });
 
-export function applyDecorAction(current: BottleDecor | undefined, bottle: DecorBottle, balance: number, action: DecorAction): Result {
+export function applyDecorAction(current: BottleDecor | undefined, bottle: DecorBottle, balance: number, action: DecorAction, facilities: readonly OrnamentCell[] = []): Result {
   const decor: BottleDecor = normalizeDecor(current) ?? { owned: { base: [], frame: [] }, bottles: {}, cards: [] };
   const style = decor.bottles[bottle] ?? defaults();
   if (!Number.isFinite(balance) || balance < 0) return fail('BE 餘額無效。');
@@ -175,15 +221,15 @@ export function applyDecorAction(current: BottleDecor | undefined, bottle: Decor
       break;
     }
     case 'place': {
-      const item = ORNAMENTS.find(it => it.id === action.id);
-      if (!item || !validCell(action.x) || !validCell(action.y)) return fail('不能放在這裡。');
-      if (style.ornaments.some(p => p.x === action.x && p.y === action.y)) return fail('這格已經有小物。');
+      const issue = ornamentPlacementIssue(action,style.ornaments,facilities);
+      if (issue) return fail(issue);
+      const item = ORNAMENTS.find(it => it.id === action.id)!;
       cost = item.cost;
       style.ornaments.push({ id: item.id, x: action.x, y: action.y });
       break;
     }
     case 'remove': {
-      const i = style.ornaments.findIndex(p => p.x === action.x && p.y === action.y);
+      const i = style.ornaments.findIndex(p => ornamentCovers(p,action));
       if (i < 0) return fail('這格沒有小物。');
       style.ornaments.splice(i, 1);
       break;

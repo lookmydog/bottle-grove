@@ -1,7 +1,9 @@
 import { Container, Graphics } from 'pixi.js';
-import { ANIMATED_STYLES, type BottleStyling } from '@/engine/bottleDecor';
+import { ANIMATED_STYLES, ornamentSpan, type BottleStyling } from '@/engine/bottleDecor';
 
 import { AnimatedBottleTrim } from './animatedBottleTrim';
+
+import { drawChristmasOrnament } from './christmasOrnamentArt';
 
 type Point = { x: number; y: number };
 type Project = (x: number, y: number) => Point;
@@ -55,7 +57,12 @@ export class BottleDecorLayer {
     if (style.frame === 'mist' || style.frame === 'moon' || style.frame === 'amber' || style.frame === 'ivy' || style.frame === 'prism') {
       this.drawFrame(style.frame, diamond(0));
     }
-    for (const { id, x, y } of style.ornaments) this.drawPiece(id, project(x, y));
+    const pieces = [...style.ornaments].sort((a,b) => a.x+a.y+ornamentSpan(a.id) - b.x-b.y-ornamentSpan(b.id));
+    for (const { id, x, y } of pieces) {
+      const offset = (ornamentSpan(id)-1)/2;
+      const {x:px,y:py} = project(x+offset,y+offset);
+      if (!drawChristmasOrnament(this.pieces,id,px,py)) this.drawPiece(id,{x:px,y:py});
+    }
   }
 
   private drawBase(wood: boolean, points: Point[]): void {

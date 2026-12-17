@@ -97,3 +97,7 @@
   background:linear-gradient(180deg,#161c2b 0 37%,transparent 37% 63%,#161c2b 63%),
     linear-gradient(90deg,#7a8fff,#53e4e1,#e38bdf,#8e91ff);
 }
+
+.bg-ornament-size { color:#c5e7d6; padding:2px 6px; border-radius:6px; background:#2a4840; font-size:11px; }
+.bg-workshop-tool [data-ref=confirmLargeOrnament] { white-space:nowrap; min-height:44px; }
+.bg-workshop-tool .bg-ornament-finish { flex-shrink:0; white-space:nowrap; min-width:48px; min-height:44px; }

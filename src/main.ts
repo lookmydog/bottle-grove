@@ -73,7 +73,7 @@ import {
   withVisibleObservations
 } from '@/storage/saveStorage';
 import { BottleGroveHud } from '@/ui/gameHud';
-import { ANIMATED_STYLES, applyDecorAction, type AnimatedStyle, type DecorAction } from '@/engine/bottleDecor';
+import { ANIMATED_STYLES, applyDecorAction, layoutHitsLargeOrnament, ornamentCells, ornamentPlacementIssue, ornamentSpan, type AnimatedStyle, type DecorAction, type GardenOrnament } from '@/engine/bottleDecor';
 import { BottleWorkshop, bottleNames, type DecorTool } from '@/ui/bottleWorkshop';
 
 async function bootstrap() {
@@ -118,6 +118,7 @@ async function bootstrap() {
   let workshop!: BottleWorkshop;
   let postcardFrame!: PostcardFramePanel;
   let decorTool: DecorTool = null;
+  let pendingLargeOrnament: GardenOrnament | undefined;
   let pendingMoonlitSpring = false;
   let pendingBird: DuskBirdResident | undefined;
   let birdInvitation: BirdRoutine | undefined;
@@ -444,13 +445,15 @@ async function bootstrap() {
     return true;
   });
 
+  const activeOrnaments = () => save.decor?.bottles[activeBottleId(save)]?.ornaments ?? [];
+  const blocksLargeOrnament = (cells: readonly {x:number;y:number}[]) => {
+    if (!layoutHitsLargeOrnament(activeOrnaments(),cells)) return false;
+    hud.showToast('這裡是大聖誕樹的範圍，請先收起大聖誕樹。');
+    return true;
+  };
   const changeDecor = async (action: DecorAction) => {
-    if (action.type === 'place' && save.tiles.some(t => t.x === action.x && t.y === action.y)) {
-      hud.showToast('請選沒有設施的格子。');
-      return false;
-    }
     const before = save.resources.bioEssence;
-    const result = applyDecorAction(save.decor, activeBottleId(save), before, action);
+    const result = applyDecorAction(save.decor, activeBottleId(save), before, action, save.tiles);
     if (!result.ok) {
       hud.showToast(result.reason);
       return false;
@@ -615,7 +618,7 @@ async function bootstrap() {
       }),
       onApplyBottleDraft: exclusive(async (draft) => {
         const tiles = prepareDraftApply(draft, activeBottleId(save), save.tiles, TERRARIUM_CONFIG.gridSize);
-        if (!tiles) return false;
+        if (!tiles || blocksLargeOrnament(tiles)) return false;
         const previous = save;
         save = await saveGameToIndexedDB({ ...backupSnapshot(), tiles });
         undoStack = pushUndoSnapshot(undoStack, previous, save.resources.bioEssence, 'move', '套用瓶景草稿');
@@ -898,6 +901,7 @@ async function bootstrap() {
           hud.showToast(popped.reason ?? '目前沒有可撤回的設施操作');
           return;
         }
+        if (blocksLargeOrnament(popped.restoredSave.tiles)) return;
         undoStack = popped.nextStack;
         save = await saveGameToIndexedDB(popped.restoredSave);
         pendingMoveSource = null;
@@ -919,6 +923,14 @@ async function bootstrap() {
         return;
       }
       if (decorTool) {
+        if (decorTool.type === 'place' && ornamentSpan(decorTool.id) > 1) {
+          const piece = { id:decorTool.id,...coord };
+          const issue = ornamentPlacementIssue(piece,activeOrnaments(),save.tiles);
+          pendingLargeOrnament = issue ? undefined : piece;
+          grid.setOrnamentFootprint(ornamentCells(piece), !issue);
+          workshop.showLargeOrnamentHint(issue ?? '四格可放 · 確認扣 48,000 BE', !issue);
+          return;
+        }
         const action: DecorAction = decorTool.type === 'place'
           ? { type: 'place', id: decorTool.id, ...coord }
           : { type: 'remove', ...coord };
@@ -938,6 +950,7 @@ async function bootstrap() {
       hud.setInspectedTile(null);
 
       if (pendingMoveSource) {
+        if (blocksLargeOrnament([coord])) return;
         const prev = save;
         const moveRes = moveFacilityOnTile(
           save,
@@ -960,7 +973,7 @@ async function bootstrap() {
         return;
       }
 
-      if (layoutMode === 'inspect') return;
+      if (layoutMode === 'inspect' || blocksLargeOrnament([coord])) return;
       setLayoutMode('build');
       grid.setPreviewPlacement(coord, selectedBuildFacility);
 
@@ -1053,7 +1066,17 @@ async function bootstrap() {
       const setting = commissionSave(id)?.bottles[activeBottleId(save)];
       if (setting?.enabled) previewFestival(id, setting.anchor);
     },
+    confirmLargeOrnament: exclusive(async () => {
+      const piece = pendingLargeOrnament;
+      if (!piece || decorTool?.type !== 'place' || decorTool.id !== piece.id) return;
+      if (await changeDecor({type:'place',...piece})) {
+        workshop.cancelTool();
+        hud.showToast('大聖誕樹已放好。');
+      }
+    }),
     setTool: tool => {
+      pendingLargeOrnament = undefined;
+      grid.setOrnamentFootprint();
       decorTool = tool;
       grid.setDecorating(Boolean(tool));
       if (tool) {
