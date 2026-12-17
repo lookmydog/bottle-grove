@@ -211,3 +211,36 @@ export function cloudRainSurface(x:number,startY:number):{y:number;type:RainSurf
   const ground=x<=143?246:x>=263?232-(x-263)*.17:380;
   return ground>startY+4?{y:ground,type:ground===380?'air':'moss'}:{y:380,type:'air'};
 }
+
+export type MoonBeam = {x:number;shade:number};
+export type MoonBanks = {flowers:number;fireflies:number};
+export type MoonLife = {flowers:boolean;fireflies:boolean};
+
+/** One set of rays feeds the image and the two banks' reactions. */
+export function sampleMoonBeams(alpha:(x:number,y:number)=>number):MoonBeam[]{
+  const levels=[91,103,115,128,141,158,177,194,204];
+  return Array.from({length:35},(_,i)=>{
+    const x=32+i*10;
+    const shade=levels.reduce((acc,y)=>{
+      const at=228+(x-228)*(y-87)/143;
+      const a=(alpha(at-3,y)+alpha(at,y)+alpha(at+3,y))/3;
+      return acc*(1-a*(y<150?.55:.14));
+    },1);
+    return {x,shade};
+  });
+}
+export function moonRayIntensity(shade:number):number{
+  return Math.max(0,(shade-.24)/.76)**1.7;
+}
+export function lightAtMoonBanks(beams:readonly MoonBeam[]):MoonBanks {
+  const mean=(from:number,to:number)=>{
+    const area=beams.filter(({x})=>x>=from&&x<=to);
+    return area.length?area.reduce((sum,b)=>sum+moonRayIntensity(b.shade),0)/area.length:0;
+  };
+  return {flowers:mean(57,127),fireflies:mean(283,354)};
+}
+export function moonLifeAt(banks:MoonBanks,previous:MoonLife):MoonLife {
+  // Different wake/sleep thresholds keep effects steady when the cloud edge grazes the light.
+  return {flowers:banks.flowers>=(previous.flowers?.18:.27),
+    fireflies:banks.fireflies>=(previous.fireflies?.18:.24)};
+}

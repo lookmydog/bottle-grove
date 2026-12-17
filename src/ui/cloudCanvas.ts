@@ -1,5 +1,5 @@
-import { CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,CLOUD_SHAPES,CLOUD_BRUSH_RADIUS,
-  type CloudPainting, type CloudPoint, type CloudShower } from '@/engine/cloudNest';
+import { CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,CLOUD_SHAPES,CLOUD_BRUSH_RADIUS,lightAtMoonBanks,moonRayIntensity,sampleMoonBeams,
+  type CloudPainting, type CloudPoint, type CloudShower, type MoonBanks } from '@/engine/cloudNest';
 
 function layer():CanvasRenderingContext2D{
   const canvas=document.createElement('canvas');
@@ -45,7 +45,7 @@ export class CloudPainter {
 
   constructor(private readonly canvas:HTMLCanvasElement){canvas.width=W*2;canvas.height=H*2;}
 
-  draw(painting:CloudPainting,brush?:CloudPoint,shower?:CloudShower):void{
+  draw(painting:CloudPainting,brush?:CloudPoint,shower?:CloudShower):MoonBanks{
     const fog=this.fog,patch=this.patch;
     fog.clearRect(0,0,W,H);
     painting.forEach((c,i)=>{
@@ -75,28 +75,20 @@ export class CloudPainter {
     const ctx=this.canvas.getContext('2d')!;
     ctx.setTransform(2,0,0,2,0,0);
     ctx.clearRect(0,0,W,H);
-    this.light(ctx);
+    const light=this.light(ctx);
     ctx.drawImage(fog.canvas,0,0);
     if(brush){
       ctx.beginPath();ctx.arc(brush.x,brush.y,CLOUD_BRUSH_RADIUS*.8,0,Math.PI*2);
       ctx.strokeStyle='#fff2cebb';ctx.setLineDash([2.5,4]);ctx.lineWidth=1.4;ctx.stroke();
       ctx.setLineDash([]);
     }
+    return light;
   }
 
-  private light(ctx:CanvasRenderingContext2D):void {
-    const mask=this.fog.getImageData(0,84,W,66).data;
+  private light(ctx:CanvasRenderingContext2D):MoonBanks {
+    const mask=this.fog.getImageData(0,84,W,121).data;
     const alpha=(x:number,y:number)=>mask[((y-84)*W+Math.round(x))*4+3]/255;
-    // Read cloud opacity along each beam between the moon and the ledges.
-    const openings=Array.from({length:35},(_,i)=>{
-      const x=32+i*10;
-      const shade=[91,103,115,128,141].reduce((acc,y)=>{
-        const at=228+(x-228)*(y-87)/143;
-        const a=(alpha(at-3,y)+alpha(at,y)+alpha(at+3,y))/3;
-        return acc*(1-a*.55);
-      },1);
-      return {x,shade};
-    });
+    const openings=sampleMoonBeams(alpha);
     // Shade continuously between sampled rays instead of painting separate strips.
     const data=this.lightPixels.data;
     data.fill(0);
@@ -113,7 +105,7 @@ export class CloudPainter {
         const floor=destination<146?245:destination>273?226:224;
         const taper=smooth((floor+18-y)/49);
         const edge=smooth(i/4)*smooth((openings.length-1-i)/4);
-        const intensity=Math.max(0,(beam-.24)/.76)**1.7*rise*taper*edge;
+        const intensity=moonRayIntensity(beam)*rise*taper*edge;
         const offset=(y*W+x)*4;
         data[offset]=255;data[offset+1]=224;data[offset+2]=161;
         data[offset+3]=Math.round(intensity*101);
@@ -123,7 +115,7 @@ export class CloudPainter {
     ctx.save();ctx.globalCompositeOperation='screen';
     ctx.drawImage(this.glow.canvas,0,0);
     for(const {x,shade} of openings){
-      const a=Math.max(0,(shade-.22)/.78)**2;
+      const a=moonRayIntensity(shade);
       const y=x<148?246:x>268?225:234;
       if(x<145||x>275){
         ctx.save();ctx.translate(x,y);ctx.scale(1,.36);
@@ -133,5 +125,6 @@ export class CloudPainter {
       }
     }
     ctx.restore();
+    return lightAtMoonBanks(openings);
   }
 }

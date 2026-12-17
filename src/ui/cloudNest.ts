@@ -1,8 +1,9 @@
 import { brushCloudPainting,CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,CLOUD_SHAPES,
-  cloudClamp,cloudHit,cloudShower,cloudRainSurface,editCloudPosition,newCloudPainting,NEST_DEFAULT,
-  type CloudNestSave,type CloudPainting,type CloudPoint,type CloudShower } from '@/engine/cloudNest';
+  cloudClamp,cloudHit,cloudShower,cloudRainSurface,editCloudPosition,moonLifeAt,newCloudPainting,NEST_DEFAULT,
+  type CloudNestSave,type CloudPainting,type CloudPoint,type CloudShower,type MoonLife } from '@/engine/cloudNest';
 import { NEST_SCENE } from './cloudNestScene';
 import { CloudDrizzle,CloudRainSound } from './cloudRain';
+import { CloudMoonLifeArt } from './cloudMoonLife';
 import { CloudPainter } from './cloudCanvas';
 import './cloudNest.css';
 
@@ -23,6 +24,14 @@ export class CloudNestPanel {
   private beforePhoto=false;
   private frame?:number;
   private rainFrame?:number;
+  private moonFrame?:number;
+  private moonLast?:number;
+  private moonClock=600;
+  private moonLife:MoonLife={flowers:false,fireflies:false};
+  private flowerOpen=0;
+  private fireflyGlow=0;
+  private readonly moonCanvas:HTMLCanvasElement;
+  private readonly moonArt:CloudMoonLifeArt;
   private shower?:CloudShower;
   private readonly rainCanvas:HTMLCanvasElement;
   private readonly rain:CloudDrizzle;
@@ -48,6 +57,7 @@ export class CloudNestPanel {
         </div>
         <div class="cloud-paint-stage">${NEST_SCENE}
           <canvas data-cloud-drizzle aria-hidden="true"></canvas>
+          <canvas data-cloud-moon-life aria-hidden="true"></canvas>
           <canvas tabindex="0" aria-label="雲巢瓶畫布" aria-describedby="cloud-paint-help cloud-paint-keyboard"></canvas>
         </div>
         <p id="cloud-paint-help" data-paint-help></p>
@@ -56,6 +66,7 @@ export class CloudNestPanel {
           <span data-cloud-weather aria-live="polite"></span>
           <button type="button" data-rain-sound aria-pressed="false">雨聲：關</button>
         </div>
+        <p class="cloud-paint-moon-note" data-cloud-moon-note aria-live="polite"></p>
         <div class="cloud-paint-actions">
           <button type="button" data-paint-undo>復原</button>
           <button type="button" data-paint-reset>重置</button>
@@ -67,6 +78,7 @@ export class CloudNestPanel {
     this.scene.querySelectorAll('.bg-nest-cloud,.bg-nest-windlines,.bg-nest-updraft,.bg-nest-island,.bg-nest-sockets,.bg-nest-site,.bg-nest-softcloud,[data-nest-pad],[data-nest-bell],[data-nest-leaf],[data-nest-route],[data-nest-squirrel],[data-nest-seed],[data-seed-motion-paths]').forEach(el=>el.remove());
     this.canvas=this.q('canvas[tabindex]');
     this.rainCanvas=this.q('[data-cloud-drizzle]');this.rain=new CloudDrizzle(this.rainCanvas);
+    this.moonCanvas=this.q('[data-cloud-moon-life]');this.moonArt=new CloudMoonLifeArt(this.moonCanvas);
     this.painter=new CloudPainter(this.canvas);
     this.canvas.addEventListener('pointerdown',e=>this.start(e));
     this.canvas.addEventListener('pointermove',e=>this.move(e));
@@ -88,8 +100,8 @@ export class CloudNestPanel {
       this.remember(clone(this.painting));this.painting=initial;this.guide=undefined;this.save('已回到最初的月夜，可以復原。');
     });
     this.q('[data-rain-sound]').addEventListener('click',()=>void this.toggleRainSound());
-    this.reduced.addEventListener('change',()=>{if(d.open)this.syncRain();});
-    document.addEventListener('visibilitychange',()=>{if(d.open)this.syncRain();});
+    this.reduced.addEventListener('change',()=>{if(d.open){this.syncRain();this.syncMoon();}});
+    document.addEventListener('visibilitychange',()=>{if(d.open){this.syncRain();this.syncMoon();}});
     this.q('[data-paint-photo]').addEventListener('click',()=>void this.photo());
     this.q('[data-nest-close]').addEventListener('click',()=>d.close());
     d.addEventListener('close',()=>{
@@ -97,7 +109,7 @@ export class CloudNestPanel {
       this.cancel();
       if(this.frame!==undefined)cancelAnimationFrame(this.frame);
       this.frame=undefined;
-      this.stopRainFrame();this.audio.stop();this.rainSound=false;this.soundLabel();
+      this.stopRainFrame();this.stopMoonFrame();this.audio.stop();this.rainSound=false;this.soundLabel();
       if(this.priorFocus?.isConnected)this.priorFocus.focus();
     });
     root.append(d);
@@ -107,6 +119,8 @@ export class CloudNestPanel {
     if(this.d.open)return;
     this.painting=clone(this.hooks.read()?.painting??newCloudPainting());
     this.history=[];this.mode='drag';this.guide=undefined;
+    this.moonLife={flowers:false,fireflies:false};this.flowerOpen=0;this.fireflyGlow=0;this.moonClock=600;
+    this.moonArt.draw(0,0,this.moonClock);
     this.note('你捏過的雲會留在這個存檔，不扣 BE。');
     this.priorFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
     this.refresh();this.d.showModal();this.d.scrollTop=0;this.draw();
@@ -191,8 +205,45 @@ export class CloudNestPanel {
   }
   private draw():void{
     this.shower=cloudShower(this.painting);
-    this.painter.draw(this.painting,this.guide,this.shower);
-    this.syncRain();
+    const banks=this.painter.draw(this.painting,this.guide,this.shower);
+    this.moonLife=moonLifeAt(banks,this.moonLife);
+    this.syncRain();this.syncMoon();
+  }
+  private syncMoon():void{
+    const {flowers,fireflies}=this.moonLife;
+    const stage=this.q<HTMLElement>('.cloud-paint-stage');
+    stage.dataset.moonFlowers=flowers?'open':'closed';
+    stage.dataset.moonFireflies=fireflies?'glowing':'hidden';
+    const n=this.q('[data-cloud-moon-note]');
+    const line=flowers&&fireflies?'屋旁的夜花開了，右岸也亮起螢火蟲。':flowers?'月光照到屋旁，夜花打開了。':
+      fireflies?'月光照到右岸，樹下亮起螢火蟲。':'試試讓月光照向左岸屋旁，或右岸樹下。';
+    if(n.textContent!==line)n.textContent=line;
+    if(this.reduced.matches||!this.d.open||document.hidden){
+      this.stopMoonFrame();
+      this.flowerOpen=Number(flowers);this.fireflyGlow=Number(fireflies);
+      this.moonArt.draw(this.flowerOpen,this.fireflyGlow,600);return;
+    }
+    if(this.moonFrame===undefined&&(this.flowerOpen!==Number(flowers)||this.fireflyGlow!==Number(fireflies)||fireflies)){
+      this.moonLast=undefined;
+      this.moonFrame=requestAnimationFrame(this.tickMoon);
+    }
+  }
+  private readonly tickMoon=(at:number):void=>{
+    this.moonFrame=undefined;
+    if(!this.d.open||document.hidden||this.reduced.matches)return;
+    const dt=this.moonLast===undefined?16:Math.min(50,at-this.moonLast);
+    this.moonLast=at;this.moonClock+=dt;
+    const step=(value:number,active:boolean,length:number)=>cloudClamp(value+(active?1:-1)*dt/length,0,1);
+    const {flowers,fireflies}=this.moonLife;
+    this.flowerOpen=step(this.flowerOpen,flowers,flowers?1050:610);
+    this.fireflyGlow=step(this.fireflyGlow,fireflies,fireflies?820:640);
+    this.moonArt.draw(this.flowerOpen,this.fireflyGlow,this.moonClock);
+    if(this.flowerOpen!==Number(flowers)||this.fireflyGlow!==Number(fireflies)||fireflies)
+      this.moonFrame=requestAnimationFrame(this.tickMoon);
+  };
+  private stopMoonFrame():void{
+    if(this.moonFrame!==undefined)cancelAnimationFrame(this.moonFrame);
+    this.moonFrame=undefined;this.moonLast=undefined;
   }
   private syncRain():void{
     const active=this.d.open&&!document.hidden?this.shower:undefined;
@@ -262,6 +313,7 @@ export class CloudNestPanel {
       this.guide=undefined;this.draw();
       ctx.drawImage(img,0,0,shot.width,shot.height);
       if(this.shower)ctx.drawImage(this.rainCanvas,0,0);
+      ctx.drawImage(this.moonCanvas,0,0);
       ctx.drawImage(this.canvas,0,0);
       const blob=await new Promise<Blob|null>(resolve=>shot.toBlob(resolve,'image/png'));
       if(!blob)throw Error('Cloud photo failed');
