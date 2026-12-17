@@ -26,6 +26,7 @@ interface Options {
   editPostcardExhibit: () => void;
   readPostcardExhibit: () => void;
   previewTrim: (theme: AnimatedStyle | undefined) => void;
+  confirmLargeOrnament: () => void;
   edit: (action: DecorAction) => Promise<boolean | undefined>;
   setTool: (tool: DecorTool) => void;
   capture: (homecoming?: boolean) => SceneCard;
@@ -70,6 +71,7 @@ export class BottleWorkshop {
   private readonly message = el('p', undefined, 'bg-workshop-notice');
   private readonly toolRow = el('div', undefined, 'bg-workshop-tool');
   private readonly toolLabel = el('span');
+  private readonly placeLargeButton: HTMLButtonElement;
   private readonly featured = el('button', undefined, 'bg-workshop-feature');
   private readonly featureImage = el('img');
   private readonly featureLabel = el('span');
@@ -108,7 +110,11 @@ export class BottleWorkshop {
     this.featured.onclick = () => this.open('photos');
     this.featured.hidden = true;
     this.toolRow.hidden = true;
-    this.toolRow.append(this.toolLabel, button('完成', () => this.cancelTool()));
+    this.placeLargeButton = button('確認放置', () => this.options.confirmLargeOrnament(),true);
+    this.placeLargeButton.hidden = true;
+    this.placeLargeButton.dataset.ref = 'confirmLargeOrnament';
+    this.toolLabel.setAttribute('role','status');
+    this.toolRow.append(this.toolLabel, this.placeLargeButton, button('完成', () => this.cancelTool()));
     this.homecomingButton = button('🌙 查看歸家留影', () => this.open('photos'));
     this.homecomingButton.hidden = true;
     this.homecomingButton.dataset.ref = 'homecomingPhoto';
@@ -260,12 +266,22 @@ export class BottleWorkshop {
 
   cancelTool(): void { this.setTool(null); }
 
+  showLargeOrnamentHint(label: string, ready: boolean): void {
+    this.toolLabel.textContent = label;
+    this.placeLargeButton.disabled = !ready;
+  }
+
   private setTool(tool: DecorTool): void {
     this.toolRow.hidden = !tool;
+    this.placeLargeButton.hidden = true;
+    this.placeLargeButton.disabled = true;
     if (tool?.type === 'place') {
       const item = ORNAMENTS.find(x => x.id === tool.id);
-      if (item) this.toolLabel.textContent = '點空格放置' + item.label + ' · 每件 ' + money(item.cost);
-    } else if (tool?.type === 'remove') this.toolLabel.textContent = '點選要收起的小物（不退 BE）';
+      if (item?.span) {
+        this.placeLargeButton.hidden = false;
+        this.showLargeOrnamentHint('點選 2×2 空地的後角 · ' + money(item.cost), false);
+      } else if (item) this.toolLabel.textContent = '點空格放置' + item.label + ' · 每件 ' + money(item.cost);
+    } else if (tool?.type === 'remove') this.toolLabel.textContent = '點小物占用的任何一格即可收起（不退 BE）';
     this.options.setTool(tool);
   }
 
@@ -416,9 +432,10 @@ export class BottleWorkshop {
       }
       this.content.append(list);
     } else if (this.tab === 'ornaments') {
-      this.content.append(el('p', '每放一件才扣 BE。小物不擋散步、倒影或建造；上面有設施時會暫時被蓋住。'));
+      this.content.append(el('p', '每放一件才扣 BE。單格小物不影響生態，建造後會暫時被蓋住。大聖誕樹需要 2×2 空地，收起後才能在那四格建造。'));
       const groups = [
-        ['日常小物', ORNAMENTS.filter(item => !item.seasonal && !item.crafted)],
+        ['🎄 耶誕擺設（不限天氣）', ORNAMENTS.filter(item => item.christmas)],
+        ['日常小物', ORNAMENTS.filter(item => !item.seasonal && !item.crafted && !item.christmas)],
         ['季節造景（不限天氣）', ORNAMENTS.filter(item => item.seasonal)],
         ['工坊手作', ORNAMENTS.filter(item => item.crafted)]
       ] as const;
@@ -433,7 +450,9 @@ export class BottleWorkshop {
           });
           b.dataset.ornament = item.id;
           b.setAttribute('aria-label', '放置' + item.label + '，' + money(item.cost));
-          chip.append(el('span', item.icon, 'bg-workshop-swatch'), el('strong', item.label), b);
+          chip.append(el('span', item.icon, 'bg-workshop-swatch'), el('strong', item.label));
+          if (item.christmas) chip.append(el('small', item.span ? '2×2 · 4 格' : '1 格', 'bg-ornament-size'));
+          chip.append(b);
           list.append(chip);
         }
         this.content.append(list);

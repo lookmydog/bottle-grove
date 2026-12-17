@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyDecorAction, normalizeDecor, POSTCARD_COST, MAX_SCENE_CARDS } from '../src/engine/bottleDecor.ts';
+import { applyDecorAction, normalizeDecor, CHRISTMAS_TREE, ORNAMENTS, ornamentSpan, ornamentCells, layoutHitsLargeOrnament, POSTCARD_COST, MAX_SCENE_CARDS } from '../src/engine/bottleDecor.ts';
 import { pushUndoSnapshot, popUndoSnapshot } from '../src/engine/undoManager.ts';
 
 const photo = (id, bottle = 'original') => ({
@@ -193,4 +193,49 @@ test('premium animated trim is independently purchased, shared and preserved by 
   assert.equal(b.decor.bottles.original.base,'rgb_base');
   assert.equal(normalizeDecor({bottles:{original:{frame:'rgb_frame'}}}).bottles.original.frame,'none');
   assert.deepEqual(normalizeDecor(JSON.parse(JSON.stringify(b.decor))),b.decor);
+});
+
+test('Christmas catalog offers one 2×2 tree and ten single-cell props', () => {
+  const christmas = ORNAMENTS.filter(item => item.christmas);
+  assert.equal(christmas.length, 11);
+  assert.equal(new Set(christmas.map(item=>item.id)).size,11);
+  assert.deepEqual(christmas.filter(item=>ornamentSpan(item.id)===2).map(item=>item.id),[CHRISTMAS_TREE]);
+  for(const item of christmas.filter(item => item.id !== CHRISTMAS_TREE)) {
+    const result = success(undefined,'original',item.cost,{type:'place',id:item.id,x:7,y:7});
+    assert.equal(result.balance,0);
+    assert.equal(result.decor.bottles.original.ornaments.length,1);
+  }
+});
+
+test('tree reserves exactly 4 cells, charges once, and can be removed from any covered cell', () => {
+  const tree = { type:'place',id:CHRISTMAS_TREE,x:6,y:6 };
+  const cost = ORNAMENTS.find(item=>item.id===CHRISTMAS_TREE).cost;
+  assert.deepEqual(ornamentCells(tree),[{x:6,y:6},{x:7,y:6},{x:6,y:7},{x:7,y:7}]);
+  for(const invalid of [{x:7,y:6},{x:6,y:7},{x:-1,y:3},{x:2.5,y:3}]) {
+    assert.equal(applyDecorAction(undefined,'original',cost,{...tree,...invalid}).ok,false);
+  }
+  for(const cell of ornamentCells(tree)) {
+    const blocked = applyDecorAction(undefined,'original',cost,tree,[cell]);
+    assert.equal(blocked.ok,false);
+    const step = success(undefined,'original',90,{type:'place',id:'step',...cell});
+    assert.equal(applyDecorAction(step.decor,'original',cost,tree).ok,false);
+  }
+  assert.equal(applyDecorAction(undefined,'original',cost-1,tree).ok,false);
+  const placed = success(undefined,'original',cost,tree);
+  assert.equal(placed.balance,0);
+  assert.equal(layoutHitsLargeOrnament(placed.decor.bottles.original.ornaments,[{x:7,y:7}]),true);
+  assert.equal(layoutHitsLargeOrnament(placed.decor.bottles.original.ornaments,[{x:5,y:6}]),false);
+  assert.equal(applyDecorAction(placed.decor,'original',cost,{...tree,x:5,y:5}).ok,false);
+  for(const cell of ornamentCells(tree)) {
+    assert.equal(applyDecorAction(placed.decor,'original',90,{type:'place',id:'step',...cell}).ok,false);
+    const removed = success(placed.decor,'original',0,{type:'remove',...cell});
+    assert.deepEqual(removed.decor.bottles.original.ornaments,[]);
+    assert.equal(removed.balance,0);
+  }
+  const other = success(placed.decor,'second',90,{type:'place',id:'step',x:7,y:7});
+  assert.deepEqual(normalizeDecor(JSON.parse(JSON.stringify(other.decor))),other.decor);
+  const restored = normalizeDecor({bottles:{original:{ornaments:[
+    {id:tree.id,x:7,y:7},{id:tree.id,x:6,y:6},{id:'step',x:7,y:7},{id:'leaf',x:5,y:6}
+  ]}}});
+  assert.deepEqual(restored.bottles.original.ornaments,[{id:tree.id,x:6,y:6},{id:'leaf',x:5,y:6}]);
 });

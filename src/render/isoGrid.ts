@@ -25,7 +25,7 @@ import { PairResonanceLayer } from '@/render/pairResonanceLayer';
 import type { ObservationKind } from '@/engine/observationJournal';
 import { BottleDecorLayer } from '@/render/bottleDecorLayer';
 import { captureSceneJpeg } from '@/render/sceneCamera';
-import type { BottleStyling, FacilitySkinStyle, FacilitySkinSlot } from '@/engine/bottleDecor';
+import { ornamentCovers, type OrnamentCell, type BottleStyling, type FacilitySkinStyle, type FacilitySkinSlot } from '@/engine/bottleDecor';
 import { eligiblePuddles, type ReflectionPuddle } from '@/engine/afterRain';
 import { AfterRainLayer } from '@/render/afterRainLayer';
 import { planMossSnail } from '@/engine/mossSnail';
@@ -143,6 +143,7 @@ export class IsoTerrariumGrid {
   private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
   private readonly editingGrid = new Graphics();
+  private readonly ornamentFootprint = new Graphics();
   private readonly tileArtNodes = new Map<Container, PlacedTile>();
   private facilityTextures?: Texture[];
   private layoutEditing = false;
@@ -227,7 +228,8 @@ export class IsoTerrariumGrid {
     this.editingGrid.eventMode = 'none';
     this.editingGrid.visible = false;
     this.boardContainer.addChild(this.editingGrid, this.synergyGraphic);
-    this.boardContainer.addChild(this.highlightGraphic);
+    this.ornamentFootprint.eventMode = 'none';
+    this.boardContainer.addChild(this.highlightGraphic,this.ornamentFootprint);
     this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.moonshadowRoutine, this.squirrel);
     this.boardContainer.addChild(this.bottleDecor.flyover);
     this.app.stage.addChild(this.stageContainer);
@@ -330,7 +332,7 @@ export class IsoTerrariumGrid {
     }
     const visible = style && {
       ...style,
-      ornaments: style.ornaments.filter(piece => !this.tiles.some(tile => tile.x === piece.x && tile.y === piece.y))
+      ornaments: style.ornaments.filter(piece => !this.tiles.some(tile => ornamentCovers(piece,tile)))
     };
     this.bottleDecor.set(visible, this.gridSize, (x, y) => this.gridToBoardLocal(x, y));
   }
@@ -338,6 +340,17 @@ export class IsoTerrariumGrid {
   public setQuietView(active: boolean): void {
     this.quietView = active;
     this.syncBubbleVisibility();
+  }
+
+  public setOrnamentFootprint(cells: readonly OrnamentCell[] = [], allowed = true): void {
+    const g = this.ornamentFootprint.clear();
+    for (const {x,y} of cells) {
+      if (x < 0 || y < 0 || x >= this.gridSize || y >= this.gridSize) continue;
+      const points = [[x-.48,y-.48],[x+.48,y-.48],[x+.48,y+.48],[x-.48,y+.48]]
+        .flatMap(([u,v]) => { const p = this.gridToBoardLocal(u,v); return [p.x,p.y]; });
+      const color = allowed ? 0x9ce6ae : 0xf59b82;
+      g.poly(points).fill({color,alpha:.22}).stroke({color,width:2,alpha:.96});
+    }
   }
 
   public setDecorating(enabled: boolean): void {
@@ -379,7 +392,7 @@ export class IsoTerrariumGrid {
     // Crop around the actual pose. This can extract outside the live viewport without moving the camera.
     const frame = new Rectangle(Math.floor(point.x - 98), Math.floor(point.y - 82), 196, 130);
     return captureSceneJpeg(this.app, this.app.stage, { frame, hide: [
-      this.bubblesContainer, this.synergyGraphic, this.highlightGraphic, this.editingGrid,
+      this.bubblesContainer, this.synergyGraphic, this.highlightGraphic, this.editingGrid, this.ornamentFootprint,
       this.residentBird.photoMarker
     ] });
   }
@@ -394,7 +407,7 @@ export class IsoTerrariumGrid {
     if (this.layoutEditing) for (const node of this.tileArtNodes.keys()) node.alpha = 1;
     try {
       return captureSceneJpeg(this.app, this.app.stage, { frame, hide: [
-        this.bubblesContainer, this.synergyGraphic, this.highlightGraphic, this.editingGrid
+        this.bubblesContainer, this.synergyGraphic, this.highlightGraphic, this.editingGrid, this.ornamentFootprint
       ] });
     } finally {
       this.syncTileOpacity();
