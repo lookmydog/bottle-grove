@@ -4,6 +4,17 @@ export const NEST_PATHS = {
   cloud: 'M 118 221 C 142 176, 176 170, 209 210',
   crown: 'M 118 221 C 180 155, 272 97, 352 142'
 } as const;
+// Shared endpoints keep each leg joined to the next waypoint.
+export const SEED_PATHS = {
+  direct: NEST_PATHS.lantern,
+  eave: 'M 118 221 C 165 164, 171 216, 119 228 Q 97 231, 72 240',
+  cloudApproach: NEST_PATHS.cloud,
+  cloudCross: 'M 209 210 C 229 181, 265 204, 298 207',
+  cloudTurn: 'M 209 210 C 240 177, 267 208, 209 210',
+  crownApproach: NEST_PATHS.crown,
+  crownDown: 'M 352 142 C 376 144, 363 176, 330 185 Q 309 193, 298 207',
+} as const;
+
 export const NEST_SCENE = `
 <svg class="bg-nest-scene" viewBox="0 0 400 366" aria-hidden="true">
  <defs>
@@ -108,6 +119,7 @@ export const NEST_SCENE = `
    <path d="M-4 2Q-13-12 6-22Q14-13 9-4Q5 3-4 2Z" fill="url(#cnLeaf)" stroke="#486b55" stroke-width="1.2"/>
    <path d="M-6 5L6-18M0-5L-5-12M1-8L8-10" fill="none" stroke="#d6dfac" stroke-width=".9" stroke-linecap="round"/>
  </g>
+ <g data-seed-motion-paths visibility="hidden" pointer-events="none"/>
  <path data-nest-route class="bg-nest-route" fill="none" stroke="#f9dda3" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3 5"/>
  <g class="bg-nest-site" data-site="eave"><circle cx="72" cy="240" r="11"/><text x="66" y="274">近處屋簷</text></g>
  <g class="bg-nest-site" data-site="lantern"><circle cx="298" cy="207" r="12"/><text x="312" y="260">對岸暖燈</text></g>
@@ -117,6 +129,11 @@ export const NEST_SCENE = `
  <svg data-nest-squirrel width="58" height="43" viewBox="180 0 180 132" overflow="hidden">
   <image href="/art/visitors/squirrel.webp" width="360" height="264"/>
  </svg>
+ <g data-nest-seed class="bg-nest-seed">
+  <circle r="11" fill="#ffdc86" opacity=".24"/>
+  <path d="M-5 3Q-7-4 1-4Q7-4 6 0Q3 6-5 3Z" fill="#ffe293" stroke="#6d4739" stroke-width="1.2"/>
+  <path d="M-3 2L3-2" stroke="#ae704a" stroke-width="1.1" stroke-linecap="round"/>
+ </g>
  <path d="M15 27V296Q15 325 36 341M385 27V296Q385 325 364 341" fill="none" stroke="#d5efed" stroke-width="2" opacity=".18" stroke-linecap="round"/>
  <path d="M22 35V96M378 43V67" fill="none" stroke="#f5f8f0" stroke-width="3" opacity=".12" stroke-linecap="round"/>
 </svg>`;

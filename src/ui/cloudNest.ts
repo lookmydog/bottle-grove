@@ -1,7 +1,8 @@
 import { canReadNestTale, NEST_DEFAULT, NEST_LANDINGS, NEST_PRESETS, NEST_TALES, nextNestWind,
   normalizeCloudNest, planCloudNest, rememberCloudLanding, type CloudNestSave, type NestChoice,
   type NestLanding, type NestTaleId, type NestWind } from '@/engine/cloudNest';
-import { NEST_PATHS, NEST_SCENE } from './cloudNestScene';
+import { planSeedDelivery, type SeedRoute } from '@/engine/cloudNestDelivery';
+import { NEST_PATHS, NEST_SCENE, SEED_PATHS } from './cloudNestScene';
 import './cloudNest.css';
 
 const TITLES={lantern:'對岸梳毛',eave:'近處探頭',cloud:'蹭雲休息',crown:'在高枝碰鈴'} as const;
@@ -30,6 +31,13 @@ export class CloudNestPanel {
   private arrived?:NestLanding;
   private phase:'idle'|'out'|'return'='idle';
   private observing=false;
+  private mode:'seed'|'daily'='seed';
+  private seedWind:NestWind='returning';
+  private seedLayout:CloudNestSave['layout']={...NEST_DEFAULT.layout};
+  private seedResult?:SeedRoute;
+  private seedNote='';
+  private get arrangement(){return this.mode==='seed'?this.seedLayout:this.state.layout;}
+  private get wind(){return this.mode==='seed'?this.seedWind:this.state.wind;}
   private raf?:number;
   private timer?:ReturnType<typeof setTimeout>;
   private priorFocus?:HTMLElement;
@@ -46,8 +54,12 @@ export class CloudNestPanel {
         <button type="button" data-nest-close aria-label="關閉雲巢瓶">關閉</button>
       </header>
       <section class="bg-nest-inner">
-        <p class="bg-nest-intro">布置風路，看燈帽小飛鼠今天選哪裡歇腳。</p>
-        <div class="bg-nest-stage">${NEST_SCENE}</div>
+        <div class="bg-nest-modes" role="group" aria-label="雲巢瓶玩法">
+          <button type="button" data-nest-mode="seed">送一顆種子</button>
+          <button type="button" data-nest-mode="daily">飛鼠日常</button>
+        </div>
+        <p class="bg-nest-intro" data-nest-intro></p>
+        <div class="bg-nest-stage">${NEST_SCENE}<span class="bg-nest-delivery-label" data-nest-delivery-label aria-hidden="true"></span></div>
         <div class="bg-nest-winds" role="group" aria-label="風向">
           <button type="button" data-wind="outbound">順風 →</button>
           <button type="button" data-wind="returning">← 回風</button>
@@ -76,13 +88,13 @@ export class CloudNestPanel {
             </div>
           </div>
         </details>
-        <section class="bg-nest-journal">
+        <section class="bg-nest-journal" data-nest-journal>
           <h3>飛鼠小札</h3>
           <div class="bg-nest-log" aria-label="已看見的日常">${NEST_LANDINGS.map(k=>`<span data-nest-seen="${k}"></span>`).join('')}</div>
           <div class="bg-nest-tales">${TALE_IDS.map(k=>`<button type="button" data-nest-story="${k}" hidden>閱讀《${NEST_TALES[k].title}》</button>`).join('')}</div>
           <section class="bg-nest-story" data-nest-tale hidden aria-label="飛鼠短篇"></section>
         </section>
-        <p class="bg-nest-foot">布置和看過的日常會留存，不扣 BE，也不改其他瓶景。靜候日常只在瓶內運作。</p>
+        <p class="bg-nest-foot" data-nest-foot></p>
       </section>`;
     this.stage=this.q('.bg-nest-stage');
     this.path=this.q('[data-nest-route]');
@@ -91,32 +103,40 @@ export class CloudNestPanel {
     this.tale=this.q('[data-nest-tale]');
     this.fly=this.q('[data-nest-fly]');
     this.watch=this.q('[data-nest-watch]');
+    d.querySelectorAll<HTMLButtonElement>('[data-nest-mode]').forEach(b=>b.addEventListener('click',()=>{
+      const mode=b.dataset.nestMode as 'seed'|'daily';
+      if(this.phase!=='idle'||this.mode===mode)return;
+      this.stopWatch();this.mode=mode;this.clearFlight();this.render();
+    }));
     this.setup=[...d.querySelectorAll<HTMLButtonElement>('[data-wind],[data-leaf],[data-bell],[data-pad],[data-nest-preset]')];
     this.setup.forEach(b=>b.addEventListener('click',()=>{
       if(this.phase!=='idle')return;
       const preset=b.dataset.nestPreset as keyof typeof NEST_PRESETS|undefined;
       if(preset){const p=NEST_PRESETS[preset];this.configure(p.wind,p.layout);return;}
-      const layout={...this.state.layout};
+      const layout={...this.arrangement};
       for(const slot of ['leaf','bell','pad'] as const) if(b.dataset[slot]) {
-        const next=normalizeCloudNest({wind:this.state.wind,layout:{...layout,[slot]:b.dataset[slot]},seen:this.state.seen})!;
+        const next=normalizeCloudNest({wind:this.wind,layout:{...layout,[slot]:b.dataset[slot]},seen:this.state.seen})!;
         this.configure(next.wind,next.layout);return;
       }
       if(b.dataset.wind)this.configure(b.dataset.wind as NestWind,layout);
     }));
     for(const [slot,next] of [
-      ['leaf',()=>({leaf:this.state.layout.leaf==='eave'?'gap':'eave'})],
-      ['bell',()=>({bell:this.state.layout.bell==='valley'?'crown':'valley'})],
-      ['pad',()=>({pad:this.state.layout.pad==='shore'?'cloud':'shore'})],
+      ['leaf',()=>({leaf:this.arrangement.leaf==='eave'?'gap':'eave'})],
+      ['bell',()=>({bell:this.arrangement.bell==='valley'?'crown':'valley'})],
+      ['pad',()=>({pad:this.arrangement.pad==='shore'?'cloud':'shore'})],
     ] as const) this.q(`[data-nest-${slot}]`).addEventListener('click',()=>{
       if(this.phase!=='idle')return;
-      this.configure(this.state.wind,normalizeCloudNest({layout:{...this.state.layout,...next()}})!.layout);
+      this.configure(this.wind,normalizeCloudNest({layout:{...this.arrangement,...next()}})!.layout);
     });
     TALE_IDS.forEach(id=>this.q(`[data-nest-story="${id}"]`).addEventListener('click',()=>{
       if(this.phase!=='idle'||!canReadNestTale(this.state.seen,id))return;
       this.stopWatch();
       this.chapter=id;this.step=0;this.showTale();
     }));
-    this.fly.addEventListener('click',()=>{this.stopWatch();if(this.arrived)this.returnFlight(true);else this.beginFlight();});
+    this.fly.addEventListener('click',()=>{
+      if(this.mode==='seed'){this.beginSeedDelivery();return;}
+      this.stopWatch();if(this.arrived)this.returnFlight(true);else this.beginFlight();
+    });
     this.watch.addEventListener('click',()=>{
       if(this.observing){this.stopWatch();return;}
       if(this.phase!=='idle')return;
@@ -137,8 +157,7 @@ export class CloudNestPanel {
     if(this.d.open)return;
     this.state=this.hooks.read()??{wind:NEST_DEFAULT.wind,layout:NEST_DEFAULT.layout,seen:[]};
     this.priorFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
-    this.arrived=undefined;this.tale.hidden=true;this.chapter=undefined;
-    this.position(ORIGIN.x,ORIGIN.y,1);
+    this.clearFlight();
     this.render();
     this.d.showModal();
     this.d.scrollTop=0;
@@ -146,20 +165,42 @@ export class CloudNestPanel {
 
   private configure(wind:NestWind,layout:CloudNestSave['layout']):void {
     this.stopWatch();
-    this.state={...this.state,wind,layout};
-    this.hooks.save(this.state);
-    this.arrived=undefined;this.tale.hidden=true;this.chapter=undefined;
+    if(this.mode==='seed'){
+      this.seedWind=wind;this.seedLayout=layout;
+    }else{
+      this.state={...this.state,wind,layout};
+      this.hooks.save(this.state);
+    }
+    this.clearFlight();this.render();
+  }
+  private clearFlight():void {
+    this.arrived=undefined;this.seedResult=undefined;this.seedNote='';
+    this.stage.dataset.seedOutcome='';
+    this.q('[data-nest-delivery-label]').textContent='';
+    this.tale.hidden=true;this.chapter=undefined;
     this.position(ORIGIN.x,ORIGIN.y,1);
-    this.render();
   }
   private position(x:number,y:number,pose:0|1|2|3):void {
     this.squirrel.setAttribute('x',String(x-28));
     this.squirrel.setAttribute('y',String(y-33));
     this.squirrel.setAttribute('viewBox',SPRITE[pose]);
+    const delivered=this.seedResult?.delivered;
+    this.q('[data-nest-seed]').setAttribute('transform',delivered?'translate(298 217)':`translate(${x+10} ${y-12})`);
   }
 
   private render():void {
-    const {wind,layout,seen}=this.state;
+    const wind=this.wind,layout=this.arrangement,{seen}=this.state;
+    const delivery=this.mode==='seed';
+    this.d.dataset.nestMode=this.mode;
+    for(const b of this.d.querySelectorAll<HTMLButtonElement>('[data-nest-mode]')){
+      b.setAttribute('aria-pressed',String(b.dataset.nestMode===this.mode));
+      b.disabled=this.phase!=='idle';
+    }
+    this.q('[data-nest-intro]').textContent=delivery?'把種子送到對岸暖燈旁。試飛看看，再挪動擺設改路。':'布置風路，看燈帽小飛鼠今天選哪裡歇腳。';
+    this.q<HTMLElement>('[data-nest-journal]').hidden=delivery;
+    this.watch.hidden=delivery;
+    this.q<HTMLElement>('.bg-nest-presets').hidden=delivery;
+    this.q('[data-nest-foot]').textContent=delivery?'試飛不扣 BE，也不會改動「飛鼠日常」的布置。':'布置和看過的日常會留存，不扣 BE，也不改其他瓶景。靜候日常只在瓶內運作。';
     const planned=planCloudNest(wind,layout);
     this.stage.dataset.nestWind=wind;
     this.stage.dataset.leafSocket=layout.leaf;
@@ -168,7 +209,8 @@ export class CloudNestPanel {
       const [x,y]=POS[layout[slot]];
       this.q(`[data-nest-${slot}]`).setAttribute('transform',`translate(${x} ${y})`);
     }
-    this.path.setAttribute('d',NEST_PATHS[planned.landing]);
+    if(!delivery)this.path.setAttribute('d',NEST_PATHS[planned.landing]);
+    else if(this.phase==='idle')this.path.setAttribute('d',this.seedResult?.legs.map(k=>SEED_PATHS[k]).join(' ')??'');
     this.path.classList.toggle('bg-nest-route-active',this.phase!=='idle');
     for(const b of this.setup) {
       const slot=(['wind','leaf','bell','pad'] as const).find(key=>b.dataset[key]);
@@ -186,11 +228,13 @@ export class CloudNestPanel {
       b.hidden=!canReadNestTale(seen,id);
       b.disabled=this.phase!=='idle';
     }
-    this.status.textContent=this.phase==='return'?'飛鼠沿原路回到老枝上。':this.phase==='out'?'飛鼠出發了…':
+    this.status.textContent=delivery?(this.seedNote||this.seedResult?.note||
+      (wind==='returning'?'回風頂著雲縫，試試先找地方落腳。':wind==='rising'?'氣流往高枝爬，看看風鈴放在哪裡比較能借到風。':'順風往暖燈吹。看看雲縫是否暢通。')):this.phase==='return'?'飛鼠沿原路回到老枝上。':this.phase==='out'?'飛鼠出發了…':
       this.arrived?`看見了：${SITES[this.arrived]}・${TITLES[this.arrived]}。`:planned.note;
     this.status.dataset.nestLanding=this.arrived??'';
     this.fly.disabled=this.phase!=='idle'||this.observing;
-    this.fly.textContent=this.phase==='out'?'滑翔中…':this.arrived?'再飛一次':'讓飛鼠出發';
+    this.fly.textContent=this.phase==='out'?'滑翔中…':delivery?
+      (this.seedResult?'再試飛一次':'帶種子試飛'):this.arrived?'再飛一次':'讓飛鼠出發';
     this.watch.setAttribute('aria-pressed',String(this.observing));
     this.watch.textContent=this.observing?'停止靜候':'靜候日常';
     this.watch.disabled=this.phase!=='idle'&&!this.observing;
@@ -205,6 +249,7 @@ export class CloudNestPanel {
     this.stopWatch();
     if(this.raf!==undefined)cancelAnimationFrame(this.raf);
     this.raf=undefined;this.phase='idle';
+    this.q('[data-seed-motion-paths]').replaceChildren();
     if(this.priorFocus?.isConnected)this.priorFocus.focus();
   }
 
@@ -225,6 +270,53 @@ export class CloudNestPanel {
       this.timer=undefined;
       if(this.observing&&this.d.open&&!document.hidden)action();
     },ms);
+  }
+  private beginSeedDelivery():void {
+    if(!this.d.open||this.phase!=='idle')return;
+    const route=planSeedDelivery(this.seedWind,this.seedLayout);
+    this.clearFlight();this.phase='out';this.seedNote='飛鼠帶著種子出發了。';
+    this.stage.dataset.seedOutcome='flying';
+    this.path.setAttribute('d',route.legs.map(k=>SEED_PATHS[k]).join(' '));
+    this.render();
+    if(this.stage.getBoundingClientRect().top<this.q('.bg-nest-top').getBoundingClientRect().bottom)
+      this.d.scrollTop=0;
+    // Separate SVG paths allow visible landing pauses before taking off on the next leg.
+    const group=this.q('[data-seed-motion-paths]');
+    group.replaceChildren();
+    const pieces=route.legs.map(key=>{
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d',SEED_PATHS[key]);
+      group.append(path);
+      const distance=path.getTotalLength();
+      return {path,distance,flight:Math.max(860,Math.round(distance*11))};
+    });
+    const dwell=620;
+    const duration=pieces.reduce((total,p)=>total+p.flight,0)+dwell*(pieces.length-1);
+    this.animate(duration,t=>{
+      let ms=t*duration;
+      for(const [i,{path,distance,flight}] of pieces.entries()){
+        const last=i===pieces.length-1;
+        if(ms<=flight+(last?0:dwell)||last){
+          const p=path.getPointAtLength(distance*Math.min(1,ms/flight));
+          const landing=ms>=flight;
+          if(landing&&!last&&this.seedNote==='飛鼠帶著種子出發了。'){
+            this.seedNote=route.legs[0]==='cloudApproach'?'飛鼠落在棉雲墊，準備飛第二段。':'飛鼠抵達高枝，準備從高處滑向暖燈。';
+            this.status.textContent=this.seedNote;
+          }
+          this.position(p.x,p.y,landing?1:0);break;
+        }
+        ms-=flight+dwell;
+      }
+    },()=>{
+      this.phase='idle';this.arrived=route.end;this.seedNote='';this.seedResult=route;
+      this.stage.dataset.seedOutcome=route.delivered?'delivered':'stopped';
+      this.q('[data-nest-delivery-label]').textContent=route.delivered?'種子送到了':`停在${SITES[route.end]}`;
+      const {path,distance}=pieces[pieces.length-1];
+      const p=path.getPointAtLength(distance);
+      this.position(p.x,p.y,1);
+      group.replaceChildren();
+      this.render();
+    });
   }
   private beginFlight():void {
     if(!this.d.open||this.phase!=='idle')return;
