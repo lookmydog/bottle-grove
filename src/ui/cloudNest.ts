@@ -1,7 +1,8 @@
 import { brushCloudPainting,CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,CLOUD_SHAPES,
-  cloudClamp,cloudHit,editCloudPosition,newCloudPainting,NEST_DEFAULT,
-  type CloudNestSave,type CloudPainting,type CloudPoint } from '@/engine/cloudNest';
+  cloudClamp,cloudHit,cloudShower,cloudRainSurface,editCloudPosition,newCloudPainting,NEST_DEFAULT,
+  type CloudNestSave,type CloudPainting,type CloudPoint,type CloudShower } from '@/engine/cloudNest';
 import { NEST_SCENE } from './cloudNestScene';
+import { CloudDrizzle,CloudRainSound } from './cloudRain';
 import { CloudPainter } from './cloudCanvas';
 import './cloudNest.css';
 
@@ -21,6 +22,13 @@ export class CloudNestPanel {
   private mode:Mode='drag';
   private beforePhoto=false;
   private frame?:number;
+  private rainFrame?:number;
+  private shower?:CloudShower;
+  private readonly rainCanvas:HTMLCanvasElement;
+  private readonly rain:CloudDrizzle;
+  private readonly audio=new CloudRainSound();
+  private rainSound=false;
+  private readonly reduced=matchMedia('(prefers-reduced-motion: reduce)');
   private priorFocus?:HTMLElement;
   private guide?:CloudPoint;
   private focusCloud=0;
@@ -39,10 +47,15 @@ export class CloudNestPanel {
           <button type="button" data-paint-mode="brush">撥霧</button>
         </div>
         <div class="cloud-paint-stage">${NEST_SCENE}
+          <canvas data-cloud-drizzle aria-hidden="true"></canvas>
           <canvas tabindex="0" aria-label="雲巢瓶畫布" aria-describedby="cloud-paint-help cloud-paint-keyboard"></canvas>
         </div>
         <p id="cloud-paint-help" data-paint-help></p>
         <p id="cloud-paint-keyboard" class="cloud-paint-sr">鍵盤：方向鍵移動，Enter 換一片雲；撥霧模式用方向鍵移動筆刷，空白鍵落筆。</p>
+        <div class="cloud-paint-weather">
+          <span data-cloud-weather aria-live="polite"></span>
+          <button type="button" data-rain-sound aria-pressed="false">雨聲：關</button>
+        </div>
         <div class="cloud-paint-actions">
           <button type="button" data-paint-undo>復原</button>
           <button type="button" data-paint-reset>重置</button>
@@ -52,7 +65,8 @@ export class CloudNestPanel {
       </div>`;
     this.scene=this.q('.bg-nest-scene');
     this.scene.querySelectorAll('.bg-nest-cloud,.bg-nest-windlines,.bg-nest-updraft,.bg-nest-island,.bg-nest-sockets,.bg-nest-site,.bg-nest-softcloud,[data-nest-pad],[data-nest-bell],[data-nest-leaf],[data-nest-route],[data-nest-squirrel],[data-nest-seed],[data-seed-motion-paths]').forEach(el=>el.remove());
-    this.canvas=this.q('canvas');
+    this.canvas=this.q('canvas[tabindex]');
+    this.rainCanvas=this.q('[data-cloud-drizzle]');this.rain=new CloudDrizzle(this.rainCanvas);
     this.painter=new CloudPainter(this.canvas);
     this.canvas.addEventListener('pointerdown',e=>this.start(e));
     this.canvas.addEventListener('pointermove',e=>this.move(e));
@@ -73,6 +87,9 @@ export class CloudNestPanel {
       if(JSON.stringify(this.painting)===JSON.stringify(initial))return;
       this.remember(clone(this.painting));this.painting=initial;this.guide=undefined;this.save('已回到最初的月夜，可以復原。');
     });
+    this.q('[data-rain-sound]').addEventListener('click',()=>void this.toggleRainSound());
+    this.reduced.addEventListener('change',()=>{if(d.open)this.syncRain();});
+    document.addEventListener('visibilitychange',()=>{if(d.open)this.syncRain();});
     this.q('[data-paint-photo]').addEventListener('click',()=>void this.photo());
     this.q('[data-nest-close]').addEventListener('click',()=>d.close());
     d.addEventListener('close',()=>{
@@ -80,6 +97,7 @@ export class CloudNestPanel {
       this.cancel();
       if(this.frame!==undefined)cancelAnimationFrame(this.frame);
       this.frame=undefined;
+      this.stopRainFrame();this.audio.stop();this.rainSound=false;this.soundLabel();
       if(this.priorFocus?.isConnected)this.priorFocus.focus();
     });
     root.append(d);
@@ -91,8 +109,7 @@ export class CloudNestPanel {
     this.history=[];this.mode='drag';this.guide=undefined;
     this.note('你捏過的雲會留在這個存檔，不扣 BE。');
     this.priorFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
-    this.refresh();this.draw();
-    this.d.showModal();this.d.scrollTop=0;
+    this.refresh();this.d.showModal();this.d.scrollTop=0;this.draw();
   }
   private point(e:PointerEvent):CloudPoint{
     const r=this.canvas.getBoundingClientRect();
@@ -172,7 +189,60 @@ export class CloudNestPanel {
     this.q('[data-paint-help]').textContent=this.mode==='drag'?'拖中央搬動雲，拖邊緣拉長雲。':'用指尖在雲上掃開一道縫，月光會穿過較薄的地方。';
     this.q<HTMLButtonElement>('[data-paint-undo]').disabled=!this.history.length;
   }
-  private draw():void{this.painter.draw(this.painting,this.guide);}
+  private draw():void{
+    this.shower=cloudShower(this.painting);
+    this.painter.draw(this.painting,this.guide,this.shower);
+    this.syncRain();
+  }
+  private syncRain():void{
+    const active=this.d.open&&!document.hidden?this.shower:undefined;
+    let roof=0,leaves=0;
+    if(active)for(let i=0;i<13;i++){
+      const impact=cloudRainSurface(active.x+(i/12-.5)*active.width,active.y);
+      if(impact.type==='roof')roof++;
+      if(impact.type==='leaves')leaves++;
+    }
+    const scene=this.q<HTMLElement>('.cloud-paint-stage');
+    scene.dataset.cloudRain=active?(roof>=3?'roof':leaves>=3?'leaves':'falling'):'dry';
+    const status=this.q('[data-cloud-weather]');
+    const message=active?(roof>=3?'雨滴打在屋簷上。':leaves>=3?'樹葉尖掛著水珠。':'重疊的雲正下著小雨。'):'把兩片雲拖到一起，就會下一陣小雨。';
+    if(status.textContent!==message)status.textContent=message;
+    this.audio.update(active,roof/13);
+    if(!active||this.reduced.matches){
+      this.stopRainFrame();this.rain.draw(active,370);return;
+    }
+    if(this.rainFrame===undefined){
+      this.rain.draw(active,performance.now());
+      this.rainFrame=requestAnimationFrame(this.tickRain);
+    }
+  }
+  private readonly tickRain=(ms:number):void=>{
+    this.rainFrame=undefined;
+    if(!this.d.open||document.hidden||!this.shower||this.reduced.matches)return;
+    this.rain.draw(this.shower,ms);
+    this.rainFrame=requestAnimationFrame(this.tickRain);
+  };
+  private stopRainFrame():void{
+    if(this.rainFrame!==undefined)cancelAnimationFrame(this.rainFrame);
+    this.rainFrame=undefined;
+  }
+  private soundLabel():void{
+    const b=this.q<HTMLButtonElement>('[data-rain-sound]');
+    b.textContent=this.rainSound?'雨聲：開':'雨聲：關';
+    b.setAttribute('aria-pressed',String(this.rainSound));
+  }
+  private async toggleRainSound():Promise<void>{
+    const b=this.q<HTMLButtonElement>('[data-rain-sound]');
+    b.disabled=true;
+    if(this.rainSound){
+      this.rainSound=false;this.audio.stop();
+    }else{
+      const ok=await this.audio.enable();
+      this.rainSound=this.d.open&&ok;
+      if(!this.rainSound){this.audio.stop();if(this.d.open)this.note('這個瀏覽器目前無法播放雨聲。');}
+    }
+    this.soundLabel();b.disabled=false;this.syncRain();
+  }
   private queue():void{
     if(this.frame!==undefined)return;
     this.frame=requestAnimationFrame(()=>{this.frame=undefined;this.draw();});
@@ -190,7 +260,9 @@ export class CloudNestPanel {
       const shot=document.createElement('canvas');shot.width=W*2;shot.height=H*2;
       const ctx=shot.getContext('2d')!;
       this.guide=undefined;this.draw();
-      ctx.drawImage(img,0,0,shot.width,shot.height);ctx.drawImage(this.canvas,0,0);
+      ctx.drawImage(img,0,0,shot.width,shot.height);
+      if(this.shower)ctx.drawImage(this.rainCanvas,0,0);
+      ctx.drawImage(this.canvas,0,0);
       const blob=await new Promise<Blob|null>(resolve=>shot.toBlob(resolve,'image/png'));
       if(!blob)throw Error('Cloud photo failed');
       const photoUrl=URL.createObjectURL(blob);

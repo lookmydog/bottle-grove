@@ -113,3 +113,9 @@
 #cloud-paint-help,.cloud-paint-note{margin:7px 0;color:#c1d1ce;line-height:1.45;font-size:12px;}
 .cloud-paint-note{margin-bottom:0;}
 .cloud-paint-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+
+.cloud-paint-stage [data-cloud-drizzle]{pointer-events:none;cursor:default;}
+.cloud-paint-weather{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px;}
+.cloud-paint-weather [data-cloud-weather]{font-size:12px;color:#c7deea;line-height:1.4;}
+.cloud-paint .cloud-paint-weather button{flex-shrink:0;font-size:12px;white-space:nowrap;}
+.cloud-paint-stage[data-cloud-rain=dry] [data-cloud-drizzle]{visibility:hidden;}

@@ -1,5 +1,5 @@
 import { CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,CLOUD_SHAPES,CLOUD_BRUSH_RADIUS,
-  type CloudPainting, type CloudPoint } from '@/engine/cloudNest';
+  type CloudPainting, type CloudPoint, type CloudShower } from '@/engine/cloudNest';
 
 function layer():CanvasRenderingContext2D{
   const canvas=document.createElement('canvas');
@@ -45,7 +45,7 @@ export class CloudPainter {
 
   constructor(private readonly canvas:HTMLCanvasElement){canvas.width=W*2;canvas.height=H*2;}
 
-  draw(painting:CloudPainting,brush?:CloudPoint):void{
+  draw(painting:CloudPainting,brush?:CloudPoint,shower?:CloudShower):void{
     const fog=this.fog,patch=this.patch;
     fog.clearRect(0,0,W,H);
     painting.forEach((c,i)=>{
@@ -61,6 +61,17 @@ export class CloudPainter {
       patch.globalCompositeOperation='source-over';
       fog.drawImage(patch.canvas,0,0);
     });
+    if(shower){
+      const {x,y,width,strength}=shower;
+      const radius=Math.max(30,width*.72),cy=y-12;
+      const tint=fog.createRadialGradient(x,cy,3,x,cy,radius);
+      tint.addColorStop(0,`rgba(32,42,73,${.48+strength*.2})`);
+      tint.addColorStop(.66,`rgba(40,51,84,${.27+strength*.16})`);
+      tint.addColorStop(1,'#202a4900');
+      fog.globalCompositeOperation='source-atop';
+      fog.fillStyle=tint;fog.fillRect(x-radius,cy-radius,radius*2,radius*2);
+      fog.globalCompositeOperation='source-over';
+    }
     const ctx=this.canvas.getContext('2d')!;
     ctx.setTransform(2,0,0,2,0,0);
     ctx.clearRect(0,0,W,H);

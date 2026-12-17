@@ -163,3 +163,51 @@ export function brushCloudPainting(painting:CloudPainting,from:CloudPoint,to:Clo
   }
   return changed;
 }
+
+export interface CloudShower { x:number; y:number; width:number; strength:number }
+export type RainSurface='roof'|'leaves'|'moss'|'air';
+
+function cloudHasRainBody(c:PaintedCloud,shape:typeof CLOUD_SHAPES[number],x:number,y:number):boolean{
+  const dx=x-c.x,dy=y-c.y;
+  if((dx/(shape.rx*c.stretch*.91))**2+(dy/(shape.ry*.79))**2>1)return false;
+  return !c.cuts.some(cut=>Math.hypot(dx-cut.x*c.stretch,dy-cut.y)<CLOUD_BRUSH_RADIUS*.8);
+}
+/** An appreciable area of both clouds must overlap; grazes and swept-out gaps do not count. */
+export function cloudShower(painting:CloudPainting):CloudShower|undefined{
+  let shower:CloudShower|undefined;
+  let best=0;
+  for(let i=0;i<painting.length;i++)for(let j=i+1;j<painting.length;j++){
+    const a=painting[i],b=painting[j],sa=CLOUD_SHAPES[i],sb=CLOUD_SHAPES[j];
+    const left=Math.max(9,a.x-sa.rx*a.stretch*.91,b.x-sb.rx*b.stretch*.91);
+    const right=Math.min(391,a.x+sa.rx*a.stretch*.91,b.x+sb.rx*b.stretch*.91);
+    const top=Math.max(a.y-sa.ry*.79,b.y-sb.ry*.79);
+    const bottom=Math.min(a.y+sa.ry*.79,b.y+sb.ry*.79);
+    if(right-left<32||bottom-top<16)continue;
+    let total=0,sum=0,minX=400,maxX=0,base=0;
+    for(let x=Math.ceil(left/6)*6;x<=right;x+=6)for(let y=Math.ceil(top/6)*6;y<=bottom;y+=6){
+      if(!cloudHasRainBody(a,sa,x,y)||!cloudHasRainBody(b,sb,x,y))continue;
+      total++;sum+=x;minX=Math.min(minX,x);maxX=Math.max(maxX,x);base=Math.max(base,y);
+    }
+    if(total<19||total<=best)continue;
+    best=total;
+    shower={x:sum/total,y:base-4,width:cloudClamp(maxX-minX,36,92),strength:cloudClamp((total-15)/72,.24,1)};
+  }
+  return shower;
+}
+
+export function cloudRainSurface(x:number,startY:number):{y:number;type:RainSurface} {
+  if(x>=329&&x<=399){
+    const canopy=133+Math.abs(x-370)*.3;
+    if(startY<canopy-4)return {y:canopy,type:'leaves'};
+  }
+  if(x>=20&&x<=97){
+    const canopy=100+Math.abs(x-55)*.25;
+    if(startY<canopy-4)return {y:canopy,type:'leaves'};
+  }
+  if(x>=46&&x<=94){
+    const roof=209+Math.abs(x-70)*.8;
+    if(startY<roof-4)return {y:roof,type:'roof'};
+  }
+  const ground=x<=143?246:x>=263?232-(x-263)*.17:380;
+  return ground>startY+4?{y:ground,type:ground===380?'air':'moss'}:{y:380,type:'air'};
+}
