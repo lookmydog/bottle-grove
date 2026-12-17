@@ -14,3 +14,17 @@ test('all three workshop skins have three distinct transparent boardside assets'
     assert.ok(image.length < 28_000, `mobile sprite is too large: ${path}`);
   }
 });
+
+test('all 27 existing garden ornaments use distinct transparent sprites', async () => {
+  const { ORNAMENTS, ornamentSpan } = await import('../src/engine/bottleDecor.ts');
+  const { ornamentArtPath } = await import('../src/config/workshopArt.ts');
+  const paths = ORNAMENTS.map(({ id }) => ornamentArtPath(id));
+  assert.equal(new Set(paths).size, 27);
+  for (const path of paths) {
+    const image = await readFile(new URL(`../public${path}`, import.meta.url));
+    assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8X');
+    assert.ok(image[20] & 0x10, `alpha missing: ${path}`);
+    assert.ok(image.length < 30_000, `mobile sprite is too large: ${path}`);
+  }
+  assert.equal(ornamentSpan('christmas_grand_tree'), 2);
+});

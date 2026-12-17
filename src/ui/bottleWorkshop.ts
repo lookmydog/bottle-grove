@@ -1,4 +1,4 @@
-import { facilitySkinPath } from '@/config/workshopArt';
+import { facilitySkinPath, ornamentArtPath } from '@/config/workshopArt';
 import { birdPhotoTitles, type BirdPhotoActivity } from '@/engine/duskBirdResident';
 import { WATER_STYLES, WATER_DESIGN_COST, makeWaterDesign, planWaterDesign,
   type WaterDesignbook, type WaterDraft, type WaterStyle } from '@/engine/waterDesign';
@@ -66,6 +66,18 @@ function button(label: string, run: () => void, disabled = false): HTMLButtonEle
 }
 
 export class BottleWorkshop {
+  private paintedSwatch(fallback: string, src: string): HTMLElement {
+    const swatch = el('span', fallback, 'bg-workshop-swatch bg-workshop-skin-art');
+    swatch.setAttribute('aria-hidden', 'true');
+    const art = new Image();
+    art.alt = '';
+    art.width = art.height = 48;
+    art.decoding = 'async';
+    art.addEventListener('load', () => swatch.replaceChildren(art), { once: true });
+    art.src = src;
+    return swatch;
+  }
+
   private readonly dialog = el('dialog', undefined, 'bg-workshop');
   private readonly content = el('div');
   private readonly balance = el('span');
@@ -429,14 +441,7 @@ export class BottleWorkshop {
         ));
         b.dataset.facilitySkin = item.id;
         b.setAttribute('aria-label', item.label + '：' + label);
-        const swatch = el('span', item.icon, 'bg-workshop-swatch bg-workshop-skin-art');
-        swatch.setAttribute('aria-hidden', 'true');
-        const portrait = new Image();
-        portrait.alt = '';
-        portrait.width = portrait.height = 48;
-        portrait.decoding = 'async';
-        portrait.addEventListener('load', () => swatch.replaceChildren(portrait), { once: true });
-        portrait.src = facilitySkinPath(item.id, 3);
+        const swatch = this.paintedSwatch(item.icon, facilitySkinPath(item.id, 3));
         chip.append(swatch,
           el('strong', selected ? item.label + '（使用中）' : item.label), el('small', item.detail), b);
         list.append(chip);
@@ -461,7 +466,7 @@ export class BottleWorkshop {
           });
           b.dataset.ornament = item.id;
           b.setAttribute('aria-label', '放置' + item.label + '，' + money(item.cost));
-          chip.append(el('span', item.icon, 'bg-workshop-swatch'), el('strong', item.label));
+          chip.append(this.paintedSwatch(item.icon, ornamentArtPath(item.id)), el('strong', item.label));
           if (item.christmas) chip.append(el('small', item.span ? '2×2 · 4 格' : '1 格', 'bg-ornament-size'));
           chip.append(b);
           list.append(chip);

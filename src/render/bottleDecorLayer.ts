@@ -1,4 +1,5 @@
-import { Container, Graphics } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { ornamentArtPath } from '@/config/workshopArt';
 import { ANIMATED_STYLES, ornamentSpan, type BottleStyling } from '@/engine/bottleDecor';
 
 import { AnimatedBottleTrim } from './animatedBottleTrim';
@@ -19,7 +20,8 @@ export class BottleDecorLayer {
   readonly ornaments = new Container();
   private readonly baseArt = new Graphics();
   private readonly frameArt = new Graphics();
-  private readonly pieces = new Graphics();
+  private readonly ornamentArt = new Map<string, Texture>();
+  private readonly requestedOrnaments = new Map<string, Promise<void>>();
   private readonly animated = new AnimatedBottleTrim();
   readonly flyover = this.animated.flyover;
 
@@ -31,7 +33,6 @@ export class BottleDecorLayer {
     this.base.eventMode = this.frame.eventMode = this.ornaments.eventMode = 'none';
     this.base.addChild(this.baseArt, this.animated.base);
     this.frame.addChild(this.frameArt, this.animated.frame);
-    this.ornaments.addChild(this.pieces);
   }
 
   set(style: BottleStyling | undefined, size: number, project: Project): void {
@@ -40,7 +41,7 @@ export class BottleDecorLayer {
     this.fingerprint = current;
     this.baseArt.clear();
     this.frameArt.clear();
-    this.pieces.clear();
+    this.paintOrnaments(style, project);
     const diamond = (pad: number) => {
       const low = -0.5 - pad, high = size - 0.5 + pad;
       return [project(low, low), project(high, low), project(high, high), project(low, high)];
@@ -57,11 +58,49 @@ export class BottleDecorLayer {
     if (style.frame === 'mist' || style.frame === 'moon' || style.frame === 'amber' || style.frame === 'ivy' || style.frame === 'prism') {
       this.drawFrame(style.frame, diamond(0));
     }
-    const pieces = [...style.ornaments].sort((a,b) => a.x+a.y+ornamentSpan(a.id) - b.x-b.y-ornamentSpan(b.id));
+    const loads = [...new Set(style.ornaments.map(({ id }) => id))].map(id => this.loadOrnament(id));
+    if (loads.some(Boolean)) void Promise.all(loads).then(() => {
+      if (this.fingerprint === current && !this.ornaments.destroyed) this.paintOrnaments(style, project);
+    });
+  }
+
+  private loadOrnament(id: string): Promise<void> | undefined {
+    if (this.ornamentArt.has(id)) return;
+    let load = this.requestedOrnaments.get(id);
+    if (!load) {
+      load = Assets.load<Texture>(ornamentArtPath(id)).then(texture => {
+        this.ornamentArt.set(id, texture);
+      }).catch(() => { /* Keep the drawn fallback when unavailable. */ });
+      this.requestedOrnaments.set(id, load);
+    }
+    return load;
+  }
+
+  private paintOrnaments(style: BottleStyling | undefined, project: Project): void {
+    for (const piece of this.ornaments.removeChildren()) piece.destroy({ children: true });
+    const pieces = [...(style?.ornaments ?? [])]
+      .sort((a, b) => a.x + a.y + ornamentSpan(a.id) - b.x - b.y - ornamentSpan(b.id));
     for (const { id, x, y } of pieces) {
-      const offset = (ornamentSpan(id)-1)/2;
-      const {x:px,y:py} = project(x+offset,y+offset);
-      if (!drawChristmasOrnament(this.pieces,id,px,py)) this.drawPiece(id,{x:px,y:py});
+      const span = ornamentSpan(id);
+      const offset = (span - 1) / 2;
+      const point = project(x + offset, y + offset);
+      const texture = this.ornamentArt.get(id);
+      if (!texture) {
+        const fallback = new Graphics();
+        if (!drawChristmasOrnament(fallback, id, point.x, point.y)) this.drawPiece(fallback, id, point);
+        this.ornaments.addChild(fallback);
+        continue;
+      }
+      const art = new Sprite(texture);
+      const big = span === 2;
+      const festive = id.startsWith('christmas_');
+      const low = id === 'step' || id === 'leaf';
+      const maxWidth = big ? 98 : festive ? 42 : low ? 27 : 32;
+      const maxHeight = big ? 107 : festive ? 36 : low ? 11 : 27;
+      art.scale.set(Math.min(maxWidth / texture.width, maxHeight / texture.height));
+      art.anchor.set(.5, 1);
+      art.position.set(point.x, point.y + (big ? 10 : 5));
+      this.ornaments.addChild(art);
     }
   }
 
@@ -210,8 +249,7 @@ export class BottleDecorLayer {
     }
   }
 
-  private drawPiece(id: string, { x, y }: Point): void {
-    const g = this.pieces;
+  private drawPiece(g: Graphics, id: string, { x, y }: Point): void {
     if (id === 'blue_hydrangea') {
       g.ellipse(x,y+4,13,5).fill({color:0x0f2523,alpha:.55});
       for (const [dx,dy] of [[-8,0],[5,1],[0,-3]]) {
