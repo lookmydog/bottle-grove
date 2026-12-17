@@ -1,5 +1,5 @@
 import { MemoryCardDefinition, TERRARIUM_CONFIG } from '@/config/terrariumConfig';
-import { buildEvaluationContext, checkCardConditions } from '@/engine/cardSystem';
+import { buildEvaluationContext, checkCardConditions, findCardHabitatAnchors } from '@/engine/cardSystem';
 import {
   aggregateCardAndAlbumModifiers,
   calculateBePerMinute,
@@ -21,13 +21,22 @@ export interface ActiveBubble {
 
 const MAX_ACTIVE_BUBBLES = 4;
 const BUBBLE_LIFETIME_MS = 45_000;
+const FENRIR = TERRARIUM_CONFIG.cards.find(card => card.id === 'fenrir')!;
+
+function needsFenrirVisit(save: GameSaveData): boolean {
+  const state = save.cards[FENRIR.id];
+  if (!state?.unlocked) return true;
+  if (state.stars >= 3) return false;
+  const remaining = FENRIR.starBonuses[3].requiredShards + (state.stars === 1 ? FENRIR.starBonuses[2].requiredShards : 0);
+  return state.shards < remaining;
+}
 
 export function pickEligibleVisitorCard(save: GameSaveData): MemoryCardDefinition {
   const ctx = buildEvaluationContext(save);
 
   const eligible = TERRARIUM_CONFIG.cards.filter((card) => {
     const { met } = checkCardConditions(card, ctx);
-    return met;
+    return met && card.id !== FENRIR.id;
   });
 
   const pool =
@@ -61,15 +70,21 @@ export function trySpawnBubble(
     (t) => !occupiedBubbleCoords.has(`${t.x},${t.y}`)
   );
 
-  const anchor =
+  const fenrirAnchor = needsFenrirVisit(save) &&
+    !alive.some(b => b.cardId === FENRIR.id) &&
+    checkCardConditions(FENRIR, buildEvaluationContext(save)).met
+    ? findCardHabitatAnchors(FENRIR, save.tiles).find(t => !occupiedBubbleCoords.has(`${t.x},${t.y}`))
+    : undefined;
+
+  const anchor = fenrirAnchor ?? (
     candidateTiles.length > 0
       ? candidateTiles[Math.floor(Math.random() * candidateTiles.length)]
       : {
           x: Math.floor(Math.random() * TERRARIUM_CONFIG.gridSize),
           y: Math.floor(Math.random() * TERRARIUM_CONFIG.gridSize)
-        };
+        });
 
-  const card = pickEligibleVisitorCard(save);
+  const card = fenrirAnchor ? FENRIR : pickEligibleVisitorCard(save);
   const modifiers = aggregateCardAndAlbumModifiers(save.cards);
   const envStats = calculateEnvironmentStats(save.tiles, modifiers);
   const bePerMinute = calculateBePerMinute(save.tiles, envStats, modifiers, extraFlatBePerMin);

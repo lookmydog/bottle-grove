@@ -76,6 +76,7 @@ export interface MemoryCardDefinition {
     requiredAmbience?: AmbienceMode[];
     requiredFacilityIds?: string[];
     minUnlockedCards?: number;
+    adjacentFacilities?: { anchor: string; neighbor: string };
   };
   starBonuses: Record<1 | 2 | 3, CardStarBonus>;
 }
@@ -220,7 +221,7 @@ export const TERRARIUM_CONFIG = {
         'aurora_dancer_spirit',
         'astral_bottle_oracle'
       ],
-      bonusCardIds: ['nine_tailed_fox'],
+      bonusCardIds: ['nine_tailed_fox', 'fenrir'],
       completionReward: {
         type: 'skin',
         rewardId: 'skin_starlight_frame',
@@ -639,6 +640,25 @@ export const TERRARIUM_CONFIG = {
         1: { stars: 1, requiredShards: 0, summary: '收藏白狐立繪《秋溪逐光》', modifiers: {} },
         2: { stars: 2, requiredShards: 2, summary: '向人形立繪再靠近一步', modifiers: {} },
         3: { stars: 3, requiredShards: 4, summary: '解鎖人形立繪《捧住一點秋光》', modifiers: {} }
+      }
+    },
+    {
+      id: 'fenrir', code: '#26', name: '芬里爾', albumId: 'album_starlight', rarity: 'R',
+      flavor: {
+        speaker: '芬里爾', portraitTag: '🐺❄️', accentColor: '#a4d8ee',
+        imageUrl: '/cards/fenrir.jpg',
+        quote: '「先別替我解開。等雪停了，我想試試自己來。」'
+      },
+      trigger: {
+        description: '星夜靜謐或極光夜空，讓泉眼與古木上下或左右相鄰，收下泉邊的芬里爾氣泡。',
+        requiredAmbience: ['night', 'aurora_night'],
+        adjacentFacilities: { anchor: 'spring', neighbor: 'ancient_tree' },
+        requiredClicksOrEvents: 1
+      },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '收藏雪白狼立繪《月下初見》', modifiers: {} },
+        2: { stars: 2, requiredShards: 1, summary: '銀絲鬆了一些，再去泉邊看看。', modifiers: {} },
+        3: { stars: 3, requiredShards: 2, summary: '解鎖人形立繪《銀絲鬆開之後》', modifiers: {} }
       }
     }
   ] satisfies MemoryCardDefinition[]

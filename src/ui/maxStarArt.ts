@@ -3,6 +3,11 @@ export type MaxStarArtState =
   | { status: 'ready'; title: string; imageUrl: string; alt: string };
 
 const MAX_STAR_ART: Readonly<Partial<Record<string, Omit<Extract<MaxStarArtState, { status: 'ready' }>, 'status'>>>> = {
+  fenrir: {
+    title: '銀絲鬆開之後',
+    imageUrl: '/art/max-star/fenrir-max.jpg',
+    alt: '芬里爾化為人形，側坐雪林的泉邊解開腕上的銀絲，回頭望來'
+  },
   nine_tailed_fox: {
     title: '捧住一點秋光',
     imageUrl: '/art/max-star/nine-tailed-fox-max.jpg',

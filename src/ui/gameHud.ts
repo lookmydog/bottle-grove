@@ -220,6 +220,22 @@ export class BottleGroveHud {
         maxStarArt: getMaxStarArt(fox.id, { unlocked: true, stars: 3 })
       });
     };
+    const fenrirPreview = this.rootEl.querySelector<HTMLButtonElement>('[data-fenrir-preview]')!;
+    fenrirPreview.hidden = !['localhost', '127.0.0.1', 'fenrir-memory-card-bottle-grove.holin-kewei.workers.dev'].includes(location.hostname)
+      || new URLSearchParams(location.search).get('fenrir-preview') !== '1';
+    fenrirPreview.onclick = () => {
+      if (fenrirPreview.hidden) return;
+      const card = TERRARIUM_CONFIG.cards.find(card => card.id === 'fenrir');
+      if (!card?.flavor) return;
+      this.showUnlockModal({
+        title: '🐺 芬里爾（#26）',
+        badge: '試看 · ★★★',
+        description: card.flavor.quote,
+        rewardText: '原卡《月下初見》 · 試看不增加收藏',
+        imageUrl: card.flavor.imageUrl,
+        maxStarArt: getMaxStarArt(card.id, { unlocked: true, stars: 3 })
+      });
+    };
     this.draftPanel = new BottleDraftPanel(this.rootEl, async draft => Boolean(await callbacks.onApplyBottleDraft(draft)));
     this.tracker = new DiscoveryTracker(this.rootEl, {
       draft: (from, goal) => { if (this.latestSave) this.draftPanel.open(this.latestSave, from, goal); },
@@ -470,6 +486,7 @@ export class BottleGroveHud {
               ${STORY_IDS.map(id=>'<button class="bg-card-story-action" type="button" data-story-demo="'+id+'">試讀｜'+cardChapter(id).title+'</button>').join('')}
             </section>
             <button type="button" class="bg-album-tab" data-fox-preview hidden>試看九尾狐（不改收藏）</button>
+            <button type="button" class="bg-album-tab" data-fenrir-preview hidden>試看芬里爾（不改收藏）</button>
             <div class="bg-card-list" data-ref="cardList"></div>
           </div>
           <section class="bg-postcard-album" data-ref="postcardsSection" aria-label="奇遇明信片" hidden></section>
