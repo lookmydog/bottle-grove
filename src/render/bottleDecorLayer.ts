@@ -1,5 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
-import type { BottleStyling } from '@/engine/bottleDecor';
+import { ANIMATED_STYLES, type BottleStyling } from '@/engine/bottleDecor';
+
+import { AnimatedBottleTrim } from './animatedBottleTrim';
 
 type Point = { x: number; y: number };
 type Project = (x: number, y: number) => Point;
@@ -16,12 +18,17 @@ export class BottleDecorLayer {
   private readonly baseArt = new Graphics();
   private readonly frameArt = new Graphics();
   private readonly pieces = new Graphics();
+  private readonly animated = new AnimatedBottleTrim();
+  readonly flyover = this.animated.flyover;
+
+  advance(dt: number, watching: boolean): void { this.animated.advance(dt,watching); }
+  replay(): void { this.animated.replay(); }
   private fingerprint = '';
 
   constructor() {
     this.base.eventMode = this.frame.eventMode = this.ornaments.eventMode = 'none';
-    this.base.addChild(this.baseArt);
-    this.frame.addChild(this.frameArt);
+    this.base.addChild(this.baseArt, this.animated.base);
+    this.frame.addChild(this.frameArt, this.animated.frame);
     this.ornaments.addChild(this.pieces);
   }
 
@@ -32,11 +39,15 @@ export class BottleDecorLayer {
     this.baseArt.clear();
     this.frameArt.clear();
     this.pieces.clear();
-    if (!style) return;
     const diamond = (pad: number) => {
       const low = -0.5 - pad, high = size - 0.5 + pad;
       return [project(low, low), project(high, low), project(high, high), project(low, high)];
     };
+    const theme = (slot: 'base' | 'frame') =>
+      style?.[slot] === ANIMATED_STYLES.christmas[slot] ? 'christmas' :
+      style?.[slot] === ANIMATED_STYLES.rgb[slot] ? 'rgb' : undefined;
+    this.animated.set(theme('base'), theme('frame'), diamond(.34), diamond(.12), diamond(.32));
+    if (!style) return;
     if (style.base === 'wood' || style.base === 'stone') this.drawBase(style.base === 'wood', diamond(0.23));
     if (style.base === 'porcelain' || style.base === 'rootwood') this.drawCraftedBase(style.base, diamond(0.29));
     if (style.base === 'gilt_basalt' || style.base === 'tidal_sandstone') this.drawMineralBase(style.base, diamond(0.32));

@@ -1,6 +1,13 @@
 export type DecorBottle = 'original' | 'second';
 type Slot = 'base' | 'frame';
-interface Item { id: string; label: string; cost: number }
+export type AnimatedStyle = 'christmas' | 'rgb';
+interface Item { id: string; label: string; cost: number; animation?: AnimatedStyle }
+export const ANIMATED_STYLES = {
+  christmas: { title: '耶誕雪夜', base: 'christmas_base', frame: 'christmas_frame',
+    detail: '松枝暖燈與細雪，雪橇會不時沿瓶景外緣飛過。' },
+  rgb: { title: '電競 RGB', base: 'rgb_base', frame: 'rgb_frame',
+    detail: '霧黑機身與光帶，青藍、紫紅慢慢流過瓶景外緣，不閃爍。' }
+} as const;
 interface Ornament extends Item { icon: string; seasonal?: true; crafted?: true }
 export interface SceneCard { id: string; bottle: DecorBottle; bottleName: string; takenAt: number; image: string }
 export const FACILITY_SKINS = [
@@ -22,13 +29,17 @@ export interface BottleDecor {
 export const BASES: readonly Item[] = [
   { id: 'none', label: '原始底座', cost: 0 }, { id: 'wood', label: '深色木座', cost: 1200 }, { id: 'stone', label: '青石底座', cost: 2000 },
   { id: 'porcelain', label: '青釉陶座', cost: 1800 }, { id: 'rootwood', label: '盤根木座', cost: 2600 },
-  { id: 'gilt_basalt', label: '金繕玄岩座', cost: 3600 }, { id: 'tidal_sandstone', label: '潮紋砂岩座', cost: 3100 }
+  { id: 'gilt_basalt', label: '金繕玄岩座', cost: 3600 }, { id: 'tidal_sandstone', label: '潮紋砂岩座', cost: 3100 },
+  { id: ANIMATED_STYLES.christmas.base, label: '耶誕雪夜底座', cost: 85000, animation: 'christmas' },
+  { id: ANIMATED_STYLES.rgb.base, label: '電競 RGB 底座', cost: 100000, animation: 'rgb' }
 ];
 export const FRAMES: readonly Item[] = [
   { id: 'none', label: '原始瓶框', cost: 0 }, { id: 'mist', label: '霧面瓶框', cost: 1600 }, { id: 'moon', label: '月紋瓶框', cost: 2800 },
   { id: 'amber', label: '琥珀瓶框', cost: 2400 },
   { id: 'ivy', label: '藤蔓瓶框', cost: 1900 }, { id: 'prism', label: '稜光瓶框', cost: 3400 },
-  { id: 'dew_rim', label: '凝露瓶框', cost: 3200 }, { id: 'maple_rim', label: '楓影瓶框', cost: 2900 }
+  { id: 'dew_rim', label: '凝露瓶框', cost: 3200 }, { id: 'maple_rim', label: '楓影瓶框', cost: 2900 },
+  { id: ANIMATED_STYLES.christmas.frame, label: '耶誕雪夜瓶框', cost: 125000, animation: 'christmas' },
+  { id: ANIMATED_STYLES.rgb.frame, label: '電競 RGB 瓶框', cost: 150000, animation: 'rgb' }
 ];
 export const ORNAMENTS: readonly Ornament[] = [
   { id: 'step', label: '踏石', cost: 90, icon: '🪨' },

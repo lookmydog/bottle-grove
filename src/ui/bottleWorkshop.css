@@ -79,3 +79,21 @@
 .bg-workshop-swatch[data-style="tidal_sandstone"] { background: linear-gradient(#e0bc8c 22%, #a77554 41%, #84cabc 54%, #cb9a70 66%, #936852); }
 .bg-workshop-swatch[data-style="dew_rim"] { background: radial-gradient(ellipse at 60% 35%, #f2fff5 6%, #89d9cf 19%, #326e72 50%, #214c4b 72%); }
 .bg-workshop-swatch[data-style="maple_rim"] { background: linear-gradient(35deg, #84462f, #d87548 37%, #f1ba72 55%, #b75b38 72%); }
+
+.bg-trim-demos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.bg-trim-demos section { min-width:0; background:#192f32; border:1px solid #3f6262; border-radius:12px; padding:10px; display:grid; grid-template-columns:auto 1fr; align-items:center; gap:7px; }
+.bg-trim-demos section[data-trim-theme=christmas] { background:#302b27; border-color:#79634b; }
+.bg-trim-demos p, .bg-trim-demos button { grid-column:1/-1; }
+.bg-trim-demos p { margin:0; font-size:12px; line-height:1.45; }
+.bg-trim-demos button { min-height:44px; }
+.bg-workshop-swatch:is([data-style=christmas_base],[data-style=christmas_frame]) {
+  border-color:#ecc791;
+  background:radial-gradient(circle at 22% 51%,#ffe1a2 1px,transparent 4px),
+    radial-gradient(circle at 54% 43%,#f2bc72 1px,transparent 4px),
+    radial-gradient(circle at 78% 55%,#fca695 1px,transparent 4px),linear-gradient(#35604b 58%,#7e3039 62%);
+}
+.bg-workshop-swatch:is([data-style=rgb_base],[data-style=rgb_frame]) {
+  border-color:#8998bc;
+  background:linear-gradient(180deg,#161c2b 0 37%,transparent 37% 63%,#161c2b 63%),
+    linear-gradient(90deg,#7a8fff,#53e4e1,#e38bdf,#8e91ff);
+}
