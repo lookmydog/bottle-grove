@@ -1,3 +1,4 @@
+import { drawCloudStars } from './cloudStars';
 import { CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,CLOUD_SHAPES,CLOUD_BRUSH_RADIUS,lightAtMoonBanks,moonRayIntensity,sampleMoonBeams,
   type CloudPainting, type CloudPoint, type CloudShower, type MoonBanks } from '@/engine/cloudNest';
 
@@ -75,7 +76,12 @@ export class CloudPainter {
     const ctx=this.canvas.getContext('2d')!;
     ctx.setTransform(2,0,0,2,0,0);
     ctx.clearRect(0,0,W,H);
-    const light=this.light(ctx);
+    const top=20;
+    const mask=fog.getImageData(0,top,W,186).data;
+    const alpha=(x:number,y:number)=>mask[((Math.round(y)-top)*W+Math.round(x))*4+3]/255;
+    const visible=drawCloudStars(ctx,alpha);
+    this.canvas.dataset.starsRevealed=String(visible);
+    const light=this.light(ctx,alpha);
     ctx.drawImage(fog.canvas,0,0);
     if(brush){
       ctx.beginPath();ctx.arc(brush.x,brush.y,CLOUD_BRUSH_RADIUS*.8,0,Math.PI*2);
@@ -85,9 +91,7 @@ export class CloudPainter {
     return light;
   }
 
-  private light(ctx:CanvasRenderingContext2D):MoonBanks {
-    const mask=this.fog.getImageData(0,84,W,121).data;
-    const alpha=(x:number,y:number)=>mask[((y-84)*W+Math.round(x))*4+3]/255;
+  private light(ctx:CanvasRenderingContext2D,alpha:(x:number,y:number)=>number):MoonBanks {
     const openings=sampleMoonBeams(alpha);
     // Shade continuously between sampled rays instead of painting separate strips.
     const data=this.lightPixels.data;

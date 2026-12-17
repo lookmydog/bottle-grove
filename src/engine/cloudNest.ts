@@ -244,3 +244,8 @@ export function moonLifeAt(banks:MoonBanks,previous:MoonLife):MoonLife {
   return {flowers:banks.flowers>=(previous.flowers?.18:.27),
     fireflies:banks.fireflies>=(previous.fireflies?.18:.24)};
 }
+
+/** A thin veil softens stars; thick clouds hide them altogether. */
+export function starlightThroughCloud(opacity:number):number {
+  return (1-cloudClamp(opacity/.82,0,1))**1.65;
+}

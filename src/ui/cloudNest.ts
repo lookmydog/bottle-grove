@@ -50,7 +50,7 @@ export class CloudNestPanel {
       <header class="bg-nest-top"><div><span class="bg-nest-kicker">瓶景造景</span><h2 id="cloud-nest-title">雲巢瓶</h2></div>
         <button type="button" data-nest-close aria-label="關閉雲巢瓶">關閉</button></header>
       <div class="bg-nest-inner">
-        <p class="cloud-paint-intro">把雲移開，看看月光會照到哪裡。</p>
+        <p class="cloud-paint-intro">把雲移開，看看月光和星星會從哪裡露出來。</p>
         <div class="cloud-paint-tools" role="group" aria-label="造景工具">
           <button type="button" data-paint-mode="drag">拖雲</button>
           <button type="button" data-paint-mode="brush">撥霧</button>
@@ -75,7 +75,7 @@ export class CloudNestPanel {
         <p class="cloud-paint-note" data-paint-note role="status" aria-live="polite">你捏過的雲會留在這個存檔，不扣 BE。</p>
       </div>`;
     this.scene=this.q('.bg-nest-scene');
-    this.scene.querySelectorAll('.bg-nest-cloud,.bg-nest-windlines,.bg-nest-updraft,.bg-nest-island,.bg-nest-sockets,.bg-nest-site,.bg-nest-softcloud,[data-nest-pad],[data-nest-bell],[data-nest-leaf],[data-nest-route],[data-nest-squirrel],[data-nest-seed],[data-seed-motion-paths]').forEach(el=>el.remove());
+    this.scene.querySelectorAll('.bg-nest-cloud,.bg-nest-legacy-stars,.bg-nest-windlines,.bg-nest-updraft,.bg-nest-island,.bg-nest-sockets,.bg-nest-site,.bg-nest-softcloud,[data-nest-pad],[data-nest-bell],[data-nest-leaf],[data-nest-route],[data-nest-squirrel],[data-nest-seed],[data-seed-motion-paths]').forEach(el=>el.remove());
     this.canvas=this.q('canvas[tabindex]');
     this.rainCanvas=this.q('[data-cloud-drizzle]');this.rain=new CloudDrizzle(this.rainCanvas);
     this.moonCanvas=this.q('[data-cloud-moon-life]');this.moonArt=new CloudMoonLifeArt(this.moonCanvas);
@@ -200,7 +200,7 @@ export class CloudNestPanel {
   private refresh():void{
     this.d.dataset.paintMode=this.mode;
     this.d.querySelectorAll<HTMLButtonElement>('[data-paint-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.paintMode===this.mode)));
-    this.q('[data-paint-help]').textContent=this.mode==='drag'?'拖中央搬動雲，拖邊緣拉長雲。':'用指尖在雲上掃開一道縫，月光會穿過較薄的地方。';
+    this.q('[data-paint-help]').textContent=this.mode==='drag'?'拖中央搬動雲，拖邊緣拉長雲。':'撥一小塊露出星群，沿著雲掃出長縫，就能看到星帶。';
     this.q<HTMLButtonElement>('[data-paint-undo]').disabled=!this.history.length;
   }
   private draw():void{

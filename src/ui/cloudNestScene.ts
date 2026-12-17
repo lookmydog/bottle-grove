@@ -79,7 +79,7 @@ export const NEST_SCENE = `
   <path d="M309 189V198" stroke="#fff1a9" stroke-width="2" stroke-linecap="round"/>
  </g>
  <path d="M0 342Q78 321 135 337T248 327T400 334V366H0Z" fill="url(#cnMist)"/>
- <g fill="#f4e6bd" opacity=".74"><circle cx="100" cy="90" r="1.3"/><circle cx="181" cy="74" r="1.4"/><circle cx="283" cy="75" r="1.4"/><circle cx="341" cy="82" r="1.2"/><circle cx="163" cy="118" r="1.2"/><circle cx="269" cy="110" r="1.1"/></g>
+ <g class="bg-nest-legacy-stars" fill="#f4e6bd" opacity=".74"><circle cx="100" cy="90" r="1.3"/><circle cx="181" cy="74" r="1.4"/><circle cx="283" cy="75" r="1.4"/><circle cx="341" cy="82" r="1.2"/><circle cx="163" cy="118" r="1.2"/><circle cx="269" cy="110" r="1.1"/></g>
  <g class="bg-nest-windlines" fill="none" stroke="#e7efdc" stroke-linecap="round" stroke-width="1.1" opacity=".58">
    <path d="M146 173Q177 160 207 162M222 162Q240 161 264 154M258 149L265 154 261 159"/>
    <path d="M149 193Q182 178 220 183M235 182Q251 182 269 173M262 171L271 173 267 179" opacity=".66"/>
