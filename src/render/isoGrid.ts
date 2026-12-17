@@ -251,7 +251,8 @@ export class IsoTerrariumGrid {
       this.mossSnail.advance(ticker.deltaMS);
       this.skyVisitor.advance(ticker.deltaMS);
       const gardenSighting = this.gardenVisitor.advance(ticker.deltaMS,
-        !document.hidden && !this.exhibitionTiles && !this.layoutEditing && !this.decorating && (this.isWatchingSecrets?.() ?? true));
+        !document.hidden && !this.exhibitionTiles && !this.layoutEditing && !this.decorating &&
+        (this.isWatchingSecrets?.() ?? true), point => this.canSeeGardenVisitor(point));
       if (gardenSighting) this.reportObservation(gardenSighting);
       if (this.squirrel.advance(ticker.deltaMS, !document.hidden && !this.exhibitionTiles && !this.layoutEditing &&
         !this.decorating && (this.isWatchingSecrets?.() ?? true), point => {
@@ -1046,6 +1047,20 @@ export class IsoTerrariumGrid {
     };
 
     this.app.ticker.add(onTick);
+  }
+
+  private canSeeGardenVisitor(point: {x:number;y:number}): boolean {
+    const { x, y } = this.gardenVisitor.toGlobal(point);
+    const { width, height } = this.app.screen;
+    // Require the center and its immediate surroundings, not one clipped wing at the edge.
+    if (x < 18 || x > width - 18 || y < 14 || y > height - 14) return false;
+    const canvas = this.app.canvas;
+    const box = canvas.getBoundingClientRect();
+    const px = box.left + x * box.width / width;
+    const py = box.top + y * box.height / height;
+    const pad = 10 * box.height / height;
+    // The real painted viewport excludes HUD bars, dialogs, and any covered part of the canvas.
+    return [-pad, 0, pad].every(dy => document.elementFromPoint(px, py + dy) === canvas);
   }
 
   public centerBoard(): void {

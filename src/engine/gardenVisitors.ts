@@ -5,7 +5,7 @@ export const GARDEN_VISITOR_NOTES = [
   {
     kind: 'glasswing_dragonfly', mode: 'day', weather: '晨光日間', title: '青翅蜻蜓', icon: '🪽', hiddenTitle: '兩口泉之間的青光',
     clue: '日光下，有一抹青光在兩座泉眼之間來回。',
-    hint: '把兩座泉眼上下左右相鄰，切到「晨光日間」。不用留空格。',
+    hint: '把兩座泉眼上下左右相鄰，切到「晨光日間」。不用留空格；泉眼在畫面邊緣時，可以拖回視野。',
     sighting: '青翅蜻蜓掠過兩座泉眼，在第二座泉面點出漣漪。',
     motif: 'M14 6v16m0-9C6 3 2 5 3 10q2 4 11 3c8-10 12-8 11-3q-2 4-11 3m0 2Q1 10 6 17q3 3 8-2 13-5 8 2-3 3-8-2'
   },
