@@ -2,6 +2,18 @@ import { hasMemoryBeat, MEMORY_CHAPTERS, type ExtraMemorySource } from '@/engine
 
 const ART_BASE = (import.meta.env.BASE_URL ?? '/') + 'art/';
 
+function memoryPlate(plate: string, index: number): string {
+  const wide = plate.startsWith('observations/');
+  const tidal = plate.startsWith('tidal-discoveries/');
+  const width = wide ? 640 : tidal || plate.startsWith('extra-memories/') ? 480 : 600;
+  const height = wide ? 380 : tidal ? 600 : width === 480 ? 640 : 800;
+  const frame = `第 ${index + 1} 幕`;
+  return `<figure data-memory-layout="${wide ? 'wide' : 'portrait'}">
+    <img data-memory-plate="${plate}" alt="${frame}插圖" decoding="async" loading="lazy" width="${width}" height="${height}">
+    <figcaption>${frame}</figcaption>
+  </figure>`;
+}
+
 export const EXTRA_MEMORY_CHAPTERS_MARKUP = MEMORY_CHAPTERS.map(chapter => `
   <article data-extra-memory-card="${chapter.id}" data-collected="false">
     <details class="bg-memory-chapter" data-memory-chapter>
@@ -11,8 +23,8 @@ export const EXTRA_MEMORY_CHAPTERS_MARKUP = MEMORY_CHAPTERS.map(chapter => `
       </ul>
       <div data-memory-story hidden>
         <p>${chapter.story}</p>
-        <div class="bg-memory-diptych">
-          ${chapter.scenes.map(([, , plate], index) => `<img data-memory-plate="${plate}" alt="第 ${index + 1} 幕插圖" decoding="async" loading="lazy" width="320" height="400">`).join('')}
+        <div class="bg-memory-diptych" data-pair-layout="${chapter.scenes.every(([, , plate]) => plate.startsWith('observations/')) ? 'panorama' : chapter.scenes.some(([, , plate]) => plate.startsWith('observations/')) ? 'mixed' : 'portraits'}">
+          ${chapter.scenes.map(([, , plate], index) => memoryPlate(plate, index)).join('')}
         </div>
       </div>
     </details>
