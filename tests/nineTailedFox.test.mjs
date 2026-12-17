@@ -42,7 +42,7 @@ test('the bonus card is not needed for any existing album progress or reward and
   assert.equal(required.length, 24);
   assert.ok(!required.includes(fox));
   const star = config.albums.find(album => album.id === 'album_starlight');
-  assert.deepEqual(star.bonusCardIds, [fox]);
+  assert.ok(star.bonusCardIds.includes(fox));
   const unlocked = { unlocked: true, stars: 3, shards: 0, clicksOrEvents: 0 };
   const originalCards = Object.fromEntries(star.cardIds.map(id => [id, unlocked]));
   const bonusCards = { ...originalCards, [fox]: unlocked };

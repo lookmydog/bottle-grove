@@ -70,6 +70,14 @@ export function buildEvaluationContext(save: GameSaveData): CardEvaluationContex
   };
 }
 
+export function findCardHabitatAnchors(card: MemoryCardDefinition, tiles: PlacedTile[]): PlacedTile[] {
+  const pair = card.trigger.adjacentFacilities;
+  if (!pair) return [];
+  const neighbors = new Set(tiles.filter(tile => tile.facilityId === pair.neighbor).map(tile => `${tile.x},${tile.y}`));
+  return tiles.filter(tile => tile.facilityId === pair.anchor &&
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => neighbors.has(`${tile.x + dx},${tile.y + dy}`)));
+}
+
 export function checkCardConditions(
   card: MemoryCardDefinition,
   ctx: CardEvaluationContext
@@ -109,6 +117,13 @@ export function checkCardConditions(
         unmetReasons.push(`場上需放置「${name}」`);
       }
     }
+  }
+
+  if (trigger.adjacentFacilities && findCardHabitatAnchors(card, ctx.tiles).length === 0) {
+    const { anchor, neighbor } = trigger.adjacentFacilities;
+    const facilities = TERRARIUM_CONFIG.facilities;
+    const title = (id: string) => facilities[id as keyof typeof facilities]?.levels[1].name ?? id;
+    unmetReasons.push(`讓「${title(anchor)}」與「${title(neighbor)}」上下或左右相鄰`);
   }
 
   if (typeof trigger.minUnlockedCards === 'number') {
