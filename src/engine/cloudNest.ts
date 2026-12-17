@@ -7,7 +7,7 @@ export type NestChoice = 'invite' | 'wait';
 export type BellSocket = 'valley' | 'crown';
 export type PadSocket = 'shore' | 'cloud';
 export interface NestLayout { leaf: LeafSocket; bell: BellSocket; pad: PadSocket }
-export interface CloudNestSave { wind: NestWind; layout: NestLayout; seen: readonly NestLanding[] }
+export interface CloudNestSave { wind: NestWind; layout: NestLayout; seen: readonly NestLanding[]; painting?:CloudPainting }
 export const NEST_PRESETS = {
   lantern: { title:'暖燈夜航', wind:'outbound', layout:{leaf:'eave',bell:'valley',pad:'shore'} },
   cloud: { title:'棉雲渡口', wind:'outbound', layout:{leaf:'eave',bell:'valley',pad:'cloud'} },
@@ -68,7 +68,9 @@ export function normalizeCloudNest(raw:unknown): CloudNestSave|undefined {
   const s=raw as Record<string,unknown>;
   const l=s.layout&&typeof s.layout==='object'&&!Array.isArray(s.layout)?s.layout as Record<string,unknown>:{};
   const seen=new Set(Array.isArray(s.seen)?s.seen.slice(0,32):[]);
+  const painting=normalizeCloudPainting(s.painting);
   return {
+    ...(painting?{painting}:{}),
     wind:clean(s.wind,NEST_WINDS,NEST_DEFAULT.wind),
     layout:{leaf:clean(l.leaf,['eave','gap'],'eave'),bell:clean(l.bell,['valley','crown'],'valley'),pad:clean(l.pad,['shore','cloud'],'shore')},
     seen:NEST_LANDINGS.filter(v=>seen.has(v))
@@ -93,4 +95,71 @@ export function canReadNestTale(seen:readonly NestLanding[],tale:NestTaleId='lan
 }
 export function nextNestWind(wind:NestWind):NestWind {
   return NEST_WINDS[(NEST_WINDS.indexOf(wind)+1)%NEST_WINDS.length];
+}
+
+export interface CloudPoint { x:number; y:number }
+export interface PaintedCloud extends CloudPoint { stretch:number; cuts:CloudPoint[] }
+export type CloudPainting = PaintedCloud[];
+export const CLOUD_CANVAS_WIDTH=400;
+export const CLOUD_CANVAS_HEIGHT=366;
+export const CLOUD_BRUSH_RADIUS=26;
+export const CLOUD_SHAPES=[
+  {x:223,y:101,rx:86,ry:31,tint:0},
+  {x:93,y:135,rx:61,ry:25,tint:1},
+  {x:304,y:193,rx:85,ry:32,tint:2},
+] as const;
+
+export const cloudClamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(max,x));
+export function newCloudPainting():CloudPainting {
+  return CLOUD_SHAPES.map(({x,y})=>({x,y,stretch:1,cuts:[]}));
+}
+function numericIn(value:unknown,min:number,max:number,fallback:number):number{
+  return typeof value==='number'&&Number.isFinite(value)?cloudClamp(value,min,max):fallback;
+}
+export function normalizeCloudPainting(raw:unknown):CloudPainting|undefined {
+  if(!Array.isArray(raw)||raw.length!==CLOUD_SHAPES.length)return;
+  return CLOUD_SHAPES.map((shape,i)=>{
+    const entry=raw[i] as Partial<PaintedCloud>|null;
+    return {
+      x:numericIn(entry?.x,8,392,shape.x),y:numericIn(entry?.y,37,276,shape.y),
+      stretch:numericIn(entry?.stretch,.55,1.9,1),
+      cuts:Array.isArray(entry?.cuts)?entry.cuts.slice(-160).flatMap(p=>{
+        if(typeof p?.x!=='number'||typeof p.y!=='number'||!Number.isFinite(p.x)||!Number.isFinite(p.y))return [];
+        return [{x:cloudClamp(p.x,-300,300),y:cloudClamp(p.y,-95,95)}];
+      }):[]
+    };
+  });
+}
+export function editCloudPosition(cloud:PaintedCloud,origin:PaintedCloud,delta:CloudPoint,edge:0|-1|1,rx:number):void{
+  if(!edge){
+    cloud.x=cloudClamp(origin.x+delta.x,8,392);
+    cloud.y=cloudClamp(origin.y+delta.y,37,276);
+  }else{
+    cloud.stretch=cloudClamp(origin.stretch+edge*delta.x/(rx*1.7),.55,1.9);
+    cloud.x=cloudClamp(origin.x+edge*rx*(cloud.stretch-origin.stretch)*.52,8,392);
+    cloud.y=cloudClamp(origin.y+delta.y*.26,37,276);
+  }
+}
+export function cloudHit(painting:CloudPainting,p:CloudPoint):{index:number;edge:0|-1|1}|undefined{
+  for(let i=painting.length-1;i>=0;i--){
+    const c=painting[i],shape=CLOUD_SHAPES[i],x=(p.x-c.x)/(shape.rx*c.stretch),y=(p.y-c.y)/shape.ry;
+    if(x*x+y*y>1.05)continue;
+    if(c.cuts.some(cut=>Math.hypot(p.x-c.x-cut.x*c.stretch,p.y-c.y-cut.y)<CLOUD_BRUSH_RADIUS*.64))continue;
+    return {index:i,edge:Math.abs(x)<.58?0:x<0?-1:1};
+  }
+}
+export function brushCloudPainting(painting:CloudPainting,from:CloudPoint,to:CloudPoint):boolean{
+  const dx=to.x-from.x,dy=to.y-from.y,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/11));
+  let changed=false;
+  for(let n=0;n<=steps;n++){
+    const x=from.x+dx*n/steps,y=from.y+dy*n/steps;
+    painting.forEach((c,i)=>{
+      const shape=CLOUD_SHAPES[i],localX=(x-c.x)/c.stretch,localY=y-c.y;
+      if((localX/(shape.rx+CLOUD_BRUSH_RADIUS))**2+(localY/(shape.ry+CLOUD_BRUSH_RADIUS))**2>1)return;
+      if(c.cuts.some(cut=>Math.hypot((localX-cut.x)*c.stretch,localY-cut.y)<10))return;
+      if(c.cuts.length>=160)c.cuts.shift();
+      c.cuts.push({x:localX,y:localY});changed=true;
+    });
+  }
+  return changed;
 }

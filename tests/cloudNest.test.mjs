@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {planCloudNest,rememberCloudLanding,canReadNestTale,NEST_TALE,NEST_PRESETS,nextNestWind,normalizeCloudNest} from '../src/engine/cloudNest.ts';
+import {planCloudNest,rememberCloudLanding,canReadNestTale,newCloudPainting,NEST_TALE,NEST_PRESETS,nextNestWind,normalizeCloudNest} from '../src/engine/cloudNest.ts';
 
 test('moving the leaf changes the landing without changing the outbound wind',()=>{
   assert.equal(planCloudNest('outbound','eave').landing,'lantern');
@@ -49,7 +49,8 @@ test('actual game backup round-trips cloud nest without changing another bottle 
     const original=createInitialSaveData(2000);
     const old=verifySaveBackup(exportSaveToBase64(original),2000);
     assert.equal(old.cloudNest,undefined);
-    const cloudNest=normalizeCloudNest({wind:'rising',layout:{leaf:'eave',bell:'crown',pad:'cloud'},seen:['crown','eave']});
+    const painting=newCloudPainting(); painting[0].x=277; painting[0].cuts=[{x:5,y:-6}];
+    const cloudNest=normalizeCloudNest({wind:'rising',layout:{leaf:'eave',bell:'crown',pad:'cloud'},seen:['crown','eave'],painting});
     const updated=verifySaveBackup(exportSaveToBase64({...original,cloudNest}),2000);
     assert.deepEqual(updated.cloudNest,cloudNest);
     assert.deepEqual(updated.resources,old.resources);

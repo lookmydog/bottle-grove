@@ -99,3 +99,17 @@
 .bg-nest-stage[data-seed-outcome=stopped] .bg-nest-delivery-label,.bg-nest-stage[data-seed-outcome=delivered] .bg-nest-delivery-label{display:block}
 .bg-nest-stage[data-seed-outcome=delivered] .bg-nest-delivery-label{color:#ecffd8;border-color:#a9d2a8}
 .bg-nest-stage[data-seed-outcome=stopped] .bg-nest-route,.bg-nest-stage[data-seed-outcome=delivered] .bg-nest-route{opacity:.88}
+
+.cloud-paint-intro{margin:11px 0 9px;color:#e3ebde;font-size:14px;}
+.cloud-paint-tools,.cloud-paint-actions{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr));}
+.cloud-paint-tools{margin-bottom:8px;}
+.cloud-paint-stage{position:relative;max-width:480px;margin-inline:auto;overflow:hidden;border-radius:15px;background:#253954;border:1px solid #778793;}
+.cloud-paint-stage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;}
+.cloud-paint-stage canvas:focus-visible{outline:2px solid #fff0b5;outline-offset:-3px;}
+.cloud-paint-stage canvas[data-painting=true]{cursor:grabbing;}
+.cloud-paint[data-paint-mode=brush] canvas{cursor:crosshair;}
+.cloud-paint-actions{grid-template-columns:1fr 1fr 1.45fr;}
+.cloud-paint .cloud-paint-actions [data-paint-photo]{color:#2c2429;border-color:#f0d4aa;background:#ebcb9b;}
+#cloud-paint-help,.cloud-paint-note{margin:7px 0;color:#c1d1ce;line-height:1.45;font-size:12px;}
+.cloud-paint-note{margin-bottom:0;}
+.cloud-paint-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
