@@ -16,6 +16,7 @@ export class CloudPuddleArt {
   private point=PUDDLE;
   private visible=false;
   private reduced=false;
+  private shaded=true;
 
   constructor(private readonly layer:HTMLCanvasElement,private readonly hint:HTMLElement){
     layer.width=W*2;layer.height=H*2;
@@ -37,9 +38,9 @@ export class CloudPuddleArt {
   }
 
   /** A real local shower, not the rain status from the opposite bank. */
-  update(shower:CloudShower|undefined,visible:boolean,reduced:boolean):void{
+  update(shower:CloudShower|undefined,visible:boolean,reduced:boolean,shaded:boolean):void{
     if(!visible){this.stop();return;}
-    this.visible=true;this.reduced=reduced;
+    this.visible=true;this.reduced=reduced;this.shaded=shaded;
     const wet=rainsIntoPuddle(shower);
     if(wet&&!this.wet)this.ripple=1800;
     this.wet=wet;
@@ -67,7 +68,7 @@ export class CloudPuddleArt {
     if(!this.visible)return;
     const dt=this.last===undefined?16:Math.min(now-this.last,55);
     this.last=now;
-    this.water=puddleWater(this.water,this.wet,dt);
+    this.water=puddleWater(this.water,this.wet,dt,this.shaded);
     const active=this.canVisit;
     this.progress=this.reduced?Number(active):cloudClamp(this.progress+(active?dt:-dt)/hopTime,0,1);
     this.ripple=Math.min(1800,this.ripple+dt);
@@ -92,7 +93,8 @@ export class CloudPuddleArt {
     if(this.layer.dataset.puddle!==water)this.layer.dataset.puddle=water;
     const pose=this.progress===0?'hidden':this.progress<1?'hopping':turned?'looking':'waiting';
     if(this.layer.dataset.frogPose!==pose)this.layer.dataset.frogPose=pose;
-    const text=this.canVisit?'雨蛙來到苔地水窪旁。輕點水面，牠會轉過來看。':'';
+    if(this.layer.dataset.puddleLight!==(this.shaded?'shade':'moon'))this.layer.dataset.puddleLight=this.shaded?'shade':'moon';
+    const text=this.canVisit?(this.shaded?'薄雲遮住月光，雨蛙會多留一會兒。輕點水面看看牠。':'月光照著水窪，水會退得較快。可以拖薄雲替雨蛙遮陰。'):'';
     if(this.hint.textContent!==text)this.hint.textContent=text;
     if(present){
       const size=.45+.55*this.water,rx=18*size,ry=5.6*size;
@@ -100,7 +102,7 @@ export class CloudPuddleArt {
       this.surfacePath(c,rx+1,ry+.9);c.fillStyle='#4d503a';c.fill();
       this.surfacePath(c,rx,ry);
       const wash=c.createLinearGradient(0,-ry,0,ry);
-      wash.addColorStop(0,'#455c65');wash.addColorStop(.5,'#738a8c');wash.addColorStop(1,'#a8a88a');
+      wash.addColorStop(0,'#455c65');wash.addColorStop(.5,this.shaded?'#738a8c':'#9da99b');wash.addColorStop(1,this.shaded?'#a8a88a':'#d0bf94');
       c.fillStyle=wash;c.fill();
       c.save();c.clip();
       c.strokeStyle='#d3d4ab8f';c.lineWidth=.75;c.lineCap='round';

@@ -16,8 +16,8 @@ export function rainsIntoPuddle(shower:CloudShower|undefined):boolean {
   return runoff>=3;
 }
 
-export function puddleWater(water:number,raining:boolean,ms:number):number {
-  const next=cloudClamp(water+(raining?ms/1550:-ms/27000),0,1);
+export function puddleWater(water:number,raining:boolean,ms:number,shaded=false):number {
+  const next=cloudClamp(water+(raining?ms/1550:-ms/(shaded?38000:17000)),0,1);
   return !raining&&next<VISIBLE_WATER?0:next;
 }
 

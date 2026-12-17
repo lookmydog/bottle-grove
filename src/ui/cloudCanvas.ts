@@ -1,3 +1,5 @@
+import {courierClear,puddleMoonlight} from '@/engine/cloudCourier';
+import {PUDDLE} from '@/engine/cloudPuddle';
 import { drawCloudStars } from './cloudStars';
 import { CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,CLOUD_SHAPES,CLOUD_BRUSH_RADIUS,lightAtMoonBanks,moonRayIntensity,sampleMoonBeams,
   type CloudPainting, type CloudPoint, type CloudShower, type MoonBanks } from '@/engine/cloudNest';
@@ -47,7 +49,7 @@ export class CloudPainter {
 
   constructor(private readonly canvas:HTMLCanvasElement){canvas.width=W*2;canvas.height=H*2;}
 
-  draw(painting:CloudPainting,brush?:CloudPoint,shower?:CloudShower):MoonBanks{
+  draw(painting:CloudPainting,brush?:CloudPoint,shower?:CloudShower,wasClear=false){
     const fog=this.fog,patch=this.patch;
     fog.clearRect(0,0,W,H);
     painting.forEach((c,i)=>{
@@ -78,22 +80,22 @@ export class CloudPainter {
     ctx.setTransform(2,0,0,2,0,0);
     ctx.clearRect(0,0,W,H);
     const top=20;
-    const mask=fog.getImageData(0,top,W,186).data;
+    const mask=fog.getImageData(0,top,W,211).data;
     const alpha=(x:number,y:number)=>mask[((Math.round(y)-top)*W+Math.round(x))*4+3]/255;
     const visible=drawCloudStars(ctx,alpha);
     this.canvas.dataset.starsRevealed=String(visible);
-    const light=this.light(ctx,alpha);
+    const beams=sampleMoonBeams(alpha);
+    const light=this.light(ctx,beams);
     ctx.drawImage(fog.canvas,0,0);
     if(brush){
       ctx.beginPath();ctx.arc(brush.x,brush.y,CLOUD_BRUSH_RADIUS*.8,0,Math.PI*2);
       ctx.strokeStyle='#fff2cebb';ctx.setLineDash([2.5,4]);ctx.lineWidth=1.4;ctx.stroke();
       ctx.setLineDash([]);
     }
-    return light;
+    return {light,clear:courierClear(alpha,wasClear),puddleLight:puddleMoonlight(beams,PUDDLE.x)};
   }
 
-  private light(ctx:CanvasRenderingContext2D,alpha:(x:number,y:number)=>number):MoonBanks {
-    const openings=sampleMoonBeams(alpha);
+  private light(ctx:CanvasRenderingContext2D,openings:ReturnType<typeof sampleMoonBeams>):MoonBanks {
     // Shade continuously between sampled rays instead of painting separate strips.
     const data=this.lightPixels.data;
     data.fill(0);

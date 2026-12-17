@@ -17,10 +17,10 @@ test('the puddle fills gradually, persists after rain stops, shrinks and can ref
   assert.ok(brief<VISIBLE_WATER);
   const filled=puddleWater(brief,true,1500);
   assert.equal(filled,1);
-  const ebb=puddleWater(filled,false,15000);
+  const ebb=puddleWater(filled,false,8000);
   assert.ok(ebb>=VISIBLE_WATER&&ebb<filled);
   assert.equal(puddleWater(ebb,true,1500),1);
-  assert.equal(puddleWater(ebb,false,15000),0);
+  assert.equal(puddleWater(ebb,false,9000),0);
 });
 
 test('the forgiving touch target stays on the moss bank, well away from the cloud controls',()=>{
