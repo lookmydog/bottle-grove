@@ -1,3 +1,4 @@
+import { BOTTLE_STORY, availableBottleStoryRoutes } from '@/engine/bottleStoryRoutes';
 import { isStoryEnding, rememberCardStory } from '@/engine/cardStory';
 import { canPlayChapter, completeChapter, isChapterRoute, type CardStoryId } from '@/engine/cardStoryBook';
 import { planMoonshadowRoutine } from '@/engine/moonshadowRoutine';
@@ -606,6 +607,8 @@ async function bootstrap() {
           return cardStory;
         }
         const prior=snapshot.cardStoryShelf?.[chapter];
+        if(chapter===BOTTLE_STORY && !availableBottleStoryRoutes(snapshot.tiles,snapshot.ambience,TERRARIUM_CONFIG.gridSize,prior)
+          .some(route=>route===ending))return undefined;
         const record=completeChapter(prior,ending);
         if(record!==prior){
           save=await saveGameToIndexedDB({...snapshot,cardStoryShelf:{...snapshot.cardStoryShelf,[chapter]:record}},Date.now(),false);

@@ -4,11 +4,13 @@ import {test} from 'node:test';
 import {createServer} from 'vite';
 import {STORY_IDS,cardChapter,chaptersForCard,canPlayChapter,isChapterRoute,normalizeStoryShelf,completeChapter} from '../src/engine/cardStoryBook.ts';
 const all=Object.fromEntries(STORY_IDS.flatMap(id=>{const c=cardChapter(id);return [c.card,c.partner].map(card=>[card,{unlocked:true,stars:1}]);}));
-test('chapters have independent card pairs, two endings and one dedicated CG that does not appear in dialogue',()=>{
+test('chapters have two endings and one dedicated CG; only the bottle sequel reuses an existing card pair',()=>{
   const cards=new Set(), illustrations=new Set();
   for(const id of STORY_IDS){
     const c=cardChapter(id);
-    assert.ok(!cards.has(c.card));cards.add(c.card);
+    if(id==='moonGarden')assert.deepEqual([c.card,c.partner],[cardChapter('moon').card,cardChapter('moon').partner]);
+    else assert.ok(!cards.has(c.card));
+    cards.add(c.card);
     assert.ok(canPlayChapter(id,all));
     assert.ok(chaptersForCard(c.card).includes(id));
     assert.ok(chaptersForCard(c.partner).includes(id));
@@ -32,7 +34,7 @@ test('chapters have independent card pairs, two endings and one dedicated CG tha
       }
     }
   }
-  assert.equal(illustrations.size,8);
+  assert.equal(illustrations.size,9);
 });
 test('replays retain the first quote and never accept another chapter’s route',()=>{
   const leaf=completeChapter(completeChapter(undefined,'duet'),'listen');
@@ -52,7 +54,7 @@ test('backups preserve the original moon story and both new chapter records inde
     const read=save=>s.verifySaveBackup(s.exportSaveToBase64(save));
     assert.deepEqual(read(legacy).cardStory,legacy.cardStory);
     assert.equal(read(legacy).cardStoryShelf,undefined);
-    const save={...legacy,cardStoryShelf:{leaf:{first:'duet',seen:['duet','listen']},aurora:{first:'stay',seen:['stay','release']},mist:{first:'ripple',seen:['ripple','hum']},amber:{first:'sow',seen:['sow','seal']},shelter:{first:'shared',seen:['shared','neighbors']},thaw:{first:'melt',seen:['melt','gap']},starmark:{first:'notch',seen:['notch','eaves']}}};
+    const save={...legacy,cardStoryShelf:{leaf:{first:'duet',seen:['duet','listen']},aurora:{first:'stay',seen:['stay','release']},mist:{first:'ripple',seen:['ripple','hum']},amber:{first:'sow',seen:['sow','seal']},shelter:{first:'shared',seen:['shared','neighbors']},thaw:{first:'melt',seen:['melt','gap']},starmark:{first:'notch',seen:['notch','eaves']},moonGarden:{first:'spring',seen:['spring','eave']}}};
     const result=read(save);
     assert.deepEqual(result.cardStory,legacy.cardStory);
     assert.deepEqual(result.cardStoryShelf,save.cardStoryShelf);

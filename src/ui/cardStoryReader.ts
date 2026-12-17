@@ -11,6 +11,7 @@ export class CardStoryReader {
   private busy=false;
   private demo=false;
   private restoreFocus?: () => void;
+  private availableRoutes?: readonly string[];
 
   constructor(parent:HTMLElement, private readonly record:(id:CardStoryId,ending:string)=>Promise<StoryRecord|undefined>) {
     this.dialog.className='bg-story';
@@ -44,10 +45,11 @@ export class CardStoryReader {
     });
   }
 
-  open(story:CardStoryId,demo:boolean,restoreFocus:()=>void):void {
+  open(story:CardStoryId,demo:boolean,restoreFocus:()=>void,availableRoutes?:readonly string[]):void {
     if(this.dialog.open)return;
     this.restoreFocus=restoreFocus;
     this.story=story;
+    this.availableRoutes=availableRoutes;
     this.demo=demo;
     this.reset();
     this.dialog.showModal();
@@ -62,7 +64,10 @@ export class CardStoryReader {
   private async act(action:string):Promise<void>{
     if(action==='close'){this.dialog.close(); return;}
     if(action==='replay'){this.reset();this.focusAction();return;}
-    if(isChapterRoute(this.story,action)){this.branch=action;this.position=0;}
+    if(isChapterRoute(this.story,action)){
+      if(this.availableRoutes && !this.availableRoutes.includes(action))return;
+      this.branch=action;this.position=0;
+    }
     else if(action==='next')this.position++;
     else if(action==='finish'&&this.branch){
       const saveButton=this.dialog.querySelector<HTMLButtonElement>('[data-story-action="finish"]')!;
@@ -108,13 +113,15 @@ export class CardStoryReader {
     this.dialog.querySelector<HTMLElement>('[data-story-tag]')!.textContent=this.demo?'卡片短篇 · 不寫入卡背':'卡片短篇 · '+chapter.name+' × '+chapter.guest;
     this.dialog.querySelector<HTMLElement>('[data-story-speaker]')!.textContent=this.done?'尾聲 · '+ending?.label:line[0];
     this.dialog.querySelector<HTMLElement>('[data-story-line]')!.textContent=this.done?'「'+ending?.keepsake+'」':line[1];
-    this.dialog.querySelector<HTMLElement>('[data-story-status]')!.textContent=this.done?(this.demo?'試讀不會改動卡冊或存檔。':this.keptFirst?'已讀到另一個結局；兩張卡背都保留初次的留話。':'這段回憶已留在兩張卡背。'):'';
+    this.dialog.querySelector<HTMLElement>('[data-story-status]')!.textContent=this.done?(this.demo?'試讀不會改動卡冊或存檔。':this.keptFirst?'已讀到另一個結局；兩張卡背都保留這篇初次的留話。':'這段回憶已留在兩張卡背。'):'';
     const actions=this.dialog.querySelector<HTMLElement>('[data-story-actions]')!;
     actions.dataset.choices=String(choosing);
     actions.replaceChildren();
     const button=(id:string,label:string)=>{const el=document.createElement('button');el.type='button';el.dataset.storyAction=id;el.textContent=label;actions.append(el);};
     if(this.done){button('close','回到卡冊');button('replay','重讀這一篇');}
-    else if(choosing)for(const [key,item] of Object.entries(chapter.routes))button(key,item.choice);
+    else if(choosing)for(const [key,item] of Object.entries(chapter.routes)){
+      if(!this.availableRoutes || this.availableRoutes.includes(key))button(key,item.choice);
+    }
     else if(this.branch&&this.position===lines.length-1)button('finish',this.demo?'讀完這一篇':'把這段回憶留在卡背');
     else button('next','繼續');
     this.dialog.scrollTop=0;
@@ -122,6 +129,6 @@ export class CardStoryReader {
 }
 
 export function isCardStoryPreview():boolean {
-  return ['localhost','127.0.0.1','moonshadow-card-story-bottle-grove.holin-kewei.workers.dev','more-card-stories-bottle-grove.holin-kewei.workers.dev','card-encounters-bottle-grove.holin-kewei.workers.dev'].includes(location.hostname)
+  return ['localhost','127.0.0.1','moonshadow-card-story-bottle-grove.holin-kewei.workers.dev','more-card-stories-bottle-grove.holin-kewei.workers.dev','card-encounters-bottle-grove.holin-kewei.workers.dev','bottle-layout-stories-bottle-grove.holin-kewei.workers.dev'].includes(location.hostname)
     && new URLSearchParams(location.search).get('story-preview')==='1';
 }

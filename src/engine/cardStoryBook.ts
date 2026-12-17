@@ -333,6 +333,50 @@ export const CARD_STORIES = {
       },
     },
   },
+  moonGarden: {
+    title:'一片葉子的兩個去處', card:STORY_CAT, partner:STORY_FROG, name:'月影貓靈', guest:'雨蛙',
+    scenes:{
+      garden:art('moonshadow-pawprint','微雨裡的瓶景'),
+      cat:card(STORY_CAT,'月影貓靈'),
+      pool:{art:'/art/observations/rain-frog.webp',label:'泉眼邊'},
+      window:art('hollow-window-letter','生態小屋的屋簷'),
+      'leaf-ferry-ending':cg('moon-leaf-ferry','第一趟葉船','月影貓靈俯身護住一艘葉船，雨蛙在長滿苔蘚的泉邊看它出發。','pool')
+    },
+    opening:[
+      ['旁白','雨沒停。一片黃葉從古木落下，雨蛙伸出前腳，剛好按住它。','garden'],
+      ['月影貓靈','撿到這麼完整的一片，妳要拿它做什麼？','cat'],
+      ['雨蛙','本來沒想好。不過你們挪過瓶裡的東西，水滴走的路已經不一樣了。','pool'],
+      ['旁白','她把燈轉向葉子。葉脈上那滴雨珠，往比較亮的一側滾了半格。','garden']
+    ],
+    routes:{
+      spring:{
+        label:'來回一趟的葉船', choice:'跟著牠到泉邊', scene:'leaf-ferry-ending',
+        keepsake:'如果葉船回不來，我們就坐到對岸等它。',
+        lines:[
+          ['旁白','泉邊沒有屋簷。雨蛙把葉柄折成一道小欄杆，說這艘船至少不該弄濕乘客的腳。','pool'],
+          ['月影貓靈','妳不是本來就不怕濕？','cat'],
+          ['雨蛙','不是我坐。今天載的是這顆露珠。','pool'],
+          ['你','先別推。妳看那滴雨快落下來了，等它來送船。','pool'],
+          ['旁白','你們等到那一聲噗。葉船轉了個小圈，雨蛙沿著泉沿跟過去；她伸手替它擋了一下風，沒有碰水。','pool'],
+          ['月影貓靈','它好像比我還會找路。出發以前，也沒說一定要回原處。','cat'],
+          ['月影貓靈','如果葉船回不來，我們就坐到對岸等它。','cat']
+        ]
+      },
+      eave:{
+        label:'屋簷下的第二拍',choice:'跟著牠到屋簷下',scene:'window',
+        keepsake:'下次雨太吵，留半片葉子給我就好。',
+        lines:[
+          ['旁白','小屋就在泉邊。屋簷同時滴著三股水，坐近了才知道它們每次都敲在同一塊石頭。','window'],
+          ['雨蛙','我明明想叫第二聲，這裡每回都先替我叫掉了。','window'],
+          ['月影貓靈','那借我一下葉子。不是拿來擋雨，是換一個地方讓雨落。','cat'],
+          ['旁白','她把黃葉斜斜塞進石縫。右邊那滴落在葉尖，滑到旁邊的泥裡。只剩兩聲，第二聲比第一聲輕。','window'],
+          ['你','這回聽見妳了。原來不是雨蛙變小聲。','window'],
+          ['雨蛙','葉子再往我這裡挪一點。她的尾巴也一直被滴到。','window'],
+          ['月影貓靈','下次雨太吵，留半片葉子給我就好。','cat']
+        ]
+      }
+    }
+  },
 } satisfies Record<string,Chapter>;
 export type CardStoryId = keyof typeof CARD_STORIES;
 export type AddedStoryId = Exclude<CardStoryId,'moon'>;
