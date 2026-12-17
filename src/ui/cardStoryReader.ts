@@ -7,6 +7,7 @@ export class CardStoryReader {
   private branch?:string;
   private story:CardStoryId='moon';
   private done=false;
+  private keptFirst=false;
   private busy=false;
   private demo=false;
   private restoreFocus?: () => void;
@@ -53,7 +54,7 @@ export class CardStoryReader {
     this.focusAction();
   }
   private reset():void {
-    this.position=0; this.branch=undefined; this.done=false; this.render();
+    this.position=0; this.branch=undefined; this.done=false;this.keptFirst=false; this.render();
   }
   private focusAction():void {
     this.dialog.querySelector<HTMLButtonElement>('[data-story-action]')?.focus({preventScroll:true});
@@ -67,7 +68,11 @@ export class CardStoryReader {
       const saveButton=this.dialog.querySelector<HTMLButtonElement>('[data-story-action="finish"]')!;
       saveButton.disabled=true;this.busy=true;
       try {
-        if(!this.demo && !await this.record(this.story,this.branch))throw new Error('not saved');
+        if(!this.demo){
+          const recorded=await this.record(this.story,this.branch);
+          if(!recorded)throw new Error('not saved');
+          this.keptFirst=recorded.first!==this.branch;
+        }
         this.done=true;
       } catch {
         this.dialog.querySelector<HTMLElement>('[data-story-status]')!.textContent='這次沒有寫入卡背，可以再試一次。';
@@ -103,7 +108,7 @@ export class CardStoryReader {
     this.dialog.querySelector<HTMLElement>('[data-story-tag]')!.textContent=this.demo?'卡片短篇 · 不寫入卡背':'卡片短篇 · '+chapter.name+' × '+chapter.guest;
     this.dialog.querySelector<HTMLElement>('[data-story-speaker]')!.textContent=this.done?'尾聲 · '+ending?.label:line[0];
     this.dialog.querySelector<HTMLElement>('[data-story-line]')!.textContent=this.done?'「'+ending?.keepsake+'」':line[1];
-    this.dialog.querySelector<HTMLElement>('[data-story-status]')!.textContent=this.done?(this.demo?'試讀不會改動卡冊或存檔。':'這段回憶已留在'+chapter.name+'卡背。'):'';
+    this.dialog.querySelector<HTMLElement>('[data-story-status]')!.textContent=this.done?(this.demo?'試讀不會改動卡冊或存檔。':this.keptFirst?'已讀到另一個結局；兩張卡背都保留初次的留話。':'這段回憶已留在兩張卡背。'):'';
     const actions=this.dialog.querySelector<HTMLElement>('[data-story-actions]')!;
     actions.dataset.choices=String(choosing);
     actions.replaceChildren();
@@ -117,6 +122,6 @@ export class CardStoryReader {
 }
 
 export function isCardStoryPreview():boolean {
-  return ['localhost','127.0.0.1','moonshadow-card-story-bottle-grove.holin-kewei.workers.dev','more-card-stories-bottle-grove.holin-kewei.workers.dev'].includes(location.hostname)
+  return ['localhost','127.0.0.1','moonshadow-card-story-bottle-grove.holin-kewei.workers.dev','more-card-stories-bottle-grove.holin-kewei.workers.dev','card-encounters-bottle-grove.holin-kewei.workers.dev'].includes(location.hostname)
     && new URLSearchParams(location.search).get('story-preview')==='1';
 }

@@ -1,4 +1,4 @@
-import { STORY_IDS, cardChapter, canPlayChapter, isCardStoryId, type StoryRecord, type CardStoryId } from '@/engine/cardStoryBook';
+import { STORY_IDS, cardChapter, canPlayChapter, chaptersForCard, isCardStoryId, type StoryRecord, type CardStoryId } from '@/engine/cardStoryBook';
 import { CardStoryReader,isCardStoryPreview } from '@/ui/cardStoryReader';
 import { bindTutorial, TUTORIAL_BUTTON_MARKUP, TUTORIAL_MARKUP } from '@/ui/tutorialPanel';
 import { BottleDraftPanel } from '@/ui/bottleDraftPanel';
@@ -799,9 +799,10 @@ export class BottleGroveHud {
     this.cardListEl.addEventListener('click', async (e) => {
       const storyBtn=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-card-story]');
       const chapter=storyBtn?.dataset.cardStory;
-      if(isCardStoryId(chapter)&&this.latestSave&&canPlayChapter(chapter,this.latestSave.cards)){
+      if(storyBtn&&isCardStoryId(chapter)&&this.latestSave&&canPlayChapter(chapter,this.latestSave.cards)){
         this.callbacks.onPlayUiTap?.();
-        this.storyReader.open(chapter,false,()=>this.cardListEl.querySelector<HTMLElement>(`[data-card-story="${chapter}"]`)?.focus({preventScroll:true}));
+        const origin=storyBtn.dataset.storyCard;
+        this.storyReader.open(chapter,false,()=>this.cardListEl.querySelector<HTMLElement>(`[data-card-story="${chapter}"][data-story-card="${origin}"]`)?.focus({preventScroll:true}));
         return;
       }
       const flavorBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-view-flavor]');
@@ -1321,17 +1322,19 @@ export class BottleGroveHud {
               }>升星（碎片 ${state.shards}/${nextStarRequiredShards}）</button>`
             : `<span>已滿星（碎片 ${state.shards}）</span>`;
 
-        const storyId=STORY_IDS.find(id=>cardChapter(id).card===card.id);
-        const chapter=storyId?cardChapter(storyId):undefined;
-        const record=storyId==='moon'?save.cardStory:storyId?save.cardStoryShelf?.[storyId]:undefined;
-        const line=record&&chapter?chapter.routes[record.first]?.keepsake:undefined;
-        const story=!chapter||!storyId||!state.unlocked?'':`
-          <section class="bg-card-story-entry">
-            <strong>${chapter.title}</strong>
-            ${line?'<p class="bg-card-story-keepsake">卡背留話：「'+line+'」</p>':''}
-            ${canPlayChapter(storyId,save.cards)?'<button type="button" class="bg-card-story-action" data-card-story="'+storyId+'">'+
-              (record?'重讀這一篇':'今晚邀請')+'</button>':'<p>再收集'+chapter.guest+'，就能讀這篇故事。</p>'}
-          </section>`;
+        const story=!state.unlocked?'':chaptersForCard(card.id).map(storyId=>{
+          const chapter=cardChapter(storyId);
+          const record=storyId==='moon'?save.cardStory:save.cardStoryShelf?.[storyId];
+          const line=record?chapter.routes[record.first]?.keepsake:undefined;
+          const companion=chapter.card===card.id?chapter.guest:chapter.name;
+          return `
+            <section class="bg-card-story-entry">
+              <strong>${chapter.title}</strong>
+              ${line?'<p class="bg-card-story-keepsake">卡背留話：「'+line+'」</p>':''}
+              ${canPlayChapter(storyId,save.cards)?'<button type="button" class="bg-card-story-action" data-card-story="'+storyId+'" data-story-card="'+card.id+'">'+
+                (record?'重讀這一篇':'今晚邀請')+'</button>':'<p>再收集'+companion+'，就能讀這篇故事。</p>'}
+            </section>`;
+        }).join('');
         return `
           <article class="bg-card-item ${state.unlocked ? 'is-unlocked' : ''}">
             <div class="bg-card-main-row">

@@ -207,6 +207,132 @@ export const CARD_STORIES = {
       },
     },
   },
+  shelter: {
+    title:'兩片葉子的屋簷',card:'red_bellied_squirrel',partner:'hedgehog',name:'赤腹松鼠',guest:'刺蝟',
+    scenes:{
+      roots:art('hedgehog-moss','秋雨裡的老樹根'),
+      squirrel:card('red_bellied_squirrel','赤腹松鼠'),
+      hedgehog:card('hedgehog','刺蝟'),
+      'shelter-ending':cg('two-leaf-roof','兩片葉子的屋簷','赤腹松鼠和刺蝟躲在兩片交疊的楓葉下，雨水順著葉尖滴在屋外。','roots'),
+    },
+    opening:[
+      ['旁白','秋雨剛落下，赤腹松鼠就把洞口那片最大的楓葉往下拉。再低一點，藏在裡面的栗子就淋不到了。','roots'],
+      ['旁白','樹根另一頭傳來一聲很小的噴嚏。刺蝟還想躲進葉堆，背上卻已經頂了兩片濕葉。','hedgehog'],
+      ['赤腹松鼠','你要進來嗎？不過栗子不能挪。最後一顆放到哪裡，我得記得。','squirrel'],
+      ['刺蝟','我不用進去。我只想坐在不會滴水的地方，等我的腳乾一點。','hedgehog'],
+      ['旁白','松鼠往裡面退了一步，給刺蝟留出位置。刺蝟試著一轉身，背上的濕葉差一點就掃進栗子堆。','roots'],
+      ['赤腹松鼠','原來讓出位置，跟讓人坐得下，是兩件事。','squirrel'],
+      ['旁白','你在旁邊找到第二片楓葉。它不夠大，卻剛好能和洞口那片搭在一起。','roots'],
+    ],
+    routes:{
+      neighbors:{
+        label:'隔著一道樹根',choice:'用第二片葉子做隔壁的小棚',keepsake:'隔一條樹根，也可以算是一起等雨停。',scene:'hedgehog',
+        lines:[
+          ['你','把它撐在另一邊吧。你們不用擠，也能說話。','roots'],
+          ['旁白','刺蝟用鼻尖把短樹枝推進泥裡。松鼠從洞口探出頭，告訴牠哪一頭應該再抬高一點。','roots'],
+          ['刺蝟','這樣好多了。腳有地方放，背上的葉子也不用急著拿掉。','hedgehog'],
+          ['旁白','雨點在兩片各自的葉子上落出兩種聲音。松鼠把栗子數了一遍，又從另一邊聽見一聲噴嚏。','squirrel'],
+          ['赤腹松鼠','還在喔？我沒有在催你。只是剛才那聲，比前一聲小很多。','squirrel'],
+          ['刺蝟','隔一條樹根，也可以算是一起等雨停。','hedgehog'],
+        ],
+      },
+      shared:{
+        label:'同一個屋簷',choice:'把兩片葉子搭成一個長屋簷',keepsake:'栗子有自己的地方，你也有。','scene':'shelter-ending',
+        lines:[
+          ['你','不必擠進同一個洞。把屋簷往外接一點，外面也坐得下。','roots'],
+          ['旁白','松鼠按住裡側那片，刺蝟把樹枝頂到外側。第一滴雨從接縫漏下來，兩個同時往旁邊讓。','roots'],
+          ['刺蝟','把外面那片墊低一點。雨就會往外走，不會走到你的栗子那邊。','hedgehog'],
+          ['旁白','這次雨水沿著葉脈流到最外面的葉尖。刺蝟把濕葉甩掉，松鼠也不用再數一次栗子。','roots'],
+          ['赤腹松鼠','明天下雨的話，你不用先問。這一格剛好留著。','squirrel'],
+          ['赤腹松鼠','栗子有自己的地方，你也有。','squirrel'],
+        ],
+      },
+    },
+  },
+  thaw: {
+    title:'結冰以前的約定',card:'frost_crystal_fairy',partner:'springheart_spirit',name:'冰晶小仙子',guest:'泉心聖靈',
+    scenes:{
+      bank:art('frost-clover-vow','清晨的霜岸'),
+      frost:card('frost_crystal_fairy','冰晶小仙子'),
+      spring:card('springheart_spirit','泉心聖靈'),
+      'thaw-ending':cg('half-frost-window','半扇霜窗','冰晶小仙子在泉沿留下一彎霜花，泉心聖靈捧著從缺口流出的泉水。','bank'),
+    },
+    opening:[
+      ['旁白','第一場霜覆上泉眼。冰晶小仙子蹲在泉邊，拿指頭敲了敲自己畫的六角霜花。','bank'],
+      ['冰晶小仙子','這次沒有一片畫歪。妳等一下來看，天亮的時候它會透光。','frost'],
+      ['旁白','泉心聖靈沒有抬頭。她把手掌貼在冰下，讓一串小氣泡從指縫裡出去。','spring'],
+      ['泉心聖靈','我很想看。不過泉水平常會從這個地方出去。妳把出口也畫進去了。','spring'],
+      ['冰晶小仙子','那我把它擦掉？可是我昨天練到最後，才終於沒有把第六瓣弄歪。','frost'],
+      ['旁白','她伸手去碰霜花，又怕手一暖，整朵就沒了。泉心聖靈把手掌挪到一旁，沒有替她動。','bank'],
+      ['泉心聖靈','我們可以重新畫一扇。也可以給這一扇留個缺口。妳想試哪個？','spring'],
+    ],
+    routes:{
+      melt:{
+        label:'把霜畫到岸上',choice:'讓泉面解凍，在岸上另畫一朵',keepsake:'下一朵不用畫得一樣，我還是看得出是妳畫的。',scene:'frost',
+        lines:[
+          ['你','岸上那塊石頭也會接到晨光。不如把下一朵畫在那裡。','bank'],
+          ['冰晶小仙子','可是第一朵就沒了。……妳剛才有看見第六瓣嗎？','frost'],
+          ['泉心聖靈','看見了。你還沒來的時候，她已經指給我看兩次。','spring'],
+          ['旁白','冰鬆開時，整朵花轉了半圈，沿水滑走了。小仙子跑到岸上的石頭旁，這次先從最大的一瓣畫起。','bank'],
+          ['冰晶小仙子','這朵只有五瓣。石頭邊緣就到這裡，我不想再硬擠一瓣。','frost'],
+          ['泉心聖靈','下一朵不用畫得一樣，我還是看得出是妳畫的。','spring'],
+        ],
+      },
+      gap:{
+        label:'半扇霜窗',choice:'留半面霜花，另一半讓泉水走',keepsake:'窗不必關嚴，水才知道怎麼回來。',scene:'thaw-ending',
+        lines:[
+          ['你','先試著開一條縫。也許不用把整朵花擦掉。','bank'],
+          ['旁白','小仙子沿著一條葉脈慢慢劃下去。泉心聖靈用手指托住冰的另一端，免得一整片一起沉下去。','frost'],
+          ['旁白','第一道水從下面湧出去。原本看不見的半朵霜花，在水面倒過來，湊成了一整朵。','bank'],
+          ['冰晶小仙子','我還以為少一半就不好看了。等等，妳先別動，我想看它們並在一起。','frost'],
+          ['泉心聖靈','好。明天我也從這個缺口出來，妳就會知道我到了。','spring'],
+          ['泉心聖靈','窗不必關嚴，水才知道怎麼回來。','spring'],
+        ],
+      },
+    },
+  },
+  starmark: {
+    title:'給缺角的星一個位置',card:'stardust_witchlet',partner:'nightfall_guardian',name:'星屑小魔女',guest:'夜空守護者',
+    scenes:{
+      roof:art('aurora-bottle-night','屋瓦上方的夜空'),
+      witch:card('stardust_witchlet','星屑小魔女'),
+      guard:card('nightfall_guardian','夜空守護者'),
+      'starmark-ending':cg('starless-waypoint','屋瓦上的熄燈約定','星屑小魔女坐在屋瓦上，夜空守護者放下小燈，兩人望向星群裡沒有補亮的位置。','roof'),
+    },
+    opening:[
+      ['旁白','星屑小魔女站在屋脊，數到第七顆星時又數了一遍。她把粉罐翻過來，罐底只掉出一粒砂。','roof'],
+      ['星屑小魔女','早知道就不把剩下半罐用在彎角。少一顆，遠遠看會以為我還沒做完。','witch'],
+      ['夜空守護者','我剛接班時，就是看著那個地方走回來的。','guard'],
+      ['星屑小魔女','看著哪個地方？那裡沒有亮啊。','witch'],
+      ['夜空守護者','右邊三顆、左邊三顆，中間沒亮。經過這裡時，我就知道小屋在下面。','guard'],
+      ['旁白','守護者把提燈放在屋脊。小魔女捏著最後一粒砂。你看得出來，她還是很想收好今晚的尾。','roof'],
+      ['星屑小魔女','如果不補那顆，這一點星粉還可以做什麼？','witch'],
+    ],
+    routes:{
+      eaves:{
+        label:'回家的第一級台階',choice:'把最後一點星粉留在踏腳石上',keepsake:'今晚最小的一顆星，在回家的第一級台階。',scene:'guard',
+        lines:[
+          ['你','守護者找得到方向了。我們照亮屋外那塊總踩不準的踏腳石。','roof'],
+          ['旁白','小魔女爬下梯子，蹲著把剩下的砂放在石縫。風把帽子吹歪，她的手倒是比剛才穩。','witch'],
+          ['夜空守護者','這裡我每次都會踩空。昨天還怪自己走太急。','guard'],
+          ['旁白','守護者試了兩步，鞋底這回乾乾淨淨。小魔女把空罐舉起來晃了晃，終於不再等它掉東西。','roof'],
+          ['星屑小魔女','下次妳回來，就從這裡數。只數一顆，應該不會算錯。','witch'],
+          ['星屑小魔女','今晚最小的一顆星，在回家的第一級台階。','witch'],
+        ],
+      },
+      notch:{
+        label:'認得那個暗處',choice:'把星粉蓋起來，陪守護者記住這個空位',keepsake:'沒亮的地方不是弄丟了，是我們約好在這裡見。',scene:'starmark-ending',
+        lines:[
+          ['你','先不用決定怎麼用。跟著守護者走一遍，看看她認得的是哪裡。','roof'],
+          ['旁白','小魔女把罐蓋旋緊，挪到守護者身旁。從瓦上另一頭看，三顆星連成的斜線慢慢出現了。','witch'],
+          ['夜空守護者','就在那條斜線轉彎的地方。下次我看著它回來，妳不必守在屋頂。','guard'],
+          ['旁白','兩人把提燈放得低了一點。小魔女原本伸著手想指，最後把手放回膝上，只用眼睛再數了一遍。','roof'],
+          ['星屑小魔女','我今天有做完。回去我會把那顆應該沒亮的星，也畫進我的圖上。','witch'],
+          ['星屑小魔女','沒亮的地方不是弄丟了，是我們約好在這裡見。','witch'],
+        ],
+      },
+    },
+  },
 } satisfies Record<string,Chapter>;
 export type CardStoryId = keyof typeof CARD_STORIES;
 export type AddedStoryId = Exclude<CardStoryId,'moon'>;
@@ -216,6 +342,10 @@ export function isCardStoryId(id:unknown):id is CardStoryId {
   return typeof id==='string' && Object.hasOwn(CARD_STORIES,id);
 }
 export const cardChapter=(id:CardStoryId):Chapter=>CARD_STORIES[id];
+export const chaptersForCard=(card:string):CardStoryId[]=>STORY_IDS.filter(id=>{
+  const pair=cardChapter(id);
+  return pair.card===card||pair.partner===card;
+});
 export function canPlayChapter(id:CardStoryId,cards:CardFlags):boolean {
   const {card,partner}=cardChapter(id);
   return Boolean(cards[card]?.unlocked===true&&cards[partner]?.unlocked===true);
