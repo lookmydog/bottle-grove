@@ -25,3 +25,9 @@ test('the tide front advances continuously through fractional tile rows and neve
   assert.notEqual(shore.shorePath(0),shore.shorePath(1));
   assert.match(shore.shorePath(.38,.06),/^M0 [\d.]+.* L8 [\d.]+$/);
 });
+
+test('watercolor grain is clipped to the water and uses normal compositing in scrolling dialogs', () => {
+  const markup = new shore.TidalShorePreview().markup();
+  assert.match(markup, /clip-path="url\(#bg-tidal-sea-clip\)"[^>]*><image href="\/art\/tidal-scene\/water-grain\.webp"[^>]* opacity="\.20"\/>/);
+  assert.doesNotMatch(markup, /mix-blend-mode|soft-light/);
+});

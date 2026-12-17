@@ -76,7 +76,9 @@ export class TidalShorePreview {
       '<path data-shore-wet fill-rule="evenodd" fill="url(#bg-tidal-shore-wet)"/><g clip-path="url(#bg-tidal-wet-clip)" fill="#629491" stroke="#b3ceab" stroke-width=".019">' +
       standingWater + '</g><path data-shore-fill fill="url(#bg-tidal-shore-water)"/>' +
       '<g clip-path="url(#bg-tidal-sea-clip)" fill="none">' +
-      '<image href="/art/tidal-scene/water-grain.webp" width="8" height="8" opacity=".20" style="mix-blend-mode:soft-light"/>' +
+      // Composite grain normally inside the sea clip. Blend modes on SVG images can
+      // sample stale tiles behind the scrolled, translucent tide dialog in Chromium.
+      '<image href="/art/tidal-scene/water-grain.webp" width="8" height="8" opacity=".20"/>' +
       '<g stroke="#d4e1c7" stroke-linecap="round">' + washStrokes + '</g>' +
       '<path data-shore-shallow stroke="#d1ddbb" stroke-width=".29" opacity=".28"/>' +
       '<path data-shore-ripple stroke="#dae8ca" stroke-width=".026" stroke-linecap="round" stroke-dasharray=".52 .12 .15 .26 .8 .34" opacity=".44"/>' +
