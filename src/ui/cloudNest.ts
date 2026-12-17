@@ -1,9 +1,10 @@
 import { brushCloudPainting,CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,CLOUD_SHAPES,
-  cloudClamp,cloudHit,cloudShower,cloudRainSurface,editCloudPosition,moonLifeAt,newCloudPainting,NEST_DEFAULT,
+  cloudCatRoutine,cloudClamp,cloudHit,cloudShower,cloudRainSurface,editCloudPosition,moonLifeAt,newCloudPainting,NEST_DEFAULT,
   type CloudNestSave,type CloudPainting,type CloudPoint,type CloudShower,type MoonLife } from '@/engine/cloudNest';
 import { NEST_SCENE } from './cloudNestScene';
 import { CloudDrizzle,CloudRainSound } from './cloudRain';
 import { CloudMoonLifeArt } from './cloudMoonLife';
+import { CloudCatArt } from './cloudCat';
 import { CloudPainter } from './cloudCanvas';
 import './cloudNest.css';
 
@@ -33,6 +34,8 @@ export class CloudNestPanel {
   private fireflyGlow=0;
   private readonly moonCanvas:HTMLCanvasElement;
   private readonly moonArt:CloudMoonLifeArt;
+  private readonly catCanvas:HTMLCanvasElement;
+  private readonly cat:CloudCatArt;
   private shower?:CloudShower;
   private readonly rainCanvas:HTMLCanvasElement;
   private readonly rain:CloudDrizzle;
@@ -60,6 +63,7 @@ export class CloudNestPanel {
           <img class="cloud-paint-backdrop" src="/art/cloud-nest/watercolor-night.webp" alt="" decoding="async">
           <canvas data-cloud-drizzle aria-hidden="true"></canvas>
           <canvas data-cloud-moon-life aria-hidden="true"></canvas>
+          <canvas data-cloud-cat aria-hidden="true"></canvas>
           <canvas tabindex="0" aria-label="雲巢瓶畫布" aria-describedby="cloud-paint-help cloud-paint-keyboard"></canvas>
         </div>
         <p id="cloud-paint-help" data-paint-help></p>
@@ -83,6 +87,7 @@ export class CloudNestPanel {
     this.canvas=this.q('canvas[tabindex]');
     this.rainCanvas=this.q('[data-cloud-drizzle]');this.rain=new CloudDrizzle(this.rainCanvas);
     this.moonCanvas=this.q('[data-cloud-moon-life]');this.moonArt=new CloudMoonLifeArt(this.moonCanvas);
+    this.catCanvas=this.q('[data-cloud-cat]');this.cat=new CloudCatArt(this.catCanvas);
     this.painter=new CloudPainter(this.canvas);
     this.canvas.addEventListener('pointerdown',e=>this.start(e));
     this.canvas.addEventListener('pointermove',e=>this.move(e));
@@ -104,8 +109,8 @@ export class CloudNestPanel {
       this.remember(clone(this.painting));this.painting=initial;this.guide=undefined;this.save('已回到最初的月夜，可以復原。');
     });
     this.q('[data-rain-sound]').addEventListener('click',()=>void this.toggleRainSound());
-    this.reduced.addEventListener('change',()=>{if(d.open){this.syncRain();this.syncMoon();}});
-    document.addEventListener('visibilitychange',()=>{if(d.open){this.syncRain();this.syncMoon();}});
+    this.reduced.addEventListener('change',()=>{if(d.open){this.syncRain();this.syncMoon();this.syncCat();}});
+    document.addEventListener('visibilitychange',()=>{if(d.open){this.syncRain();this.syncMoon();this.syncCat();}});
     this.q('[data-paint-photo]').addEventListener('click',()=>void this.photo());
     this.q('[data-nest-close]').addEventListener('click',()=>d.close());
     d.addEventListener('close',()=>{
@@ -113,7 +118,7 @@ export class CloudNestPanel {
       this.cancel();
       if(this.frame!==undefined)cancelAnimationFrame(this.frame);
       this.frame=undefined;
-      this.stopRainFrame();this.stopMoonFrame();this.audio.stop();this.rainSound=false;this.soundLabel();
+      this.stopRainFrame();this.stopMoonFrame();this.cat.stop();this.audio.stop();this.rainSound=false;this.soundLabel();
       if(this.priorFocus?.isConnected)this.priorFocus.focus();
     });
     root.append(d);
@@ -124,7 +129,7 @@ export class CloudNestPanel {
     this.painting=clone(this.hooks.read()?.painting??newCloudPainting());
     this.history=[];this.mode='drag';this.guide=undefined;
     this.moonLife={flowers:false,fireflies:false};this.flowerOpen=0;this.fireflyGlow=0;this.moonClock=600;
-    this.moonArt.draw(0,0,this.moonClock);
+    this.moonArt.draw(0,0,this.moonClock);this.cat.reset();
     this.note('你捏過的雲會留在這個存檔，不扣 BE。');
     this.priorFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
     this.refresh();this.d.showModal();this.d.scrollTop=0;this.draw();
@@ -211,7 +216,12 @@ export class CloudNestPanel {
     this.shower=cloudShower(this.painting);
     const banks=this.painter.draw(this.painting,this.guide,this.shower);
     this.moonLife=moonLifeAt(banks,this.moonLife);
-    this.syncRain();this.syncMoon();
+    this.syncRain();this.syncMoon();this.syncCat();
+  }
+  private syncCat():void{
+    const routine=cloudCatRoutine(this.shower,this.moonLife.flowers);
+    this.catCanvas.dataset.catRoutine=routine;
+    this.cat.update(routine,this.d.open&&!document.hidden,this.reduced.matches);
   }
   private syncMoon():void{
     const {flowers,fireflies}=this.moonLife;
@@ -221,7 +231,9 @@ export class CloudNestPanel {
     const n=this.q('[data-cloud-moon-note]');
     const line=flowers&&fireflies?'屋旁的夜花開了，右岸也亮起螢火蟲。':flowers?'月光照到屋旁，夜花打開了。':
       fireflies?'月光照到右岸，樹下亮起螢火蟲。':'試試讓月光照向左岸屋旁，或右岸樹下。';
-    if(n.textContent!==line)n.textContent=line;
+    const cat=cloudCatRoutine(this.shower,flowers);
+    const detail=cat==='sheltering'?' 月影貓靈在屋簷下躲雨。':cat==='moonlit'?' 月影貓靈走向有月光的石階。':'';
+    if(n.textContent!==line+detail)n.textContent=line+detail;
     if(this.reduced.matches||!this.d.open||document.hidden){
       this.stopMoonFrame();
       this.flowerOpen=Number(flowers);this.fireflyGlow=Number(fireflies);
@@ -321,6 +333,7 @@ export class CloudNestPanel {
       ctx.drawImage(img,0,0,shot.width,shot.height);
       if(this.shower)ctx.drawImage(this.rainCanvas,0,0);
       ctx.drawImage(this.moonCanvas,0,0);
+      ctx.drawImage(this.catCanvas,0,0);
       ctx.drawImage(this.canvas,0,0);
       const blob=await new Promise<Blob|null>(resolve=>shot.toBlob(resolve,'image/png'));
       if(!blob)throw Error('Cloud photo failed');

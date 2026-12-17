@@ -250,3 +250,20 @@ export function moonLifeAt(banks:MoonBanks,previous:MoonLife):MoonLife {
 export function starlightThroughCloud(opacity:number):number {
   return (1-cloudClamp(opacity/.82,0,1))**1.65;
 }
+
+export type CloudCatRoutine = 'porch'|'sheltering'|'moonlit';
+
+/** The tree can intercept drizzle, but the cat retreats if it reaches the roof or its path. */
+export function cloudCatRoutine(shower:CloudShower|undefined,leftMoonlit:boolean):CloudCatRoutine {
+  if(shower){
+    let wet=0;
+    for(let i=0;i<13;i++){
+      const x=shower.x+(i/12-.5)*shower.width;
+      if(x<47||x>136)continue;
+      const {type}=cloudRainSurface(x,shower.y);
+      if(type==='roof'||type==='moss')wet++;
+    }
+    if(wet>=3)return 'sheltering';
+  }
+  return leftMoonlit?'moonlit':'porch';
+}

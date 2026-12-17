@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bottle-grove-v0.5.1-cloud-nest-watercolor1';
+const CACHE_VERSION = 'bottle-grove-v0.5.1-cloud-nest-moon-cat1';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
