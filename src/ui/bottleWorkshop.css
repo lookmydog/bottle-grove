@@ -101,3 +101,6 @@
 .bg-ornament-size { color:#c5e7d6; padding:2px 6px; border-radius:6px; background:#2a4840; font-size:11px; }
 .bg-workshop-tool [data-ref=confirmLargeOrnament] { white-space:nowrap; min-height:44px; }
 .bg-workshop-tool .bg-ornament-finish { flex-shrink:0; white-space:nowrap; min-width:48px; min-height:44px; }
+
+.bg-workshop-skin-art { width:54px; height:54px; }
+.bg-workshop-skin-art img { width:48px; height:48px; object-fit:contain; }

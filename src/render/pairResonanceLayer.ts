@@ -1,4 +1,5 @@
-import { Container, Graphics } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { STRIDER_SPRITE_PATH } from '@/config/workshopArt';
 import { VisitorSprite } from './visitorSprite';
 import type { PairScene } from '@/engine/cardResonance';
 
@@ -10,6 +11,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Board-space animations only; they neither intercept taps nor touch the economy. */
 export class PairResonanceLayer extends Container {
   private readonly art = new Graphics();
+  private readonly strider = new Sprite(Texture.EMPTY);
   private readonly tit = new VisitorSprite('tit');
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private scene?: { key: string; kind: PairScene['kind']; tree: Point; feature: Point };
@@ -19,7 +21,9 @@ export class PairResonanceLayer extends Container {
     super();
     this.eventMode = 'none';
     this.visible = false;
-    this.addChild(this.tit, this.art);
+    this.strider.anchor.set(.5);
+    this.strider.visible = false;
+    this.addChild(this.tit, this.art, this.strider);
   }
 
   setScene(plan: PairScene | undefined, project: Project): void {
@@ -33,6 +37,12 @@ export class PairResonanceLayer extends Container {
     this.age = 0;
     this.visible = Boolean(this.scene);
     this.tit.visible = false;
+    this.strider.visible = false;
+    if (plan?.kind === 'rain_duet' && this.strider.texture === Texture.EMPTY) {
+      void Assets.load<Texture>(STRIDER_SPRITE_PATH).then(texture => {
+        if (!this.destroyed) this.strider.texture = texture;
+      }).catch(() => { /* The drawn silhouette remains an offline fallback. */ });
+    }
     this.art.clear();
   }
 
@@ -62,7 +72,15 @@ export class PairResonanceLayer extends Container {
       g.ellipse(spring.x + dx, spring.y + dy, 3 + 11 * p, 1.5 + p * 4)
         .stroke({ color, width: 1.5, alpha: (1 - p) * .88 });
     }
-    if (!fade) return;
+    const painted = this.strider.texture !== Texture.EMPTY;
+    this.strider.visible = painted && fade > 0;
+    if (this.strider.visible) {
+      this.strider.position.set(this.reduced.matches ? spring.x : x, this.reduced.matches ? spring.y - 14 : y);
+      this.strider.scale.set(28 / this.strider.texture.width);
+      this.strider.rotation = this.reduced.matches ? 0 : Math.sin(t / 400) * .09;
+      this.strider.alpha = fade;
+    }
+    if (!fade || painted) return;
     for (const sign of [-1, 1]) {
       for (const [base, end, length] of [[-3, -7, 5], [0, -2, 9], [3, 8, 7]]) {
         g.moveTo(x + base, y).lineTo(x + base + 1, y + sign * length * .5)

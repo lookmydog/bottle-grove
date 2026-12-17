@@ -5,7 +5,7 @@ import type { MoonshadowRoutine } from '@/engine/moonshadowRoutine';
 import { PostcardFrameLayer } from '@/render/postcardFrameLayer';
 import { VisitorSprite } from './visitorSprite';
 import { frogShelterPose, FROG_SHELTER_ARRIVAL_MS } from '@/render/frogShelterMotion';
-import { createFacilitySkinArt } from '@/render/facilitySkinArt';
+import { createFacilitySkinArt, loadFacilitySkins } from '@/render/facilitySkinArt';
 import { createFacilitySprite, loadFacilityArt } from '@/render/facilityArt';
 import { boardPointToCell, layoutArtOpacity } from '@/render/isoGround';
 import { duskBirdBranch, type BirdPhotoActivity, type BirdPoint, type BirdRoutine } from '@/engine/duskBirdResident';
@@ -329,6 +329,9 @@ export class IsoTerrariumGrid {
     this.facilitySkins = next;
     if (prev?.spring !== next?.spring || prev?.ancient_tree !== next?.ancient_tree || prev?.lantern !== next?.lantern) {
       this.renderTiles();
+      if (next) void loadFacilitySkins(Object.values(next)).then(() => {
+        if (this.facilitySkins === next) this.renderTiles();
+      });
     }
     const visible = style && {
       ...style,
