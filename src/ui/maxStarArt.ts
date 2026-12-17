@@ -3,6 +3,11 @@ export type MaxStarArtState =
   | { status: 'ready'; title: string; imageUrl: string; alt: string };
 
 const MAX_STAR_ART: Readonly<Partial<Record<string, Omit<Extract<MaxStarArtState, { status: 'ready' }>, 'status'>>>> = {
+  nine_tailed_fox: {
+    title: '捧住一點秋光',
+    imageUrl: '/art/max-star/nine-tailed-fox-max.jpg',
+    alt: '九尾狐化成人形，在秋溪邊捧著一點螢火'
+  },
   frog_rain: {
     title: '葉傘下的雨歌',
     imageUrl: '/art/max-star/rain-frog-leaf-song.jpg',

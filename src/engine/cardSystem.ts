@@ -53,9 +53,8 @@ const AMBIENCE_NAME_MAP: Record<AmbienceMode, string> = {
 };
 
 export function countUnlockedCards(cardsState: Record<string, CardProgressState>): number {
-  return TERRARIUM_CONFIG.cards.reduce((count, card) => {
-    return count + (cardsState[card.id]?.unlocked ? 1 : 0);
-  }, 0);
+  return TERRARIUM_CONFIG.albums.flatMap(album => album.cardIds)
+    .filter(id => cardsState[id]?.unlocked).length;
 }
 
 export function buildEvaluationContext(save: GameSaveData): CardEvaluationContext {

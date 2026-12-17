@@ -201,6 +201,22 @@ export class BottleGroveHud {
       const id=btn.dataset.storyDemo;
       if(isCardStoryId(id))btn.onclick=()=>this.storyReader.open(id,true,()=>btn.focus({preventScroll:true}));
     }
+    const foxPreview = this.rootEl.querySelector<HTMLButtonElement>('[data-fox-preview]')!;
+    foxPreview.hidden = !['localhost', '127.0.0.1', 'nine-tailed-fox-bottle-grove.holin-kewei.workers.dev'].includes(location.hostname)
+      || new URLSearchParams(location.search).get('fox-preview') !== '1';
+    foxPreview.onclick = () => {
+      if (foxPreview.hidden) return;
+      const fox = TERRARIUM_CONFIG.cards.find(card => card.id === 'nine_tailed_fox');
+      if (!fox?.flavor) return;
+      this.showUnlockModal({
+        title: '🦊 九尾狐（#25）',
+        badge: '試看 · ★★★',
+        description: fox.flavor.quote,
+        rewardText: '原卡《秋溪逐光》 · 試看不增加收藏',
+        imageUrl: fox.flavor.imageUrl,
+        maxStarArt: getMaxStarArt(fox.id, { unlocked: true, stars: 3 })
+      });
+    };
     this.draftPanel = new BottleDraftPanel(this.rootEl, async draft => Boolean(await callbacks.onApplyBottleDraft(draft)));
     this.tracker = new DiscoveryTracker(this.rootEl, {
       draft: (from, goal) => { if (this.latestSave) this.draftPanel.open(this.latestSave, from, goal); },
@@ -448,6 +464,7 @@ export class BottleGroveHud {
             <section class="bg-story-demo-shelf" aria-label="免解鎖試讀" data-story-demo-shelf hidden>
               ${STORY_IDS.map(id=>'<button class="bg-card-story-action" type="button" data-story-demo="'+id+'">試讀｜'+cardChapter(id).title+'</button>').join('')}
             </section>
+            <button type="button" class="bg-album-tab" data-fox-preview hidden>試看九尾狐（不改收藏）</button>
             <div class="bg-card-list" data-ref="cardList"></div>
           </div>
           <section class="bg-postcard-album" data-ref="postcardsSection" aria-label="奇遇明信片" hidden></section>
@@ -1076,7 +1093,7 @@ export class BottleGroveHud {
   private buildAlbumSignature(save: GameSaveData, albumId: CardAlbumDefinition['id']): string {
     const album =
       TERRARIUM_CONFIG.albums.find((a) => a.id === albumId) ?? TERRARIUM_CONFIG.albums[0];
-    const cardPart = album.cardIds
+    const cardPart = [...album.cardIds, ...('bonusCardIds' in album ? (album.bonusCardIds ?? []) : [])]
       .map((id) => {
         const report = getCardProgressReport(id, save);
         const st = save.cards[id];
@@ -1260,7 +1277,8 @@ export class BottleGroveHud {
       isAlbumDone ? '✅ 已集滿' : `🎁 套組進度 (${unlockedInAlbum}/${album.cardIds.length})`
     }：${album.completionReward.name} — ${album.completionReward.description}`;
 
-    const cardsHtml = album.cardIds
+    const bonusIds = 'bonusCardIds' in album ? (album.bonusCardIds ?? []) : [];
+    const cardsHtml = [...album.cardIds, ...bonusIds]
       .map((cardId) => {
         const report = getCardProgressReport(cardId, save);
         if (!report) return '';
@@ -1342,7 +1360,7 @@ export class BottleGroveHud {
               <div class="bg-card-content">
                 <div class="bg-card-header">
                   <span class="bg-card-title">${card.code} ${card.name} · ${starsText}</span>
-                  <span class="bg-rarity-badge">${card.rarity}</span>
+                  <span class="bg-rarity-badge">${bonusIds.includes(card.id) ? '番外 · ' : ''}${card.rarity}</span>
                 </div>
                 <div class="bg-card-desc">${card.trigger.description}</div>
                 ${conditionLine}
@@ -1350,7 +1368,7 @@ export class BottleGroveHud {
                 ${flavorQuoteHtml}
                 ${starArtHint}
                 <div class="bg-card-footer">
-                  <span>加成：${bonusSummary}</span>
+                  <span>${bonusIds.includes(card.id) ? '' : '加成：'}${bonusSummary}</span>
                   <div style="display:flex;gap:6px;align-items:center">
                     ${viewFlavorBtnHtml}
                     ${actionHtml}
