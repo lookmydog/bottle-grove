@@ -4,7 +4,7 @@ export type AnimatedStyle = 'christmas' | 'rgb';
 interface Item { id: string; label: string; cost: number; animation?: AnimatedStyle }
 export const ANIMATED_STYLES = {
   christmas: { title: '耶誕雪夜', base: 'christmas_base', frame: 'christmas_frame',
-    detail: '松枝暖燈與細雪，雪橇偶爾飛過。開啟聲音可聽到雪橇鈴和音樂盒。' },
+    detail: '松枝暖燈與細雪，雪橇偶爾飛過。開啟聲音可聽到幾聲清脆的《叮叮噹》。' },
   rgb: { title: '電競 RGB', base: 'rgb_base', frame: 'rgb_frame',
     detail: '霧黑機身與光帶，青藍、紫紅慢慢流過瓶景外緣，不閃爍。' }
 } as const;

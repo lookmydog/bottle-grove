@@ -43,9 +43,10 @@ test('Christmas replaces the ambient loop, follows mute/visibility, and restores
     engine.setAmbience('rain_night', true);
     assert.equal(frequencies.length, 0, 'must not sound before gesture');
     engine.unlock();
-    assert.ok(frequencies.includes(1460), 'sleigh bells');
-    assert.ok(frequencies.some(x => Math.abs(x - 659.255) < .01), 'music box');
-    assert.deepEqual([...intervals.values()].map(x => x.ms), [18_000]);
+    const melody = frequencies.filter((_, index) => index % 2 === 0)
+      .map(hz => Math.round(69 + 12 * Math.log2(hz / 440)));
+    assert.deepEqual(melody, [76, 76, 76, 76, 76, 76, 76, 79, 72, 74, 76]);
+    assert.deepEqual([...intervals.values()].map(x => x.ms), [20_000]);
     const first = frequencies.length;
     engine.setAmbience('dusk', true);
     assert.equal(frequencies.length, first, 'weather changes must not restart a Christmas phrase');
