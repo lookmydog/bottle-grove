@@ -54,3 +54,30 @@
 .bg-nest-story button { margin:3px 6px 3px 0; }
 @media (max-width:360px) { .bg-nest-inner{padding-inline:9px;} .bg-nest-top{padding-inline:10px;} }
 @media (prefers-reduced-motion:reduce) { .bg-nest-cloud {animation:none;} }
+
+.bg-nest-winds,.bg-nest-actions { display:grid; gap:5px; margin-top:7px; }
+.bg-nest-winds {grid-template-columns:repeat(3,1fr);}
+.bg-nest-actions {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);}
+.bg-nest-winds button,.bg-nest-actions button {white-space:nowrap;font-size:13px;}
+.bg-nest-layout {background:#172f3c;border:1px solid #496673;border-radius:11px;padding:5px 8px;}
+.bg-nest-layout summary {cursor:pointer;color:#dce8d1;font-size:14px;padding:7px 0;}
+.bg-nest-layout .bg-nest-instructions {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 6px;}
+.bg-nest-layout .bg-nest-instructions>div:not(.bg-nest-presets) {grid-template-columns:1fr;}
+.bg-nest-layout .bg-nest-instructions .bg-nest-presets {grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));}
+.bg-nest-journal {margin-top:12px;}
+.bg-nest-journal h3 {font-size:14px;margin:0 0 5px;color:#c4dacf;}
+.bg-nest-tales {display:grid;gap:5px;}
+.bg-nest-tales button {text-align:left;}
+.bg-nest-pad,.bg-nest-bell,.bg-nest-leaf {cursor:pointer;}
+.bg-nest-updraft,.bg-nest-softcloud,.bg-nest-bell-ring {opacity:0;}
+[data-nest-wind=rising] .bg-nest-updraft {opacity:.67;}
+[data-nest-wind=rising] .bg-nest-windlines {opacity:.15;}
+[data-nest-wind=rising][data-leaf-socket=gap] .bg-nest-updraft {opacity:.28;}
+[data-arrived=cloud] .bg-nest-softcloud {opacity:.70;animation:cloudNestCloudStretch 3s ease-in-out infinite;}
+[data-arrived=crown] .bg-nest-bell-swing {animation:cloudNestChime 1.35s ease-out;transform-origin:0 6px;}
+[data-arrived=crown] .bg-nest-bell-ring {opacity:.84;}
+@keyframes cloudNestChime {0%,100%{transform:rotate(0deg)}25%{transform:rotate(20deg)}53%{transform:rotate(-13deg)}78%{transform:rotate(6deg)}}
+@keyframes cloudNestCloudStretch {0%,100%{transform:translateY(0px);opacity:.58}50%{transform:translateY(-5px);opacity:.82}}
+@media (prefers-reduced-motion:reduce) {
+ .bg-nest-cloud,.bg-nest-bell-swing,.bg-nest-softcloud {animation:none!important;}
+}

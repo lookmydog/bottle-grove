@@ -1,6 +1,8 @@
 export const NEST_PATHS = {
   lantern: 'M 118 221 C 146 155, 250 137, 298 207',
-  eave: 'M 118 221 C 103 202, 81 208, 72 240'
+  eave: 'M 118 221 C 103 202, 81 208, 72 240',
+  cloud: 'M 118 221 C 142 176, 176 170, 209 210',
+  crown: 'M 118 221 C 180 155, 272 97, 352 142'
 } as const;
 export const NEST_SCENE = `
 <svg class="bg-nest-scene" viewBox="0 0 400 366" aria-hidden="true">
@@ -72,9 +74,34 @@ export const NEST_SCENE = `
    <path d="M149 193Q182 178 220 183M235 182Q251 182 269 173M262 171L271 173 267 179" opacity=".66"/>
    <path d="M166 215Q191 206 212 207M240 206Q252 201 263 196M253 195L266 196 261 202" opacity=".56"/>
  </g>
+ <g class="bg-nest-island">
+   <path d="M170 215Q181 200 195 205Q210 190 222 204Q244 202 247 217Q239 233 213 230Q181 234 170 215Z" fill="#9cb7b8" opacity=".8"/>
+   <path d="M175 213Q184 204 197 207Q213 195 219 208Q234 204 242 214Q226 225 212 221Q192 226 175 213Z" fill="#d1dfd5" opacity=".95"/>
+   <path d="M185 221Q203 221 216 219Q231 221 238 217" fill="none" stroke="#f1e4bf" stroke-width="1.1" opacity=".85"/>
+ </g>
+ <path d="M367 155Q365 146 354 145Q343 141 333 146M356 147Q348 139 341 138" fill="none" stroke="#6c6651" stroke-width="4" stroke-linecap="round"/>
+ <g class="bg-nest-updraft" fill="none" stroke="#d4f4e8" stroke-width="1.25" stroke-linecap="round">
+   <path d="M206 253Q248 221 224 188Q204 156 237 114M231 121L237 114 242 122"/>
+   <path d="M250 265Q278 237 255 208Q237 183 272 150M266 157L272 150 276 158" opacity=".64"/>
+ </g>
  <g class="bg-nest-sockets">
    <ellipse cx="112" cy="253" rx="9.5" ry="4.8"/>
-   <ellipse cx="190" cy="226" rx="10" ry="5.5"/>
+   <ellipse cx="190" cy="232" rx="8" ry="3.7"/>
+   <ellipse cx="210" cy="213" rx="10" ry="4.6"/>
+   <ellipse cx="131" cy="243" rx="9" ry="4.3"/>
+ </g>
+ <g data-nest-pad class="bg-nest-pad">
+   <ellipse cy="1" rx="13" ry="5.3" fill="#536b81" opacity=".6"/>
+   <path d="M-14 0Q-15-4-9-6Q-5-10 0-7Q7-10 10-6Q16-5 14 0Q9 5 1 4Q-8 6-14 0Z" fill="#d3d9e8" stroke="#74899e" stroke-width=".9"/>
+   <path d="M-9 -2Q0 1 9 -2" fill="none" stroke="#f9eee4" stroke-width="1.3" stroke-linecap="round"/>
+ </g>
+ <g data-nest-bell class="bg-nest-bell">
+   <path d="M0 0V10" stroke="#cab98a" stroke-width="1.05"/>
+   <g class="bg-nest-bell-swing">
+    <path d="M-5 12Q-3 9-1 7Q2 6 4 11L6 15Q0 18-6 15Z" fill="#e9be74" stroke="#7d6250" stroke-width="1"/>
+    <circle cy="16" r="1.5" fill="#fff0ae"/>
+    <path d="M8 9Q13 12 9 17M11 6Q19 12 13 20" class="bg-nest-bell-ring" fill="none" stroke="#ffe7a8" stroke-width=".9" stroke-linecap="round"/>
+   </g>
  </g>
  <g data-nest-leaf class="bg-nest-leaf">
    <path d="M-7 9Q1 4 5-11" fill="none" stroke="#473f39" stroke-width="2.1" stroke-linecap="round"/>
@@ -84,6 +111,9 @@ export const NEST_SCENE = `
  <path data-nest-route class="bg-nest-route" fill="none" stroke="#f9dda3" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3 5"/>
  <g class="bg-nest-site" data-site="eave"><circle cx="72" cy="240" r="11"/><text x="66" y="274">近處屋簷</text></g>
  <g class="bg-nest-site" data-site="lantern"><circle cx="298" cy="207" r="12"/><text x="312" y="260">對岸暖燈</text></g>
+ <g class="bg-nest-site" data-site="cloud"><circle cx="209" cy="210" r="11"/><text x="213" y="254">棉雲島</text></g>
+ <g class="bg-nest-site" data-site="crown"><circle cx="352" cy="142" r="11"/><text x="352" y="102">高枝風口</text></g>
+ <g class="bg-nest-softcloud" fill="#f2eadc"><circle cx="211" cy="208" r="4"/><circle cx="224" cy="205" r="2.4"/><circle cx="199" cy="204" r="2.8"/></g>
  <svg data-nest-squirrel width="58" height="43" viewBox="180 0 180 132" overflow="hidden">
   <image href="/art/visitors/squirrel.webp" width="360" height="264"/>
  </svg>

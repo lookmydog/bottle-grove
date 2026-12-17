@@ -1,224 +1,291 @@
-import { canReadNestTale, NEST_TALE, NEST_TALE_TITLE, planCloudNest, rememberCloudLanding,
-  type LeafSocket, type NestChoice, type NestLanding, type NestWind } from '@/engine/cloudNest';
+import { canReadNestTale, NEST_DEFAULT, NEST_LANDINGS, NEST_PRESETS, NEST_TALES, nextNestWind,
+  normalizeCloudNest, planCloudNest, rememberCloudLanding, type CloudNestSave, type NestChoice,
+  type NestLanding, type NestTaleId, type NestWind } from '@/engine/cloudNest';
 import { NEST_PATHS, NEST_SCENE } from './cloudNestScene';
 import './cloudNest.css';
 
-const LANDINGS = { lantern:'對岸暖燈 · 梳毛', eave:'近處屋簷 · 探頭' } as const;
+const TITLES={lantern:'對岸梳毛',eave:'近處探頭',cloud:'蹭雲休息',crown:'在高枝碰鈴'} as const;
+const SITES={lantern:'對岸暖燈',eave:'近處屋簷',cloud:'棉雲島',crown:'高枝風口'} as const;
 const ORIGIN={x:118,y:221};
-const SOCKETS={eave:[112,248],gap:[190,223]} as const;
-const SPRITE_RECTS=['0 0 180 132','180 0 180 132','0 132 180 132','180 132 180 132'] as const;
+const POS={eave:[112,248],gap:[190,226],shore:[133,244],cloud:[209,213],valley:[295,213],crown:[342,144]} as const;
+const SPRITE=['0 0 180 132','180 0 180 132','0 132 180 132','180 132 180 132'] as const;
+const TALE_IDS=Object.keys(NEST_TALES) as NestTaleId[];
+const AIR_TIME={eave:1380,lantern:2220,cloud:1600,crown:2440};
+const SETTLE_TIME={eave:570,lantern:680,cloud:810,crown:680};
+type Hooks={read:()=>CloudNestSave|undefined; save:(state:CloudNestSave)=>void};
 
 export class CloudNestPanel {
-  private readonly dialog=document.createElement('dialog');
-  private readonly scene: SVGSVGElement;
-  private readonly path: SVGPathElement;
-  private readonly squirrel: SVGSVGElement;
-  private readonly leafShape: SVGGElement;
-  private readonly status: HTMLParagraphElement;
-  private readonly tale: HTMLElement;
-  private readonly controls: HTMLButtonElement[];
-  private readonly fly: HTMLButtonElement;
-  private readonly storyButton: HTMLButtonElement;
-  private wind:NestWind='outbound';
-  private leaf:LeafSocket='eave';
-  private seen:readonly NestLanding[]=[];
-  private landing?:NestLanding;
-  private flying=false;
-  private raf?:number;
-  private taleStep=-1;
-  private priorFocus?:HTMLElement;
+  private readonly d=document.createElement('dialog');
+  private state:CloudNestSave={wind:NEST_DEFAULT.wind,layout:NEST_DEFAULT.layout,seen:[]};
+  private readonly q=<T extends Element>(s:string)=>this.d.querySelector<T>(s)!;
   private readonly reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+  private stage!:HTMLElement;
+  private path!:SVGPathElement;
+  private squirrel!:SVGSVGElement;
+  private status!:HTMLParagraphElement;
+  private tale!:HTMLElement;
+  private fly!:HTMLButtonElement;
+  private watch!:HTMLButtonElement;
+  private setup:HTMLButtonElement[]=[];
+  private arrived?:NestLanding;
+  private phase:'idle'|'out'|'return'='idle';
+  private observing=false;
+  private raf?:number;
+  private timer?:ReturnType<typeof setTimeout>;
+  private priorFocus?:HTMLElement;
+  private chapter?:NestTaleId;
+  private step=0;
 
-  constructor(root:HTMLElement) {
-    const d=this.dialog;
+  constructor(root:HTMLElement,private hooks:Hooks) {
+    const d=this.d;
     d.className='bg-cloud-nest';
     d.setAttribute('aria-labelledby','cloud-nest-title');
     d.innerHTML=`
       <header class="bg-nest-top">
-        <div><span class="bg-nest-kicker">瓶景探索 ・ 試作</span><h2 id="cloud-nest-title">雲巢瓶</h2></div>
+        <div><span class="bg-nest-kicker">瓶景探索</span><h2 id="cloud-nest-title">雲巢瓶</h2></div>
         <button type="button" data-nest-close aria-label="關閉雲巢瓶">關閉</button>
       </header>
       <section class="bg-nest-inner">
-        <p class="bg-nest-intro">風從兩岸經過。挪一片擋風葉，看看燈帽小飛鼠會去哪裡。</p>
-        <div class="bg-nest-stage" data-nest-wind="outbound">${NEST_SCENE}</div>
-        <div class="bg-nest-instructions">
-          <div role="group" aria-label="風向">
-            <span>風向</span>
-            <button type="button" data-wind="outbound">順風 →</button>
-            <button type="button" data-wind="returning">← 回風</button>
-          </div>
-          <div role="group" aria-label="擋風葉位置">
-            <span>擋風葉</span>
-            <button type="button" data-leaf="eave">屋簷側</button>
-            <button type="button" data-leaf="gap">雲縫口</button>
-          </div>
+        <p class="bg-nest-intro">布置風路，看燈帽小飛鼠今天選哪裡歇腳。</p>
+        <div class="bg-nest-stage">${NEST_SCENE}</div>
+        <div class="bg-nest-winds" role="group" aria-label="風向">
+          <button type="button" data-wind="outbound">順風 →</button>
+          <button type="button" data-wind="returning">← 回風</button>
+          <button type="button" data-wind="rising">↑ 上升風</button>
         </div>
-        <button type="button" data-nest-fly class="bg-nest-fly">讓飛鼠出發</button>
+        <div class="bg-nest-actions">
+          <button type="button" data-nest-fly class="bg-nest-fly">讓飛鼠出發</button>
+          <button type="button" data-nest-watch aria-pressed="false">靜候日常</button>
+        </div>
         <p class="bg-nest-status" data-nest-status role="status" aria-live="polite"></p>
-        <div class="bg-nest-log" aria-label="已看見的落點">
-          <span data-nest-seen="eave">○ 近處探頭</span><span data-nest-seen="lantern">○ 對岸梳毛</span>
-        </div>
-        <button type="button" data-nest-story class="bg-nest-story-button" hidden>閱讀短篇《${NEST_TALE_TITLE}》</button>
-        <section class="bg-nest-story" data-nest-tale hidden aria-label="飛鼠短篇"></section>
-        <p class="bg-nest-foot">不扣 BE、不改原本的瓶景。看見兩個落點即可閱讀短篇。</p>
+        <details class="bg-nest-layout" open>
+          <summary>布置風路</summary>
+          <div class="bg-nest-instructions">
+            <div class="bg-nest-presets" role="group" aria-label="風路範例">
+              <span>免費套用範例</span>
+              ${Object.entries(NEST_PRESETS).map(([id,p])=>`<button type="button" data-nest-preset="${id}">${p.title}</button>`).join('')}
+            </div>
+            <div role="group" aria-label="擋風葉位置"><span>擋風葉</span>
+              <button type="button" data-leaf="eave">屋簷側</button><button type="button" data-leaf="gap">雲縫口</button>
+            </div>
+            <div role="group" aria-label="引風鈴位置"><span>引風鈴</span>
+              <button type="button" data-bell="valley">谷邊</button><button type="button" data-bell="crown">高枝</button>
+            </div>
+            <div role="group" aria-label="棉雲墊位置"><span>棉雲墊</span>
+              <button type="button" data-pad="shore">岸上</button><button type="button" data-pad="cloud">雲島</button>
+            </div>
+          </div>
+        </details>
+        <section class="bg-nest-journal">
+          <h3>飛鼠小札</h3>
+          <div class="bg-nest-log" aria-label="已看見的日常">${NEST_LANDINGS.map(k=>`<span data-nest-seen="${k}"></span>`).join('')}</div>
+          <div class="bg-nest-tales">${TALE_IDS.map(k=>`<button type="button" data-nest-story="${k}" hidden>閱讀《${NEST_TALES[k].title}》</button>`).join('')}</div>
+          <section class="bg-nest-story" data-nest-tale hidden aria-label="飛鼠短篇"></section>
+        </section>
+        <p class="bg-nest-foot">布置和看過的日常會留存，不扣 BE，也不改其他瓶景。靜候日常只在瓶內運作。</p>
       </section>`;
-    const q=<T extends Element>(s:string)=>d.querySelector<T>(s)!;
-    this.scene=q<SVGSVGElement>('.bg-nest-scene');
-    this.path=q<SVGPathElement>('[data-nest-route]');
-    this.squirrel=q<SVGSVGElement>('[data-nest-squirrel]');
-    this.leafShape=q<SVGGElement>('[data-nest-leaf]');
-    this.status=q<HTMLParagraphElement>('[data-nest-status]');
-    this.tale=q<HTMLElement>('[data-nest-tale]');
-    this.controls=[...d.querySelectorAll<HTMLButtonElement>('[data-wind],[data-leaf]')];
-    this.fly=q<HTMLButtonElement>('[data-nest-fly]');
-    this.storyButton=q<HTMLButtonElement>('[data-nest-story]');
-    this.controls.forEach(b=>b.addEventListener('click',()=>{
-      if(this.flying)return;
-      if(b.dataset.wind)this.wind=b.dataset.wind as NestWind;
-      if(b.dataset.leaf)this.leaf=b.dataset.leaf as LeafSocket;
-      this.taleStep=-1;
-      this.tale.hidden=true;
-      this.landing=undefined;
-      this.setPosition(ORIGIN.x,ORIGIN.y,1);
-      this.render();
+    this.stage=this.q('.bg-nest-stage');
+    this.path=this.q('[data-nest-route]');
+    this.squirrel=this.q('[data-nest-squirrel]');
+    this.status=this.q('[data-nest-status]');
+    this.tale=this.q('[data-nest-tale]');
+    this.fly=this.q('[data-nest-fly]');
+    this.watch=this.q('[data-nest-watch]');
+    this.setup=[...d.querySelectorAll<HTMLButtonElement>('[data-wind],[data-leaf],[data-bell],[data-pad],[data-nest-preset]')];
+    this.setup.forEach(b=>b.addEventListener('click',()=>{
+      if(this.phase!=='idle')return;
+      const preset=b.dataset.nestPreset as keyof typeof NEST_PRESETS|undefined;
+      if(preset){const p=NEST_PRESETS[preset];this.configure(p.wind,p.layout);return;}
+      const layout={...this.state.layout};
+      for(const slot of ['leaf','bell','pad'] as const) if(b.dataset[slot]) {
+        const next=normalizeCloudNest({wind:this.state.wind,layout:{...layout,[slot]:b.dataset[slot]},seen:this.state.seen})!;
+        this.configure(next.wind,next.layout);return;
+      }
+      if(b.dataset.wind)this.configure(b.dataset.wind as NestWind,layout);
     }));
-    this.fly.addEventListener('click',()=>this.takeFlight());
-    this.storyButton.addEventListener('click',()=>{
-      if(!canReadNestTale(this.seen))return;
-      this.taleStep=0;
-      this.showTale();
+    for(const [slot,next] of [
+      ['leaf',()=>({leaf:this.state.layout.leaf==='eave'?'gap':'eave'})],
+      ['bell',()=>({bell:this.state.layout.bell==='valley'?'crown':'valley'})],
+      ['pad',()=>({pad:this.state.layout.pad==='shore'?'cloud':'shore'})],
+    ] as const) this.q(`[data-nest-${slot}]`).addEventListener('click',()=>{
+      if(this.phase!=='idle')return;
+      this.configure(this.state.wind,normalizeCloudNest({layout:{...this.state.layout,...next()}})!.layout);
     });
-    q<HTMLButtonElement>('[data-nest-close]').addEventListener('click',()=>d.close());
-    d.addEventListener('close',()=>{
-      if(this.raf!==undefined)cancelAnimationFrame(this.raf);
-      this.raf=undefined;
-      this.flying=false;
-      if(this.priorFocus?.isConnected)this.priorFocus.focus();
+    TALE_IDS.forEach(id=>this.q(`[data-nest-story="${id}"]`).addEventListener('click',()=>{
+      if(this.phase!=='idle'||!canReadNestTale(this.state.seen,id))return;
+      this.stopWatch();
+      this.chapter=id;this.step=0;this.showTale();
+    }));
+    this.fly.addEventListener('click',()=>{this.stopWatch();if(this.arrived)this.returnFlight(true);else this.beginFlight();});
+    this.watch.addEventListener('click',()=>{
+      if(this.observing){this.stopWatch();return;}
+      if(this.phase!=='idle')return;
+      this.observing=true;
+      if(this.arrived)this.returnFlight();else this.beginFlight();
+    });
+    this.q('[data-nest-close]').addEventListener('click',()=>d.close());
+    d.addEventListener('close',()=>this.resetMotion());
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden&&this.observing)this.stopWatch();
     });
     root.append(d);
-    this.setPosition(ORIGIN.x,ORIGIN.y,1);
   }
 
-  isOpen():boolean {return this.dialog.open;}
+  isOpen():boolean{return this.d.open;}
 
   open():void {
-    if(this.dialog.open)return;
+    if(this.d.open)return;
+    this.state=this.hooks.read()??{wind:NEST_DEFAULT.wind,layout:NEST_DEFAULT.layout,seen:[]};
     this.priorFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
-    this.landing=undefined;
-    this.taleStep=-1;
-    this.tale.hidden=true;
-    this.setPosition(ORIGIN.x,ORIGIN.y,1);
+    this.arrived=undefined;this.tale.hidden=true;this.chapter=undefined;
+    this.position(ORIGIN.x,ORIGIN.y,1);
     this.render();
-    this.dialog.showModal();
-    this.dialog.scrollTop=0;
+    this.d.showModal();
+    this.d.scrollTop=0;
   }
 
-  private setPosition(x:number,y:number,pose:0|1|2|3):void {
+  private configure(wind:NestWind,layout:CloudNestSave['layout']):void {
+    this.stopWatch();
+    this.state={...this.state,wind,layout};
+    this.hooks.save(this.state);
+    this.arrived=undefined;this.tale.hidden=true;this.chapter=undefined;
+    this.position(ORIGIN.x,ORIGIN.y,1);
+    this.render();
+  }
+  private position(x:number,y:number,pose:0|1|2|3):void {
     this.squirrel.setAttribute('x',String(x-28));
     this.squirrel.setAttribute('y',String(y-33));
-    this.squirrel.setAttribute('viewBox',SPRITE_RECTS[pose]);
+    this.squirrel.setAttribute('viewBox',SPRITE[pose]);
   }
 
   private render():void {
-    const plan=planCloudNest(this.wind,this.leaf);
-    this.scene.parentElement!.dataset.nestWind=this.wind;
-    this.scene.parentElement!.dataset.leafSocket=this.leaf;
-    const [x,y]=SOCKETS[this.leaf];
-    this.leafShape.setAttribute('transform',`translate(${x} ${y})`);
-    this.path.setAttribute('d',NEST_PATHS[plan.landing]);
-    this.path.classList.toggle('bg-nest-route-active',this.flying);
-    for(const b of this.controls) {
-      b.setAttribute('aria-pressed',String((b.dataset.wind===this.wind)||(b.dataset.leaf===this.leaf)));
-      b.disabled=this.flying;
+    const {wind,layout,seen}=this.state;
+    const planned=planCloudNest(wind,layout);
+    this.stage.dataset.nestWind=wind;
+    this.stage.dataset.leafSocket=layout.leaf;
+    this.stage.dataset.arrived=this.arrived??'';
+    for(const slot of ['leaf','bell','pad'] as const) {
+      const [x,y]=POS[layout[slot]];
+      this.q(`[data-nest-${slot}]`).setAttribute('transform',`translate(${x} ${y})`);
     }
-    for(const key of ['eave','lantern'] as const) {
-      this.scene.querySelector(`[data-site="${key}"]`)!.classList.toggle('arrived',key===this.landing);
-      const badge=this.dialog.querySelector<HTMLElement>(`[data-nest-seen="${key}"]`)!;
-      const yes=this.seen.includes(key);
-      badge.textContent=(yes?'✓ ':'○ ')+(key==='eave'?'近處探頭':'對岸梳毛');
-      badge.classList.toggle('seen',yes);
+    this.path.setAttribute('d',NEST_PATHS[planned.landing]);
+    this.path.classList.toggle('bg-nest-route-active',this.phase!=='idle');
+    for(const b of this.setup) {
+      const slot=(['wind','leaf','bell','pad'] as const).find(key=>b.dataset[key]);
+      if(slot)b.setAttribute('aria-pressed',String(b.dataset[slot]===(slot==='wind'?wind:layout[slot])));
+      b.disabled=this.phase!=='idle';
     }
-    this.status.textContent=this.flying?'飛鼠出發了…':this.landing?`看見了：${LANDINGS[this.landing]}。`:plan.note;
-    this.status.dataset.nestLanding=this.landing??'';
-    this.fly.disabled=this.flying;
-    this.fly.textContent=this.flying?'滑翔中…':this.landing?'再飛一次':'讓飛鼠出發';
-    this.storyButton.hidden=!canReadNestTale(this.seen);
-    this.storyButton.disabled=this.flying;
+    for(const k of NEST_LANDINGS) {
+      this.q(`[data-site="${k}"]`).classList.toggle('arrived',k===this.arrived);
+      const badge=this.q<HTMLElement>(`[data-nest-seen="${k}"]`);
+      badge.textContent=(seen.includes(k)?'✓ ':'○ ')+TITLES[k];
+      badge.classList.toggle('seen',seen.includes(k));
+    }
+    for(const id of TALE_IDS) {
+      const b=this.q<HTMLButtonElement>(`[data-nest-story="${id}"]`);
+      b.hidden=!canReadNestTale(seen,id);
+      b.disabled=this.phase!=='idle';
+    }
+    this.status.textContent=this.phase==='return'?'飛鼠沿原路回到老枝上。':this.phase==='out'?'飛鼠出發了…':
+      this.arrived?`看見了：${SITES[this.arrived]}・${TITLES[this.arrived]}。`:planned.note;
+    this.status.dataset.nestLanding=this.arrived??'';
+    this.fly.disabled=this.phase!=='idle'||this.observing;
+    this.fly.textContent=this.phase==='out'?'滑翔中…':this.arrived?'再飛一次':'讓飛鼠出發';
+    this.watch.setAttribute('aria-pressed',String(this.observing));
+    this.watch.textContent=this.observing?'停止靜候':'靜候日常';
+    this.watch.disabled=this.phase!=='idle'&&!this.observing;
   }
 
-  private takeFlight():void {
-    if(this.flying||!this.dialog.open)return;
-    this.tale.hidden=true;
-    this.taleStep=-1;
-    this.landing=undefined;
-    const {landing}=planCloudNest(this.wind,this.leaf);
-    this.flying=true;
-    this.render();
-    const travel=landing==='lantern'?2220:1350;
-    const distance=this.path.getTotalLength();
-    const mood=landing==='lantern'?2:3;
-    const end=this.path.getPointAtLength(distance);
-    const finish=()=>{
-      this.raf=undefined;
-      this.flying=false;
-      this.landing=landing;
-      this.seen=rememberCloudLanding(this.seen,landing);
-      this.setPosition(end.x,end.y,mood);
-      this.render();
+  private stopWatch():void {
+    if(this.timer!==undefined)clearTimeout(this.timer);
+    this.timer=undefined;
+    if(this.observing){this.observing=false;this.render();}
+  }
+  private resetMotion():void {
+    this.stopWatch();
+    if(this.raf!==undefined)cancelAnimationFrame(this.raf);
+    this.raf=undefined;this.phase='idle';
+    if(this.priorFocus?.isConnected)this.priorFocus.focus();
+  }
+
+  private animate(duration:number,draw:(t:number)=>void,done:()=>void):void {
+    if(this.reduce.matches){draw(1);done();return;}
+    let elapsed=0,last:number|undefined;
+    const step=(ms:number)=>{
+      if(!this.d.open)return;
+      if(!document.hidden&&last!==undefined)elapsed+=Math.min(84,ms-last);
+      last=ms;
+      if(elapsed>=duration){draw(1);this.raf=undefined;done();}
+      else{draw(elapsed/duration);this.raf=requestAnimationFrame(step);}
     };
-    if(this.reduce.matches){finish();return;}
-    let elapsed=0,previous:number|undefined;
-    const tick=(now:number)=>{
-      if(!this.dialog.open)return;
-      if(!document.hidden&&previous!==undefined)elapsed+=Math.min(90,now-previous);
-      previous=now;
-      if(elapsed<travel) {
-        const p=this.path.getPointAtLength(distance*Math.min(1,elapsed/travel));
-        this.setPosition(p.x,p.y,0);
-      } else if(elapsed<travel+680) {
-        const pose=elapsed-travel<180?1:mood;
-        this.setPosition(end.x,end.y,pose);
-      } else {
-        finish();
-        return;
+    this.raf=requestAnimationFrame(step);
+  }
+  private later(ms:number,action:()=>void):void {
+    this.timer=setTimeout(()=>{
+      this.timer=undefined;
+      if(this.observing&&this.d.open&&!document.hidden)action();
+    },ms);
+  }
+  private beginFlight():void {
+    if(!this.d.open||this.phase!=='idle')return;
+    this.tale.hidden=true;this.chapter=undefined;
+    this.arrived=undefined;this.phase='out';this.render();
+    const {landing}=planCloudNest(this.state.wind,this.state.layout);
+    const distance=this.path.getTotalLength(),end=this.path.getPointAtLength(distance);
+    const pose=landing==='eave'||landing==='crown'?3:2;
+    const air=AIR_TIME[landing],settle=SETTLE_TIME[landing];
+    this.animate(air+settle,t=>{
+      const ms=t*(air+settle);
+      if(ms>=air)this.position(end.x,end.y,ms<air+160?1:pose);
+      else{
+        const point=this.path.getPointAtLength(distance*ms/air);
+        this.position(point.x,point.y,0);
       }
-      this.raf=requestAnimationFrame(tick);
-    };
-    this.raf=requestAnimationFrame(tick);
+    },()=>{
+      this.phase='idle';this.arrived=landing;
+      const seen=rememberCloudLanding(this.state.seen,landing);
+      if(seen!==this.state.seen){this.state={...this.state,seen};this.hooks.save(this.state);}
+      this.render();
+      if(this.observing)this.later(5400,()=>this.returnFlight());
+    });
+  }
+  private returnFlight(replay=false):void {
+    this.phase='return';this.arrived=undefined;this.render();
+    const distance=this.path.getTotalLength();
+    this.animate(1500,t=>{
+      const point=this.path.getPointAtLength(distance*(1-t));
+      this.position(point.x,point.y,t===1?1:0);
+    },()=>{
+      this.phase='idle';
+      if(this.observing)this.state={...this.state,wind:nextNestWind(this.state.wind)};
+      this.render();
+      if(this.observing)this.later(1250,()=>this.beginFlight());
+      else if(replay)this.beginFlight();
+    });
   }
 
   private showTale(choice?:NestChoice):void {
-    const tale=this.tale;
-    tale.hidden=false;
-    tale.replaceChildren();
+    if(!this.chapter)return;
+    const content=NEST_TALES[this.chapter],tale=this.tale;
+    tale.hidden=false;tale.replaceChildren();
     const heading=document.createElement('h3');
-    heading.textContent=`《${NEST_TALE_TITLE}》`;
-    heading.tabIndex=-1;
-    tale.append(heading);
-    const write=(text:string)=>{
-      const p=document.createElement('p');
-      p.textContent=text;
-      tale.append(p);
-    };
+    heading.textContent=`《${content.title}》`;heading.tabIndex=-1;tale.append(heading);
+    const write=(text:string)=>{const p=document.createElement('p');p.textContent=text;tale.append(p);};
     const button=(label:string,action:()=>void)=>{
-      const b=document.createElement('button');
-      b.type='button';
-      b.textContent=label;
-      b.addEventListener('click',action);
-      tale.append(b);
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.addEventListener('click',action);tale.append(b);
     };
-    if(choice) {
-      NEST_TALE.ending[choice].forEach(write);
-      button('重讀短篇',()=>{this.taleStep=0;this.showTale();});
-    } else {
-      write(NEST_TALE.opening[this.taleStep]);
-      if(this.taleStep<NEST_TALE.opening.length-1)button('繼續',()=>{this.taleStep++;this.showTale();});
-      else {
-        button('輕敲欄杆',()=>this.showTale('invite'));
-        button('陪牠坐一會兒',()=>this.showTale('wait'));
+    if(choice){
+      content.ending[choice].forEach(write);
+      button('重讀短篇',()=>{this.step=0;this.showTale();});
+    }else{
+      write(content.opening[this.step]);
+      if(this.step<content.opening.length-1)button('繼續',()=>{this.step++;this.showTale();});
+      else{
+        button(content.choices[0],()=>this.showTale('invite'));
+        button(content.choices[1],()=>this.showTale('wait'));
       }
     }
-    heading.focus({preventScroll:true});
-    heading.scrollIntoView({block:'center'});
+    heading.focus({preventScroll:true});heading.scrollIntoView({block:'center'});
   }
 }
