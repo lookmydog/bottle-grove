@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextVisitorWitnessMs, VISITOR_WITNESS_MS } from '../src/render/visitorWitness.ts';
+import { gardenFocusScreenY, nextVisitorWitnessMs, VISITOR_WITNESS_MS } from '../src/render/visitorWitness.ts';
 
 test('an off-screen visitor never counts in the recorded scene window', () => {
   let seen = 0;
@@ -17,4 +17,10 @@ test('a visitor needs 400 ms continuously in view and cannot count background ti
   }
   assert.equal(nextVisitorWitnessMs(0, 5000, true, 2600, true), 50);
   assert.equal(nextVisitorWitnessMs(25, -50, true, 2600, true), 25);
+});
+
+test('visitor focus targets the open space between the actual HUD bars', () => {
+  assert.equal(gardenFocusScreenY({ top: 0, bottom: 568, height: 568 }, { top: 260, bottom: 453 }, 568), 356.5);
+  assert.equal(gardenFocusScreenY({ top: 20, bottom: 304, height: 284 }, { top: 160, bottom: 260 }, 568), 380);
+  assert.equal(gardenFocusScreenY({ top: 0, bottom: 500, height: 500 }, { top: 490, bottom: 350 }, 500), 310);
 });

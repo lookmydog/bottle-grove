@@ -31,8 +31,9 @@ import { AfterRainLayer } from '@/render/afterRainLayer';
 import { planMossSnail } from '@/engine/mossSnail';
 import { MossSnailLayer } from '@/render/mossSnailLayer';
 import { planSkyVisitor } from '@/engine/skyVisitors';
-import { planGardenVisitor } from '@/engine/gardenVisitors';
+import { planGardenVisitor, type GardenVisitorKind } from '@/engine/gardenVisitors';
 import { GardenVisitorLayer } from '@/render/gardenVisitorLayer';
+import { gardenFocusScreenY } from '@/render/visitorWitness';
 import { SkyVisitorLayer } from '@/render/skyVisitorLayer';
 import type { MoonshadowWalk } from '@/engine/moonshadowWalk';
 import type { HabitatScene } from '@/engine/habitatSystem';
@@ -512,6 +513,21 @@ export class IsoTerrariumGrid {
     const mark = this.residentBird.mark();
     if (!mark) return;
     this.keepBirdPointOnScreen(mark);
+  }
+
+  public focusGardenVisitor(kind: GardenVisitorKind, band: { top: number; bottom: number }): boolean {
+    const visit = planGardenVisitor(this.tiles, this.ambience, this.gridSize);
+    if (!visit || visit.kind !== kind || this.layoutEditing || this.decorating || this.exhibitionTiles) return false;
+    const from = this.gridToBoardLocal(visit.from.x, visit.from.y);
+    const to = this.gridToBoardLocal(visit.to.x, visit.to.y);
+    const { x, y } = this.boardContainer.toGlobal({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - 12 });
+    const {width, height} = this.app.screen;
+    const canvas = this.app.canvas.getBoundingClientRect();
+    const targetY = gardenFocusScreenY(canvas, band, height);
+    this.boardContainer.x += width / 2 - x;
+    this.boardContainer.y += targetY - y;
+    this.gardenVisitor.replay();
+    return true;
   }
 
   private keepBirdPointOnScreen(point: { x: number; y: number }): void {
