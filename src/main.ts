@@ -9,6 +9,7 @@ import { prepareDraftApply } from '@/engine/bottleDraft';
 import './ui/bottleDraft.css';
 import { buyTidalBottle, collectTidalDiscovery, editTidalBottle, type TidalDiscoveryId, type TidalEdit } from '@/engine/tidalBottle';
 import { TidalBottlePanel } from '@/ui/tidalBottle';
+import { CloudNestPanel } from '@/ui/cloudNest';
 import { applySeasonalPurchase, type SeasonalAction } from '@/engine/seasonalCollection';
 import { extraMemoryProgress, recordExtraPhoto, setDeerMemoryInBottle } from '@/engine/extraMemories';
 import { extraMemoryCount } from '@/engine/extraMemoryCollection';
@@ -547,6 +548,7 @@ async function bootstrap() {
     refreshAll();
   });
 
+  const cloudNest = new CloudNestPanel(container);
   const tidalPanel = new TidalBottlePanel({
     read: () => ({ bottle: save.tidalBottle, balance: save.resources.bioEssence, canPurchase: Boolean(save.bottlePair) }),
     buy: exclusive(async () => {
@@ -718,6 +720,7 @@ async function bootstrap() {
       }),
       onSwitchBottle: async (target) => { await switchActiveBottle(target); },
       onOpenTidalBottle: () => { if (!pendingOffline) tidalPanel.open(); },
+      onOpenCloudNest: () => { if (!pendingOffline) cloudNest.open(); },
       onUpgradeCard: exclusive(async (cardId) => {
         const result = upgradeCardStar(save, cardId);
         if (!result.ok) return;
@@ -996,7 +999,7 @@ async function bootstrap() {
       pendingMoonlitSpring = true;
       return true;
     },
-    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow,
+    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow && !cloudNest.isOpen(),
     onFrogCall: () => sound.playFrogCall(),
     onBirdPhotoFrame: () => {
       const request = birdPhotoRequest;
@@ -1151,7 +1154,7 @@ async function bootstrap() {
       }
     }
 
-    if (homecomingArmed && !document.hidden && hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow &&
+    if (homecomingArmed && !document.hidden && hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow && !cloudNest.isOpen() &&
         grid.isMoonshadowHomeLit()) {
       setHomecomingArmed(false);
       try {

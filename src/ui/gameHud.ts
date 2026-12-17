@@ -69,6 +69,7 @@ export interface GameHudCallbacks {
   onBuyBottle: () => Promise<void>;
   onSwitchBottle: (target: BottleId) => Promise<void>;
   onOpenTidalBottle?: () => void;
+  onOpenCloudNest?: () => void;
   onToggleResonanceCard: (id: ResonanceCard) => Promise<void>;
   onUpgradeCard: (id: string) => Promise<void>;
   onBackupSnapshot: () => GameSaveData;
@@ -333,6 +334,7 @@ export class BottleGroveHud {
           <button type="button" class="bg-bottle-btn" data-ref="secondBottle" aria-pressed="false" hidden>第二瓶</button>
           <button type="button" class="bg-bottle-btn bg-bottle-buy" data-ref="buyBottle">＋ 買空瓶 · ${SECOND_BOTTLE_PRICE.toLocaleString()} BE</button>
           <button type="button" class="bg-bottle-btn" data-ref="tidalBottle" aria-haspopup="dialog">潮汐瓶</button>
+          <button type="button" class="bg-bottle-btn" data-ref="cloudNest" aria-haspopup="dialog">雲巢瓶</button>
           <span class="bg-empty-bottle-hint" data-ref="emptyBottleHint" hidden>選設施，點空格開始</span>
           <button type="button" class="bg-bottle-btn bg-visitor-collect" data-ref="collectVisitor" hidden></button>
         </div>
@@ -699,6 +701,7 @@ export class BottleGroveHud {
     });
     this.collectVisitorBtn.addEventListener('click', () => this.callbacks.onCollectNextVisitor());
     this.rootEl.querySelector('[data-ref="tidalBottle"]')?.addEventListener('click', () => this.callbacks.onOpenTidalBottle?.());
+    this.rootEl.querySelector('[data-ref="cloudNest"]')?.addEventListener('click', () => this.callbacks.onOpenCloudNest?.());
     this.originalBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('original'));
     this.secondBottleBtn.addEventListener('click', () => void this.callbacks.onSwitchBottle('second'));
     this.buyBottleBtn.addEventListener('click', () => {
