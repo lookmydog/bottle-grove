@@ -1,4 +1,5 @@
 import { AmbienceMode } from '@/config/terrariumConfig';
+import { CHRISTMAS_PHRASE_INTERVAL, scheduleChristmasPhrase } from './christmasAudio';
 
 interface AmbienceAudioProfile {
   scale: number[];
@@ -94,6 +95,8 @@ export class TerrariumSoundEngine {
   private noiseGain: GainNode | null = null;
   private noiseFilter: BiquadFilterNode | null = null;
   private ambience: AmbienceMode = 'day';
+  private christmas = false;
+  private ambientVoices: GainNode | null = null;
   private enabled = true;
   private noteTimer: number | null = null;
   private isHidden = false;
@@ -114,6 +117,7 @@ export class TerrariumSoundEngine {
   }
 
   public setEnabled(enabled: boolean): void {
+    const changed = this.enabled !== enabled;
     this.enabled = enabled;
     try {
       window.localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
@@ -121,6 +125,7 @@ export class TerrariumSoundEngine {
       // ignore storage errors
     }
     this.syncMasterVolume();
+    if (changed && this.christmas) this.restartAmbientLoop();
   }
 
   public toggleEnabled(): boolean {
@@ -133,8 +138,10 @@ export class TerrariumSoundEngine {
   }
 
   public setPageHidden(hidden: boolean): void {
+    if (this.isHidden === hidden) return;
     this.isHidden = hidden;
     this.syncMasterVolume();
+    if (this.christmas) this.restartAmbientLoop();
   }
 
   public unlock(): void {
@@ -150,7 +157,7 @@ export class TerrariumSoundEngine {
       this.masterGain.connect(this.ctx.destination);
 
       this.setupAmbienceNoiseBed();
-      this.applyAmbienceAudioProfile(this.ambience);
+      this.applyAmbienceAudioProfile();
       this.restartAmbientLoop();
     }
 
@@ -159,13 +166,13 @@ export class TerrariumSoundEngine {
     }
   }
 
-  public setAmbience(ambience: AmbienceMode): void {
-    if (this.ambience === ambience) return;
+  public setAmbience(ambience: AmbienceMode, christmas = false): void {
+    const oldProfile = this.christmas ? 'christmas' : this.ambience;
     this.ambience = ambience;
-    this.applyAmbienceAudioProfile(ambience);
-    if (this.ctx) {
-      this.restartAmbientLoop();
-    }
+    this.christmas = christmas;
+    if (oldProfile === (christmas ? 'christmas' : ambience)) return;
+    this.applyAmbienceAudioProfile();
+    this.restartAmbientLoop();
   }
 
   public playFrogCall(): void {
@@ -280,9 +287,9 @@ export class TerrariumSoundEngine {
     noise.start();
   }
 
-  private applyAmbienceAudioProfile(mode: AmbienceMode): void {
+  private applyAmbienceAudioProfile(): void {
     if (!this.ctx || !this.noiseGain || !this.noiseFilter) return;
-    const profile = AMBIENCE_PROFILES[mode];
+    const profile = this.christmas ? { noiseGain: .026, filterFreq: 680 } : AMBIENCE_PROFILES[this.ambience];
     const now = this.ctx.currentTime;
     this.noiseFilter.frequency.setTargetAtTime(profile.filterFreq, now, 0.4);
     this.noiseGain.gain.setTargetAtTime(profile.noiseGain, now, 0.55);
@@ -294,13 +301,37 @@ export class TerrariumSoundEngine {
       this.noteTimer = null;
     }
 
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    if (this.ambientVoices) {
+      // The finite scheduled notes may finish, but no longer sound in the next scene.
+      this.ambientVoices.gain.cancelScheduledValues(now);
+      this.ambientVoices.gain.setTargetAtTime(0, now, .035);
+      const old = this.ambientVoices;
+      window.setTimeout(() => old.disconnect(), 300);
+      this.ambientVoices = null;
+    }
+    if (this.christmas && !this.canPlay()) return;
+
+    const voices = this.ctx.createGain();
+    voices.connect(this.masterGain);
+    this.ambientVoices = voices;
+    if (this.christmas) {
+      const phrase = () => {
+        if (this.canPlay() && this.ambientVoices === voices) scheduleChristmasPhrase(this.ctx!, voices);
+      };
+      phrase();
+      this.noteTimer = window.setInterval(phrase, CHRISTMAS_PHRASE_INTERVAL);
+      return;
+    }
+
     const profile = AMBIENCE_PROFILES[this.ambience];
     this.noteTimer = window.setInterval(() => {
       if (!this.canPlay()) return;
       if (Math.random() > profile.playChance) return;
 
       const freq = profile.scale[Math.floor(Math.random() * profile.scale.length)];
-      this.playEnvelopeTone(freq, profile.attack, profile.duration, profile.volume, profile.wave);
+      this.playEnvelopeTone(freq, profile.attack, profile.duration, profile.volume, profile.wave, voices);
 
       if (profile.harmonicRatio && Math.random() < 0.45) {
         this.playEnvelopeTone(
@@ -308,7 +339,8 @@ export class TerrariumSoundEngine {
           profile.attack + 0.03,
           profile.duration * 1.15,
           profile.volume * 0.55,
-          'sine'
+          'sine',
+          voices
         );
       }
     }, profile.intervalMs);
@@ -319,7 +351,8 @@ export class TerrariumSoundEngine {
     attack: number,
     duration: number,
     volume: number,
-    type: OscillatorType
+    type: OscillatorType,
+    output = this.masterGain
   ): void {
     if (!this.canPlay()) return;
     const ctx = this.ctx!;
@@ -334,7 +367,7 @@ export class TerrariumSoundEngine {
     gain.gain.linearRampToValueAtTime(volume, now + attack);
     gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
 
-    osc.connect(gain).connect(this.masterGain!);
+    osc.connect(gain).connect(output!);
     osc.start(now);
     osc.stop(now + duration + 0.03);
   }
