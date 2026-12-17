@@ -1288,3 +1288,14 @@
 .bg-visitor-focus { min-height: 44px; }
 .bg-observation-card .bg-visitor-focus { margin: 4px 0 0; }
 .bg-visitor-ready[hidden], .bg-visitor-focus[hidden] { display: none; }
+
+.bg-return-view[hidden], .bg-quiet-controls button.bg-return-view[hidden] { display: none; }
+.bg-bottom-dock > .bg-return-view {
+  align-self: flex-end;
+  margin-inline-end: max(12px, env(safe-area-inset-right, 0px));
+  min-height: 44px;
+  padding-inline: 13px;
+  border-color: #a08955;
+  background: #304536;
+  color: #fff1ce;
+}
