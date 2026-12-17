@@ -1,3 +1,4 @@
+import { facilitySkinPath } from '@/config/workshopArt';
 import { birdPhotoTitles, type BirdPhotoActivity } from '@/engine/duskBirdResident';
 import { WATER_STYLES, WATER_DESIGN_COST, makeWaterDesign, planWaterDesign,
   type WaterDesignbook, type WaterDraft, type WaterStyle } from '@/engine/waterDesign';
@@ -428,7 +429,15 @@ export class BottleWorkshop {
         ));
         b.dataset.facilitySkin = item.id;
         b.setAttribute('aria-label', item.label + '：' + label);
-        chip.append(el('span', item.icon, 'bg-workshop-swatch'),
+        const swatch = el('span', item.icon, 'bg-workshop-swatch bg-workshop-skin-art');
+        swatch.setAttribute('aria-hidden', 'true');
+        const portrait = new Image();
+        portrait.alt = '';
+        portrait.width = portrait.height = 48;
+        portrait.decoding = 'async';
+        portrait.addEventListener('load', () => swatch.replaceChildren(portrait), { once: true });
+        portrait.src = facilitySkinPath(item.id, 3);
+        chip.append(swatch,
           el('strong', selected ? item.label + '（使用中）' : item.label), el('small', item.detail), b);
         list.append(chip);
       }

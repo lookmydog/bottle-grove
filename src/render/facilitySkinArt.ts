@@ -1,9 +1,51 @@
-import { Graphics } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { facilitySkinPath } from '@/config/workshopArt';
 import type { AmbienceMode } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 import type { FacilitySkinId } from '@/engine/bottleDecor';
 
+const painted = new Map<string, Texture>();
+
+export async function loadFacilitySkins(ids: readonly FacilitySkinId[]): Promise<void> {
+  await Promise.allSettled(ids.flatMap(id => [1, 2, 3].map(async level => {
+    const path = facilitySkinPath(id, level);
+    if (!painted.has(path)) painted.set(path, await Assets.load<Texture>(path));
+  })));
+}
+
 export function createFacilitySkinArt(id: FacilitySkinId, tile: PlacedTile, x: number, y: number,
+  tileWidth: number, ambience: AmbienceMode): Container {
+  const texture = painted.get(facilitySkinPath(id, tile.level));
+  if (!texture) return createFallbackSkin(id, tile, x, y, tileWidth, ambience);
+  const art = new Container();
+  art.eventMode = 'none';
+  art.position.set(x, y);
+  art.scale.set(tileWidth / 78);
+  const sprite = new Sprite(texture);
+  const level = tile.level;
+  // Anchor every level to the old ground contact, and cap both axes so adjacent tiles stay readable.
+  const w = id === 'celadon_moon_pool' ? 34 + 6 * level : id === 'birch_dusk_bough' ? 31 + 8 * level : 27 + 3 * level;
+  const h = id === 'celadon_moon_pool' ? 14 + 7 * level : 25 + 13 * level;
+  sprite.anchor.set(.5, 1);
+  sprite.y = id === 'celadon_moon_pool' ? 7 : 5;
+  sprite.scale.set(Math.min(w / texture.width, h / texture.height));
+  sprite.tint = ambience === 'rain_night' ? 0xc0dae6
+    : ambience === 'dusk' && id === 'birch_dusk_bough' ? 0xffd193
+    : ambience === 'night' || ambience === 'aurora_night' ? 0xcbd6ed : 0xffffff;
+  art.addChild(sprite);
+  if (id === 'celadon_moon_pool' && ambience === 'rain_night') {
+    const sheen = new Graphics();
+    const waterY = -3 - 2.5 * level;
+    sheen.moveTo(-6, waterY).quadraticCurveTo(-1, waterY + 2, 4, waterY - 1)
+      .stroke({ color: 0xe5ffff, alpha: .64, width: .8, cap: 'round' });
+    sheen.moveTo(-2, waterY + 2).lineTo(3, waterY + 2)
+      .stroke({ color: 0xbfe8ee, alpha: .45, width: .6, cap: 'round' });
+    art.addChild(sheen);
+  }
+  return art;
+}
+
+function createFallbackSkin(id: FacilitySkinId, tile: PlacedTile, x: number, y: number,
   tileWidth: number, ambience: AmbienceMode): Graphics {
   const a = new Graphics();
   a.eventMode = 'none';
