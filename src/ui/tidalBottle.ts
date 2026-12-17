@@ -19,19 +19,8 @@ export interface TidalBottlePanelHooks {
   edit: (action: TidalEdit) => Promise<boolean | undefined>;
 }
 
-const art: Record<TidalObject, string> = {
-  pool: '<ellipse cx="20" cy="27" rx="15" ry="7" fill="#568b90" stroke="#aacacc"/><path d="M10 27q10 4 20 0m-15-2 8-1" fill="none" stroke="#a8ddd8"/><path d="m5 27 3-7 5 1M27 22l4-3 4 7" fill="none" stroke="#c6ccb2" stroke-width="2"/>',
-  reed: '<ellipse cx="20" cy="30" rx="12" ry="4" fill="#5a887a"/><path d="M17 30q0-12-4-21m8 21q1-13 7-24m-6 26q5-10 12-13M16 30q-4-8-9-9" fill="none" stroke="#9fc795" stroke-width="2" stroke-linecap="round"/><path d="M14 14q-7-2-6-8q7 1 6 8m12 0q0-9 7-10q0 7-7 10" fill="#d1de9f"/>',
-  rock: '<ellipse cx="20" cy="31" rx="14" ry="4" fill="#525f69"/><path d="m6 29 4-10 8-5 11 2 6 12-8 4-14-1z" fill="#909da4" stroke="#c3c3ae"/><path d="m10 20 9 5 10-8m-10 8 2 6M8 28l5-2" fill="none" stroke="#64777b"/>',
-  wood: '<ellipse cx="20" cy="31" rx="16" ry="4" fill="#536761"/><path d="M5 29 10 24 21 23 32 15 35 21 26 27 20 31 10 32z" fill="#ae8d68" stroke="#dfbd90"/><path d="m13 27 7-1 9-7m-10 7-2-6" fill="none" stroke="#715a44" stroke-width="2"/>',
-
-  shell: '<path d="M8 26q-4-5 0-9 5-9 12-9t12 9q4 7-2 11l-9-3-7 3z" fill="#e8bea2" stroke="#ffe1c0"/><path d="M20 12v13m-7-10 6 11m8-11-6 11" fill="none" stroke="#b57871"/>',
-  lamp: '<path d="M20 34V8m-9 0h18L26 24H14z" fill="#ffdb84" stroke="#836855" stroke-width="2"/><path d="M12 10l8-5 8 5M17 25h6" fill="none" stroke="#fff4cc" stroke-width="2"/>',
-  kelp: '<path d="M18 35Q8 23 16 5q6 6 4 14 1-11 12-13 2 8-8 15 11-4 10 3-5 9-12 11z" fill="#497a59" stroke="#a8dba2"/><path d="M21 33q-3-11 8-23" fill="none" stroke="#c1df8d"/>',
-  glass: '<path d="m9 22 12-14 12 12-6 11H14z" fill="#a4d8d2" stroke="#dafff2"/><path d="m21 8-2 14 8 9m-18-9h10l14-2" fill="none" stroke="#f7e5f7" stroke-width="2"/>',
-};
-const svg = (id: keyof typeof art, extra = '') =>
-  '<svg viewBox="0 0 40 40" aria-hidden="true" class="' + extra + '">' + art[id] + '</svg>';
+const sprite = (id: TidalObject, extra = '') =>
+  '<span aria-hidden="true" data-tidal-prop="' + id + '" class="bg-tidal-prop ' + extra + '"></span>';
 const fmt = (n: number) => n.toLocaleString('zh-TW');
 const eq = (a: TidalPoint | undefined, b: TidalPoint) => a?.x === b.x && a.y === b.y;
 
@@ -43,6 +32,7 @@ export class TidalBottlePanel {
   private readonly shore = new TidalShorePreview();
   private shoreReady = false;
   private tool: Tool = 'move';
+  private showGrid = false;
   private selected?: TidalPoint;
   private busy = false;
   private showBook = false;
@@ -92,6 +82,7 @@ export class TidalBottlePanel {
     this.selectedCard = undefined;
     this.selected = undefined;
     this.tool = 'move';
+    this.showGrid = false;
     this.notice = '';
     this.render();
     this.el.showModal();
@@ -174,7 +165,7 @@ export class TidalBottlePanel {
         (steppingRock ? '，石頂露出水面' : '') + (visitorNames.length ? '，' + visitorNames.join('、') : '') + '"' +
         (reflection ? ' data-reflection="true"' : '') +
         (tile?.kind === 'pool' ? ' data-tidal-water="pool"' : '') +
-        (!editable || this.busy ? ' disabled' : '') + '>' + (tile ? svg(tile.kind, 'bg-tidal-object') : '') +
+        (!editable || this.busy ? ' disabled' : '') + '>' + (tile ? sprite(tile.kind, 'bg-tidal-object') : '') +
         (reflection ? '<span class="bg-tidal-reflection"></span>' : '') +
         (signs ? '<span class="bg-tidal-sighting" aria-hidden="true"></span>' : '') +
         creatures + '</button>';
@@ -193,7 +184,7 @@ export class TidalBottlePanel {
       : '退潮了。試著把潮水池和浮木放在同一塊潮痕石旁。');
     const choices = (Object.entries(TIDAL_OBJECTS) as [TidalObject, typeof TIDAL_OBJECTS[TidalObject]][])
       .map(([kind, option]) => '<button type="button" data-tool="' + kind +
-        '" aria-pressed="' + (kind === this.tool) + '" title="' + option.detail + '">' + svg(kind) + option.name + '</button>').join('');
+        '" aria-pressed="' + (kind === this.tool) + '" title="' + option.detail + '">' + sprite(kind) + option.name + '</button>').join('');
     const observation = editable ? sightings.map(({id}) => {
       const entry=TIDAL_DISCOVERIES.find(item=>item.id===id)!;
       return seen.has(id) ? '<span class="bg-tidal-encounter">' + entry.name + ' · 已收錄</span>' :
@@ -202,8 +193,11 @@ export class TidalBottlePanel {
     const tideButtons = (['low','high'] as const).map(t =>
       '<button type="button" data-tide="' + t + '" aria-pressed="' + (model.tide === t) +
       '"' + (this.busy ? ' disabled' : '') + '>' + (t === 'low' ? '低潮' : '高水位') + '</button>').join('');
+    const gridButton = editable
+      ? '<button type="button" data-command="grid" aria-pressed="' + this.showGrid + '">造景格線</button>' : '';
     const tideControls =
-      '<div class="bg-tidal-toggles" role="group" aria-label="切換瓶景水位">' + tideButtons + '</div>';
+      '<div class="bg-tidal-toggles"><div role="group" aria-label="切換瓶景水位">' + tideButtons + '</div>' +
+      gridButton + '</div>';
     this.el.innerHTML = heading + viewNav +
       (demo ? '<p class="bg-tidal-about">試走不花 BE、不改你的瓶景。先切水位對照路線，再挪動浮木看看牠會怎麼走。</p>' + tideControls +
         '<div class="bg-tidal-crab-actions"><button type="button" data-command="crab-move">浮木移到' +
@@ -211,7 +205,8 @@ export class TidalBottlePanel {
         '</button><button type="button" data-command="crab-replay">再看一次</button></div>' :
         '<p class="bg-tidal-about">在這裡切換水位，看看潮水和訪客怎麼變。輕晃或輕拍只會起波，不會改水位。</p>' +
         tideControls + this.water.markup) +
-      '<div class="bg-tidal-grid tide-' + model.tide + (demo ? '' : ' has-waterline') +
+      '<div class="bg-tidal-grid tide-' + model.tide + (demo ? ' is-crab-demo' : ' has-waterline') +
+      ((demo || editable && this.showGrid) ? ' shows-grid' : '') +
       '" role="group" aria-label="潮汐瓶 8×8 造景">' + cells +
       (demo ? '' : this.shore.markup()) + tidalCrabMarkup(crab,demo || this.crabTrace,high) + '</div>' +
       '<p class="bg-tidal-scene" role="status">' + scene + '</p>' +
@@ -259,6 +254,12 @@ export class TidalBottlePanel {
     if (target.dataset.command === 'motion') { await this.water.toggle(); return; }
     if (target.dataset.command === 'ripple') { this.water.tap(); return; }
     if (this.busy) return;
+    if (target.dataset.command === 'grid') {
+      if (!this.hooks.read().bottle) return;
+      this.showGrid = !this.showGrid;
+      this.render('[data-command="grid"]');
+      return;
+    }
     if (target.dataset.command === 'crab-trace') {
       this.crabTrace = !this.crabTrace;
       this.render('[data-command="crab-trace"]');
@@ -325,6 +326,7 @@ export class TidalBottlePanel {
     const tool = target.dataset.tool as Tool | undefined;
     if (tool) {
       this.tool = tool;
+      this.showGrid = true;
       this.selected = undefined;
       this.render('[data-tool="' + tool + '"]');
       return;
@@ -338,6 +340,7 @@ export class TidalBottlePanel {
       if (!this.selected) {
         if (!bottle.tiles.some(t => eq(t, at))) return;
         this.selected = at;
+        this.showGrid = true;
         this.render(focus);
         return;
       }

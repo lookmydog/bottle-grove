@@ -16,7 +16,9 @@ export function shoreRows(height: number): number[] {
 /** A softly rounded version of the same grid shoreline used by the discovery rules. */
 export function shorePath(height: number, phase=0, depth=0): string {
   const rows=shoreRows(height);
-  const y=(col:number,x:number)=>round(rows[col]+depth+phase*Math.sin(x*2.1+phase*12));
+  // Tiny irregularities read like a painted edge but stay well within the same wet cells.
+  const y=(col:number,x:number)=>round(rows[col]+depth + .024*Math.sin(x*2.3)
+    + .018*Math.sin(x*5.7) + phase*Math.sin(x*2.1+phase*12));
   let d='M0 '+y(0,0);
   for (let col=0; col<TIDAL_SIZE; col++) {
     const edge=col+1;
@@ -25,13 +27,24 @@ export function shorePath(height: number, phase=0, depth=0): string {
     } else if (rows[col]===rows[col+1]) {
       d += ' L'+edge+' '+y(col,edge);
     } else {
-      const l=round(edge-.16), r=round(edge+.16), a=y(col,l), b=y(col+1,r);
+      const l=round(edge-.26), r=round(edge+.26), a=y(col,l), b=y(col+1,r);
       d+=' L'+l+' '+a+' C'+edge+' '+a+' '+edge+' '+b+' '+r+' '+b;
     }
   }
   return d;
 }
 const cover = (h:number,p=0) => shorePath(h,p)+' L8 8 L0 8 Z';
+
+// A few brush marks anchored to the sea, clipped by the live tide mask.
+const washStrokes = [
+  'M.05 7.73q.31 -.035 .54 -.09t.66 -.02', 'M1.39 7.36q.18 -.09 .59 -.095',
+  'M1.95 6.52q.24 -.05 .43 -.02t.51 -.09', 'M2.49 7.57q.33 .02 .58 -.11t.66 -.08',
+  'M3.09 5.25q.24 -.095 .75 -.105', 'M3.79 6.2q.39 -.1 .71 -.04t.52 -.07',
+  'M4.39 7.15q.32 -.08 .56 -.065', 'M5.08 6.85q.2 -.13 .49 -.12t.53 -.12',
+  'M6.29 7.61q.38 -.16 .68 -.16t.63 -.11', 'M6.93 6.47q.19 -.14 .54 -.14t.55 -.16',
+  'M5.63 5.22q.16 -.06 .43 -.1', 'M7.16 4.78q.33 -.07 .67 -.16'
+].map((path,i) => '<path d="'+path+'" stroke-width="'+(i % 3 === 1 ? '.045' : '.023')+'" opacity="'+
+  (i % 3 === 0 ? '.29' : '.19')+'"/>').join('');
 
 const standingWater = Array.from({length:8}, (_,x) => {
   const y=low[x]-.35-(x%3)*.19;
@@ -57,15 +70,18 @@ export class TidalShorePreview {
   markup():string {
     return '<svg class="bg-tidal-shore" viewBox="0 0 8 8" aria-hidden="true">' +
       '<defs><linearGradient id="bg-tidal-shore-water" x2="0" y2="1" gradientUnits="objectBoundingBox">' +
-      '<stop stop-color="#91d8ca" stop-opacity=".79"/><stop offset=".35" stop-color="#5eaea9"/><stop offset="1" stop-color="#285d6d"/></linearGradient>' +
-      '<linearGradient id="bg-tidal-shore-wet" x2="0" y2="1"><stop stop-color="#5e6c52" stop-opacity=".48"/><stop offset="1" stop-color="#56716b" stop-opacity=".69"/></linearGradient>' +
+      '<stop stop-color="#8aafa0" stop-opacity=".93"/><stop offset=".28" stop-color="#658f8c"/><stop offset="1" stop-color="#294f5e"/></linearGradient>' +
+      '<linearGradient id="bg-tidal-shore-wet" x2="0" y2="1"><stop stop-color="#7d7358" stop-opacity=".31"/><stop offset="1" stop-color="#716b57" stop-opacity=".59"/></linearGradient>' +
       '<clipPath id="bg-tidal-wet-clip"><path data-shore-wet-clip clip-rule="evenodd"/></clipPath><clipPath id="bg-tidal-sea-clip"><path data-shore-sea-clip/></clipPath></defs>' +
       '<path data-shore-wet fill-rule="evenodd" fill="url(#bg-tidal-shore-wet)"/><g clip-path="url(#bg-tidal-wet-clip)" fill="#629491" stroke="#b3ceab" stroke-width=".019">' +
       standingWater + '</g><path data-shore-fill fill="url(#bg-tidal-shore-water)"/>' +
-      '<g clip-path="url(#bg-tidal-sea-clip)" fill="none"><path data-shore-shallow stroke="#b2e1c9" stroke-width=".32" opacity=".26"/>' +
-      '<path data-shore-ripple stroke="#b1e1d3" stroke-width=".026" stroke-dasharray=".68 .09 .19 .28" opacity=".55"/>' +
-      '<path data-shore-deeper stroke="#b0e2d8" stroke-width=".018" stroke-dasharray=".29 .18 .42 .58" opacity=".32"/></g>' +
-      '<path data-shore-edge fill="none" stroke="#d3edd5" stroke-width=".032" opacity=".84"/></svg>';
+      '<g clip-path="url(#bg-tidal-sea-clip)" fill="none">' +
+      '<image href="/art/tidal-scene/water-grain.webp" width="8" height="8" opacity=".20" style="mix-blend-mode:soft-light"/>' +
+      '<g stroke="#d4e1c7" stroke-linecap="round">' + washStrokes + '</g>' +
+      '<path data-shore-shallow stroke="#d1ddbb" stroke-width=".29" opacity=".28"/>' +
+      '<path data-shore-ripple stroke="#dae8ca" stroke-width=".026" stroke-linecap="round" stroke-dasharray=".52 .12 .15 .26 .8 .34" opacity=".44"/>' +
+      '<path data-shore-deeper stroke="#d6e5cb" stroke-width=".020" stroke-linecap="round" stroke-dasharray=".37 .24 .58 .24 .18 .36" opacity=".22"/></g>' +
+      '<path data-shore-edge fill="none" stroke="#e7edd2" stroke-width=".032" stroke-linecap="round" opacity=".85"/></svg>';
   }
 
   draw(root: ParentNode,tide:Tide):void {

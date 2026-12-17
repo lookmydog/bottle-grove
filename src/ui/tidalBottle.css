@@ -190,3 +190,48 @@
 .bg-tidal-crab-actions button[aria-pressed="true"] {
   border-color: #b8eee1; color: #183a3b;
 }
+
+/* Paint the sand once behind the entire board; cells remain the actual hit targets. */
+.bg-tidal-grid {
+  background: #c4a47a url('/art/tidal-scene/sand.webp') center / cover no-repeat;
+  border-color: #938366;
+}
+.bg-tidal-panel :is(.has-waterline, .is-crab-demo) button.bg-tidal-cell {
+  background: transparent;
+  border-color: transparent;
+  transition: none;
+}
+.bg-tidal-panel .is-crab-demo button.bg-tidal-cell.is-wet {
+  background: #426c6e;
+}
+/* Guide lines sit above the water too, but can never capture touch. */
+.bg-tidal-grid.shows-grid::after {
+  content: ""; position: absolute; inset: 3px; z-index: 2; pointer-events: none;
+  background-image: linear-gradient(to right, #4c3d324f 1px, transparent 1px),
+    linear-gradient(to bottom, #4c3d324f 1px, transparent 1px);
+  background-size: 12.5% 12.5%;
+  box-shadow: inset -1px -1px #4c3d324f;
+}
+.bg-tidal-panel .shows-grid button.bg-tidal-cell.is-selected {
+  box-shadow: inset 0 0 0 2px #fff0a7, inset 0 0 0 4px #5a493ca6;
+  z-index: 2;
+}
+.bg-tidal-panel button.bg-tidal-cell:focus-visible { z-index: 2; }
+.bg-tidal-prop {
+  display: inline-block;
+  background-image: url('/art/tidal-scene/objects.webp');
+  background-size: 400% 200%;
+  background-repeat: no-repeat;
+}
+.bg-tidal-prop[data-tidal-prop="pool"] { background-position: 0 0; }
+.bg-tidal-prop[data-tidal-prop="reed"] { background-position: 33.333333% 0; }
+.bg-tidal-prop[data-tidal-prop="rock"] { background-position: 66.666667% 0; }
+.bg-tidal-prop[data-tidal-prop="wood"] { background-position: 100% 0; }
+.bg-tidal-prop[data-tidal-prop="shell"] { background-position: 0 100%; }
+.bg-tidal-prop[data-tidal-prop="lamp"] { background-position: 33.333333% 100%; }
+.bg-tidal-prop[data-tidal-prop="kelp"] { background-position: 66.666667% 100%; }
+.bg-tidal-prop[data-tidal-prop="glass"] { background-position: 100% 100%; }
+.bg-tidal-tools .bg-tidal-prop { width: 1.5em; height: 1.5em; flex: 0 0 auto; }
+.bg-tidal-object { inset: 0; width: 100%; height: 100%; }
+.bg-tidal-toggles > [role="group"] { display: flex; flex-wrap: wrap; gap: 7px; }
+.bg-tidal-toggles [data-command="grid"] { margin-inline-start: auto; }
