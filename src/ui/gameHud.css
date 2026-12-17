@@ -1022,14 +1022,32 @@
 .bg-memory-diptych {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  align-items: start;
+  gap: 9px;
+  margin: 8px 0 2px;
+}
+.bg-memory-diptych figure { margin: 0; min-width: 0; }
+.bg-memory-diptych [data-memory-layout="wide"] { grid-column: 1 / -1; }
+.bg-memory-diptych[data-pair-layout="mixed"] [data-memory-layout="portrait"] {
+  grid-column: 1 / -1;
+  width: min(55%, 210px);
+  justify-self: center;
 }
 .bg-extra-memories .bg-memory-diptych img {
+  display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  margin: 4px auto 0;
+  object-fit: contain;
+  margin: 0;
+}
+.bg-memory-diptych figcaption {
+  color: #e3cea1;
+  text-align: center;
+  font-size: .75rem;
+  margin: 3px 0 0;
+}
+@media (min-width: 720px) {
+  .bg-memory-diptych[data-pair-layout="panorama"] [data-memory-layout="wide"] { grid-column: auto; }
 }
 .bg-collection-filter { margin-block: 8px; }
 .bg-collection-filter [role="group"] { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1183,11 +1201,11 @@
 }
 .bg-postcard-tile[data-postcard-state="pending"] { border-color: #d3ad58; }
 .bg-postcard-thumb {
-  display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 1.64;
+  display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 1.5;
   overflow: hidden; background: radial-gradient(ellipse, #50513d, #303d33);
   border-bottom: 1px solid #607162;
 }
-.bg-postcard-thumb img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
+.bg-postcard-thumb img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain; }
 .bg-postcard-stamp {
   display: grid; place-items: center; inline-size: 45px; block-size: 34px; color: #ddca98;
   border: 1px solid #a59165; border-radius: 4px; font: 1.48rem Georgia, serif;

@@ -140,6 +140,7 @@ export class IsoTerrariumGrid {
   private decorating = false;
   private quietView = false;
   private readonly baseGridGraphics = new Graphics();
+  private readonly browsingGrid = new Graphics();
   private readonly frameGraphics = new Graphics();
   private readonly tilesContainer = new Container();
   private readonly editingGrid = new Graphics();
@@ -213,7 +214,8 @@ export class IsoTerrariumGrid {
     this.stageContainer.addChild(this.boardContainer);
     this.stageContainer.addChild(this.weatherGraphics);
     this.boardContainer.addChild(this.bottleDecor.base);
-    this.boardContainer.addChild(this.baseGridGraphics);
+    this.browsingGrid.eventMode = 'none';
+    this.boardContainer.addChild(this.baseGridGraphics, this.browsingGrid);
     this.boardContainer.addChild(this.frameGraphics);
     this.boardContainer.addChild(this.bottleDecor.frame, this.bottleDecor.ornaments, this.postcardFrame);
     this.boardContainer.addChild(this.afterRain);
@@ -342,6 +344,7 @@ export class IsoTerrariumGrid {
 
   public setQuietView(active: boolean): void {
     this.quietView = active;
+    this.syncGridVisibility();
     this.syncBubbleVisibility();
   }
 
@@ -358,6 +361,7 @@ export class IsoTerrariumGrid {
 
   public setDecorating(enabled: boolean): void {
     this.decorating = enabled;
+    this.syncGridVisibility();
     this.syncBubbleVisibility();
   }
 
@@ -429,7 +433,7 @@ export class IsoTerrariumGrid {
   public setLayoutEditing(active: boolean): void {
     if (active === this.layoutEditing) return;
     this.layoutEditing = active;
-    this.editingGrid.visible = active;
+    this.syncGridVisibility();
     this.syncBubbleVisibility();
     this.syncTileOpacity();
     this.renderHighlight();
@@ -442,8 +446,13 @@ export class IsoTerrariumGrid {
     }
   }
 
-  private drawEditingGrid(): void {
-    const g = this.editingGrid.clear();
+  private syncGridVisibility(): void {
+    const editing = this.layoutEditing || this.decorating;
+    this.editingGrid.visible = editing && !this.quietView;
+    this.browsingGrid.visible = !editing && !this.quietView;
+  }
+
+  private traceGrid(g: Graphics): void {
     const end = this.gridSize - 0.5;
     for (let line = -0.5; line <= end; line += 1) {
       const fromA = this.gridToBoardLocal(line, -0.5), toA = this.gridToBoardLocal(line, end);
@@ -451,7 +460,12 @@ export class IsoTerrariumGrid {
       g.moveTo(fromA.x, fromA.y).lineTo(toA.x, toA.y)
         .moveTo(fromB.x, fromB.y).lineTo(toB.x, toB.y);
     }
-    g.stroke({ color: 0xc1f2d3, width: 1.3, alpha: 0.82 });
+  }
+
+  private drawEditingGrid(): void {
+    this.editingGrid.clear();
+    this.traceGrid(this.editingGrid);
+    this.editingGrid.stroke({ color: 0xc1f2d3, width: 1.3, alpha: 0.82 });
   }
 
   public setStarlightFrame(enabled: boolean): void {
@@ -1043,22 +1057,26 @@ export class IsoTerrariumGrid {
   }
 
   private drawBaseGrid(): void {
-    this.baseGridGraphics.clear();
+    const ground = this.baseGridGraphics.clear();
+    const guide = this.browsingGrid.clear();
     const halfW = this.tileWidth / 2;
     const halfH = this.tileHeight / 2;
+    const n = this.gridSize;
     const palette = AMBIENCE_PALETTE[this.ambience];
 
-    for (let gy = 0; gy < this.gridSize; gy += 1) {
-      for (let gx = 0; gx < this.gridSize; gx += 1) {
+    // The continuous ground remains visible even when Quiet View hides every interior line.
+    ground.poly([0, -halfH, n * halfW, (n - 1) * halfH, 0, (2 * n - 1) * halfH, -n * halfW, (n - 1) * halfH])
+      .fill({ color: palette.tileB, alpha: 0.96 });
+    for (let gy = 0; gy < n; gy += 1) {
+      for (let gx = gy % 2; gx < n; gx += 2) {
         const { x, y } = this.gridToBoardLocal(gx, gy);
-        const isAlt = (gx + gy) % 2 === 0;
-
-        this.baseGridGraphics
-          .poly([x, y - halfH, x + halfW, y, x, y + halfH, x - halfW, y])
-          .fill({ color: isAlt ? palette.tileA : palette.tileB, alpha: 0.96 })
-          .stroke({ color: palette.stroke, width: 1, alpha: 0.38 });
+        guide.poly([x, y - halfH, x + halfW, y, x, y + halfH, x - halfW, y])
+          .fill({ color: palette.tileA, alpha: 0.33 });
       }
     }
+    // Trace each segment once, unlike stroking all four shared edges of every tile.
+    this.traceGrid(guide);
+    guide.stroke({ color: palette.stroke, width: 1, alpha: 0.23 });
   }
 
   private drawBoardFrame(): void {
