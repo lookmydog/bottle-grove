@@ -17,6 +17,7 @@ export class CloudNestPanel {
   private readonly canvas:HTMLCanvasElement;
   private readonly painter:CloudPainter;
   private readonly scene:SVGSVGElement;
+  private readonly paintedScene:HTMLImageElement;
   private painting=newCloudPainting();
   private history:CloudPainting[]=[];
   private stroke?:Stroke;
@@ -56,6 +57,7 @@ export class CloudNestPanel {
           <button type="button" data-paint-mode="brush">撥霧</button>
         </div>
         <div class="cloud-paint-stage">${NEST_SCENE}
+          <img class="cloud-paint-backdrop" src="/art/cloud-nest/watercolor-night.webp" alt="" decoding="async">
           <canvas data-cloud-drizzle aria-hidden="true"></canvas>
           <canvas data-cloud-moon-life aria-hidden="true"></canvas>
           <canvas tabindex="0" aria-label="雲巢瓶畫布" aria-describedby="cloud-paint-help cloud-paint-keyboard"></canvas>
@@ -75,6 +77,8 @@ export class CloudNestPanel {
         <p class="cloud-paint-note" data-paint-note role="status" aria-live="polite">你捏過的雲會留在這個存檔，不扣 BE。</p>
       </div>`;
     this.scene=this.q('.bg-nest-scene');
+    this.paintedScene=this.q('.cloud-paint-backdrop');
+    this.paintedScene.addEventListener('error',()=>{this.paintedScene.hidden=true;});
     this.scene.querySelectorAll('.bg-nest-cloud,.bg-nest-legacy-stars,.bg-nest-windlines,.bg-nest-updraft,.bg-nest-island,.bg-nest-sockets,.bg-nest-site,.bg-nest-softcloud,[data-nest-pad],[data-nest-bell],[data-nest-leaf],[data-nest-route],[data-nest-squirrel],[data-nest-seed],[data-seed-motion-paths]').forEach(el=>el.remove());
     this.canvas=this.q('canvas[tabindex]');
     this.rainCanvas=this.q('[data-cloud-drizzle]');this.rain=new CloudDrizzle(this.rainCanvas);
@@ -307,7 +311,10 @@ export class CloudNestPanel {
     copy.setAttribute('width',String(W*2));copy.setAttribute('height',String(H*2));
     const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'}));
     try{
-      const img=new Image();img.src=url;await img.decode();
+      let img:HTMLImageElement=this.paintedScene;
+      try{await img.decode();}catch{
+        img=new Image();img.src=url;await img.decode();
+      }
       const shot=document.createElement('canvas');shot.width=W*2;shot.height=H*2;
       const ctx=shot.getContext('2d')!;
       this.guide=undefined;this.draw();

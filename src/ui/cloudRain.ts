@@ -2,7 +2,7 @@ import { CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,cloudRainSurface,type 
 
 const random=(n:number)=>{const r=Math.sin(n*125.473+91.77)*17358.576;return r-Math.floor(r);};
 const drops=Array.from({length:54},(_,i)=>({side:(random(i+83)-.5),seed:random(i+111),slant:.8+random(i+7)*2}));
-const leafTips=[[32,112],[46,119],[62,119],[78,112],[344,150],[359,157],[376,153],[388,150]] as const;
+const leafTips=[[27,113],[42,119],[64,117],[82,119],[334,145],[353,151],[374,147],[394,156]] as const;
 
 export class CloudDrizzle {
   private readonly ctx:CanvasRenderingContext2D;
@@ -30,11 +30,11 @@ export class CloudDrizzle {
       const {side,seed,slant}=drops[i];
       const px=x+side*width,hit=cloudRainSurface(px,y);
       const travel=Math.max(12,hit.y-y),p=(ms/(620+seed*540)+seed)%1;
-      const py=y+p*travel,len=(4+seed*7)*Math.min(1,p*12);
+      const py=y+p*travel,len=(3.5+seed*6)*Math.min(1,p*12);
       const fade=Math.min(1,p*13)*Math.min(1,(hit.y-py)/7)*(hit.type==='air'?Math.min(1,(H+5-py)/34):1);
       if(fade>0&&py<H){
-        ctx.strokeStyle=`rgba(198,228,243,${(.34+strength*.35)*fade})`;
-        ctx.lineWidth=.76+seed*.47;
+        ctx.strokeStyle=`rgba(198,228,243,${(.27+strength*.34)*fade})`;
+        ctx.lineWidth=.59+seed*.42;
         ctx.beginPath();ctx.moveTo(px+slant,py-len);ctx.lineTo(px,py);ctx.stroke();
       }
       if(p>.87&&hit.type!=='air'){

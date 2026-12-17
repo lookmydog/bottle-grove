@@ -9,8 +9,9 @@ function layer():CanvasRenderingContext2D{
 }
 
 const lobes=[
-  [-.66,.08,.42,.56],[-.45,-.12,.44,.64],[-.16,-.31,.46,.71],[.16,-.15,.47,.68],
-  [.46,.03,.42,.58],[.69,.16,.35,.48],[.17,.27,.7,.51],[-.35,.25,.56,.52],
+  [-.68,.03,.41,.49],[-.5,-.09,.42,.53],[-.24,-.27,.37,.69],[.07,-.2,.48,.62],
+  [.36,-.04,.47,.61],[.66,.12,.37,.44],[.17,.25,.69,.51],[-.39,.29,.51,.42],
+  [-.7,.27,.26,.23],[.50,.25,.39,.33],[-.04,-.42,.25,.43],[.27,-.16,.29,.53],
 ] as const;
 
 export class CloudPainter {
@@ -22,15 +23,15 @@ export class CloudPainter {
     const ctx=layer();
     ctx.translate(W/2,H/2);
     const palette=[
-      ['248,231,210','195,185,201','115,125,164'],
-      ['237,230,223','188,193,213','113,132,165'],
-      ['225,230,225','157,183,199','93,121,156'],
+      ['239,222,207','168,158,178','100,112,147'],
+      ['228,220,212','158,163,182','94,112,147'],
+      ['216,225,220','141,163,180','77,102,142'],
     ][i];
     for(const [x,y,sx,sy] of lobes){
       ctx.save();ctx.translate(x*shape.rx,y*shape.ry);ctx.scale(sx*shape.rx,sy*shape.ry);
-      const g=ctx.createRadialGradient(-.09,-.32,0,0,0,1);
-      g.addColorStop(0,`rgba(${palette[0]},.91)`);g.addColorStop(.46,`rgba(${palette[1]},.77)`);
-      g.addColorStop(.73,`rgba(${palette[2]},.48)`);g.addColorStop(1,`rgba(${palette[2]},0)`);
+      const g=ctx.createRadialGradient(-.13,-.24,0,0,0,1);
+      g.addColorStop(0,`rgba(${palette[0]},.76)`);g.addColorStop(.44,`rgba(${palette[1]},.74)`);
+      g.addColorStop(.73,`rgba(${palette[2]},.37)`);g.addColorStop(1,`rgba(${palette[2]},0)`);
       ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
     }
     // Fine stationary pigment variation inside the cloud, not a moving pattern.
@@ -38,7 +39,7 @@ export class CloudPainter {
     let seed=520+i;
     const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
     for(let n=0;n<2200;n++){
-      ctx.fillStyle=n%2?'#fff7ed15':'#506c8c0d';
+      ctx.fillStyle=n%2?'#fff5e41c':'#343c5715';
       ctx.fillRect((rand()-.5)*shape.rx*2.25,(rand()-.5)*shape.ry*2.25,.8+rand()*1.9,.6+rand());
     }
     return ctx.canvas;
@@ -99,7 +100,7 @@ export class CloudPainter {
     const smooth=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
     for(let y=88;y<265;y++){
       const f=Math.max(.08,(y-87)/146);
-      const rise=smooth((y-87)/28);
+      const rise=smooth((y-87)/44);
       for(let x=0;x<W;x++){
         const destination=228+(x-228)/f;
         const i=(destination-32)/10;
@@ -107,12 +108,12 @@ export class CloudPainter {
         const j=Math.floor(i),t=i-j;
         const beam=openings[j].shade*(1-t)+openings[j+1].shade*t;
         const floor=destination<146?245:destination>273?226:224;
-        const taper=smooth((floor+18-y)/49);
-        const edge=smooth(i/4)*smooth((openings.length-1-i)/4);
+        const taper=smooth((floor+19-y)/74);
+        const edge=smooth(i/7.5)*smooth((openings.length-1-i)/7.5);
         const intensity=moonRayIntensity(beam)*rise*taper*edge;
         const offset=(y*W+x)*4;
-        data[offset]=255;data[offset+1]=224;data[offset+2]=161;
-        data[offset+3]=Math.round(intensity*101);
+        data[offset]=244;data[offset+1]=219;data[offset+2]=167;
+        data[offset+3]=Math.round(intensity*56);
       }
     }
     this.glow.putImageData(this.lightPixels,0,0);
@@ -124,7 +125,7 @@ export class CloudPainter {
       if(x<145||x>275){
         ctx.save();ctx.translate(x,y);ctx.scale(1,.36);
         const spot=ctx.createRadialGradient(0,0,0,0,0,19);
-        spot.addColorStop(0,`rgba(255,221,139,${a*.27})`);spot.addColorStop(1,'#ffe8b100');
+        spot.addColorStop(0,`rgba(255,221,139,${a*.21})`);spot.addColorStop(1,'#ffe8b100');
         ctx.fillStyle=spot;ctx.fillRect(-19,-19,38,38);ctx.restore();
       }
     }

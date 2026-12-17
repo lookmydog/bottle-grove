@@ -196,19 +196,20 @@ export function cloudShower(painting:CloudPainting):CloudShower|undefined{
 }
 
 export function cloudRainSurface(x:number,startY:number):{y:number;type:RainSurface} {
-  if(x>=329&&x<=399){
-    const canopy=133+Math.abs(x-370)*.3;
-    if(startY<canopy-4)return {y:canopy,type:'leaves'};
+  // Ledges, crowns and roof match the watercolor area's landmarks in the 400×366 view.
+  if(x>=313&&x<=399&&startY<143){
+    const canopy=104+Math.abs(x-369)*.57;
+    return {y:Math.max(startY+5,canopy),type:'leaves'};
   }
-  if(x>=20&&x<=97){
-    const canopy=100+Math.abs(x-55)*.25;
-    if(startY<canopy-4)return {y:canopy,type:'leaves'};
+  if(x>=15&&x<=103&&startY<111){
+    const canopy=63+Math.abs(x-49)*.73;
+    return {y:Math.max(startY+5,canopy),type:'leaves'};
   }
-  if(x>=46&&x<=94){
-    const roof=209+Math.abs(x-70)*.8;
+  if(x>=47&&x<=102){
+    const roof=199+Math.abs(x-74)*.78;
     if(startY<roof-4)return {y:roof,type:'roof'};
   }
-  const ground=x<=143?246:x>=263?232-(x-263)*.17:380;
+  const ground=x<=147?253-Math.max(0,x-99)*.32:x>=262?236-(x-262)*.22:380;
   return ground>startY+4?{y:ground,type:ground===380?'air':'moss'}:{y:380,type:'air'};
 }
 

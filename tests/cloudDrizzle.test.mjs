@@ -27,7 +27,7 @@ test('sweeping out the common patch stops rain rather than letting invisible clo
   assert.equal(cloudShower(p),undefined);
 });
 test('drops land on the actual roof and leaves rather than passing through them',()=>{
-  assert.deepEqual(cloudRainSurface(70,150),{y:209,type:'roof'});
+  assert.deepEqual(cloudRainSurface(74,150),{y:199,type:'roof'});
   assert.equal(cloudRainSurface(70,70).type,'leaves');
   assert.equal(cloudRainSurface(354,116).type,'leaves');
   assert.equal(cloudRainSurface(204,146).type,'air');

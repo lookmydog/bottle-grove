@@ -1,7 +1,7 @@
 import { CLOUD_CANVAS_WIDTH as W,CLOUD_CANVAS_HEIGHT as H,cloudClamp } from '@/engine/cloudNest';
 
 const beds=[
-  [39,244,10,.81], [48,245,15,1], [102,249,14,1.04], [111,245,10,.75], [119,247,15,.85],
+  [35,251,10,.81], [43,253,14,1], [107,249,13,1.04], [115,247,10,.75], [123,245,14,.85],
 ] as const;
 const lights=[
   [288,215,8,6,.6],[305,204,11,5,1.7],[313,220,4,5,3.1],
@@ -22,9 +22,10 @@ export class CloudMoonLifeArt{
       const step=cloudClamp((flower-i*.054)/(.82-i*.024),0,1);
       const open=step*step*(3-2*step);
       c.save();c.translate(x,y);c.scale(scale,scale);
-      c.lineCap='round';c.strokeStyle='#3e705a';c.lineWidth=1.28;
+      c.lineCap='round';c.strokeStyle='#596447';c.lineWidth=1.12;
       c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(1,-h*.61,-1,-h);c.stroke();
-      c.fillStyle=i%2?'#87ac80':'#6eaa87';
+      const leaf=c.createLinearGradient(-6,-9,5,-3);
+      leaf.addColorStop(0,i%2?'#a29a65':'#8d9262');leaf.addColorStop(1,'#586848');c.fillStyle=leaf;
       c.beginPath();c.moveTo(0,-3);c.quadraticCurveTo(-7,-5,-7,-9);c.quadraticCurveTo(-2,-9,0,-3);c.fill();
       c.beginPath();c.moveTo(0,-6);c.quadraticCurveTo(5,-11,7,-9);c.quadraticCurveTo(5,-5,0,-6);c.fill();
       c.translate(-1,-h);
@@ -36,12 +37,12 @@ export class CloudMoonLifeArt{
       for(let j=0;j<5;j++){
         c.save();c.rotate((j-2)*(.16+open*.48));
         const height=3.7+open*2.6+j%2,wide=.85+open*1.47;
-        c.fillStyle=j%2?'#f8e5c7':'#dfd8e2';
-        c.strokeStyle='#627881';c.lineWidth=.28;
+        c.fillStyle=j%2?'#f3e2bb':'#ddd5c1';
+        c.strokeStyle='#97856a';c.lineWidth=.25;
         c.beginPath();c.moveTo(0,1.25);c.bezierCurveTo(-wide,-2,-wide,-height*.86,0,-height);
         c.bezierCurveTo(wide,-height*.86,wide,-2,0,1.25);c.fill();c.stroke();c.restore();
       }
-      c.fillStyle=open>.3?'#f6bf73':'#7ca792';
+      c.fillStyle=open>.3?'#f0c184':'#8a8e5a';
       c.beginPath();c.ellipse(0,0,1.35+open*.83,1.04+open*.37,0,0,Math.PI*2);c.fill();
       c.restore();
     });
