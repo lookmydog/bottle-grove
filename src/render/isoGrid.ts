@@ -330,7 +330,7 @@ export class IsoTerrariumGrid {
     if (prev?.spring !== next?.spring || prev?.ancient_tree !== next?.ancient_tree || prev?.lantern !== next?.lantern) {
       this.renderTiles();
       if (next) void loadFacilitySkins(Object.values(next)).then(() => {
-        if (this.facilitySkins === next) this.renderTiles();
+        if (!this.tilesContainer.destroyed && this.facilitySkins) this.renderTiles();
       });
     }
     const visible = style && {
