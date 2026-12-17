@@ -377,6 +377,86 @@ export const CARD_STORIES = {
       }
     }
   },
+  dewFluteGarden: {
+    title:'露珠裡的第一個音',card:'dewdrop_sprite',partner:'leaf_flute_pixie',name:'晨露精靈',guest:'葉笛精靈',
+    scenes:{
+      dawn:art('mist-brook-song','霧靄裡的泉岸'),
+      dew:card('dewdrop_sprite','晨露精靈'),
+      flute:card('leaf_flute_pixie','葉笛精靈'),
+      lit:art('firefly-lantern','暖燈照得到的泉邊'),
+      'dew-ending':cg('dew-first-note','葉尖的第一個音','葉笛精靈與晨露精靈守著蕨尖的一滴露水，在老樹根底下等它落下。','dawn'),
+    },
+    opening:[
+      ['旁白','霧低得貼著水。葉笛精靈吹了第一個音，就有一滴露水從葉面掉下去。','dawn'],
+      ['晨露精靈','剛剛那滴，我從蕨尖接了半天。','dew'],
+      ['葉笛精靈','我以為吹輕一點，它就不會掉。下次我走遠一點？','flute'],
+      ['晨露精靈','不用走。你看，還有一滴。這次換我決定什麼時候讓它落下來。','dew'],
+    ],
+    routes:{
+      roots:{
+        label:'樹根下的第一拍',choice:'到沒有燈的樹根下聽',keepsake:'今天的第一拍，是它自己落下來的。',scene:'dew-ending',
+        lines:[
+          ['旁白','泉邊的樹根還暗著。晨露精靈扶住蕨葉，讓你們靠近一點。','dawn'],
+          ['葉笛精靈','看不清楚耶。妳點頭的時候，我也會錯過。','flute'],
+          ['晨露精靈','那就不要看我。等你聽見水裡「啵」的一聲，再吹。','dew'],
+          ['旁白','你聽見三個滴答，都太輕。第四聲從水裡響起，笛子只接了一個音。','dawn'],
+          ['葉笛精靈','原來我不是第一個。下次可以也讓別人先開始嗎？','flute'],
+          ['晨露精靈','今天的第一拍，是它自己落下來的。','dew'],
+        ],
+      },
+      lamp:{
+        label:'替暖光吹一聲',choice:'把葉尖轉到暖燈旁',keepsake:'燈照住了那一滴，沒照住也不要緊。',scene:'lit',
+        lines:[
+          ['旁白','暖燈照到泉沿。葉笛精靈沒有吹，只把葉片往上翹了翹。','lit'],
+          ['晨露精靈','等一下。它把整盞燈都裝進去了，而且是倒著的。','dew'],
+          ['旁白','葉笛精靈湊近了些。一聲短笛還沒吹完，露水先滾到他鼻尖上。','flute'],
+          ['晨露精靈','這樣也算接住吧？只是接得有點出乎意料。','dew'],
+          ['旁白','兩個人笑得又抖掉一滴。這一次，水裡映著兩張倒過來的笑臉。','lit'],
+          ['葉笛精靈','燈照住了那一滴，沒照住也不要緊。','flute'],
+        ],
+      },
+    },
+  },
+  mothGarden: {
+    title:'今晚不只一顆星',card:'stardust_moth',partner:'nightfall_guardian',name:'星塵夜蛾',guest:'夜空守護者',
+    scenes:{
+      grove:art('moth-stardust','星夜裡的古木'),
+      moth:card('stardust_moth','星塵夜蛾'),
+      guardian:card('nightfall_guardian','夜空守護者'),
+      lamp:art('firefly-lantern','暖燈旁的樹皮'),
+      'mirror-ending':cg('moth-borrowed-star','泉裡的那顆星','夜空守護者坐在森林清泉旁，星塵夜蛾飛向水面倒映的一顆星。','grove'),
+    },
+    opening:[
+      ['旁白','暖燈亮了。星塵夜蛾繞了三圈，停下來時，翅膀還抖個不停。','grove'],
+      ['夜空守護者','剛才少一圈。每晚都飛四圈，你在找什麼嗎？','guardian'],
+      ['旁白','小蛾用觸角碰碰玻璃，朝天空轉了半個身。它記得那顆星的位置，今晚卻被枝葉擋住。','moth'],
+      ['夜空守護者','那我們不必一直仰著脖子。先看看燈照得到哪裡。','guardian'],
+    ],
+    routes:{
+      lamp:{
+        label:'借燈留個記號',choice:'看暖燈照亮的樹皮',keepsake:'那顆星不必每天都出來，才算在這裡。',scene:'lamp',
+        lines:[
+          ['旁白','暖燈旁沒有泉水，只有兩片樹皮。守護者把小瓶往旁邊放，正好留下三道亮斑。','lamp'],
+          ['夜空守護者','你記得那顆星在哪個位置嗎？我借你這一格。','guardian'],
+          ['旁白','星塵夜蛾落在第三道亮斑旁。守護者用白色小石子標住那個位置。','moth'],
+          ['夜空守護者','明晚若還看不到，先來這裡坐一下也可以。','guardian'],
+          ['旁白','這次夜蛾不用補飛第四圈。它把翅膀收起，前腳輕輕搭著石子。','lamp'],
+          ['夜空守護者','那顆星不必每天都出來，才算在這裡。','guardian'],
+        ],
+      },
+      mirror:{
+        label:'朝水裡飛一次',choice:'到暖燈旁的泉眼看倒影',keepsake:'你要找的那顆星，從這裡看得見。',scene:'mirror-ending',
+        lines:[
+          ['旁白','暖燈剛好在泉邊。守護者用手擋住燈，水面上便剩下一個很小的亮點。','grove'],
+          ['夜空守護者','站在這邊看，這道水沒有被樹枝遮住。','guardian'],
+          ['旁白','星塵夜蛾貼近水面，又在翅尖碰到水以前往上拐。倒影也往另一邊飛了一下。','moth'],
+          ['夜空守護者','嗯，你找的不是那一盞燈。剛才我猜錯了。','guardian'],
+          ['旁白','她沒有急著把燈移回來。兩個影子在泉邊等，等水紋重新安靜。','grove'],
+          ['夜空守護者','你要找的那顆星，從這裡看得見。','guardian'],
+        ],
+      },
+    },
+  },
 } satisfies Record<string,Chapter>;
 export type CardStoryId = keyof typeof CARD_STORIES;
 export type AddedStoryId = Exclude<CardStoryId,'moon'>;

@@ -34,7 +34,7 @@ test('chapters have two endings and one dedicated CG; only the bottle sequel reu
       }
     }
   }
-  assert.equal(illustrations.size,9);
+  assert.equal(illustrations.size,11);
 });
 test('replays retain the first quote and never accept another chapter’s route',()=>{
   const leaf=completeChapter(completeChapter(undefined,'duet'),'listen');
@@ -54,7 +54,7 @@ test('backups preserve the original moon story and both new chapter records inde
     const read=save=>s.verifySaveBackup(s.exportSaveToBase64(save));
     assert.deepEqual(read(legacy).cardStory,legacy.cardStory);
     assert.equal(read(legacy).cardStoryShelf,undefined);
-    const save={...legacy,cardStoryShelf:{leaf:{first:'duet',seen:['duet','listen']},aurora:{first:'stay',seen:['stay','release']},mist:{first:'ripple',seen:['ripple','hum']},amber:{first:'sow',seen:['sow','seal']},shelter:{first:'shared',seen:['shared','neighbors']},thaw:{first:'melt',seen:['melt','gap']},starmark:{first:'notch',seen:['notch','eaves']},moonGarden:{first:'spring',seen:['spring','eave']}}};
+    const save={...legacy,cardStoryShelf:{leaf:{first:'duet',seen:['duet','listen']},aurora:{first:'stay',seen:['stay','release']},mist:{first:'ripple',seen:['ripple','hum']},amber:{first:'sow',seen:['sow','seal']},shelter:{first:'shared',seen:['shared','neighbors']},thaw:{first:'melt',seen:['melt','gap']},starmark:{first:'notch',seen:['notch','eaves']},moonGarden:{first:'spring',seen:['spring','eave']},dewFluteGarden:{first:'roots',seen:['roots','lamp']},mothGarden:{first:'mirror',seen:['mirror']}}};
     const result=read(save);
     assert.deepEqual(result.cardStory,legacy.cardStory);
     assert.deepEqual(result.cardStoryShelf,save.cardStoryShelf);
