@@ -84,6 +84,7 @@ export interface CardAlbumDefinition {
   id: 'album_tundra' | 'album_forest' | 'album_starlight';
   title: string;
   cardIds: string[];
+  bonusCardIds?: string[];
   completionReward: {
     type: 'blueprint' | 'skin';
     rewardId: string;
@@ -219,6 +220,7 @@ export const TERRARIUM_CONFIG = {
         'aurora_dancer_spirit',
         'astral_bottle_oracle'
       ],
+      bonusCardIds: ['nine_tailed_fox'],
       completionReward: {
         type: 'skin',
         rewardId: 'skin_starlight_frame',
@@ -618,6 +620,25 @@ export const TERRARIUM_CONFIG = {
         1: { stars: 1, requiredShards: 0, summary: '全場 BE +12%，靈氣類 +15%', modifiers: { globalBeRateBonus: 0.12, categoryBeBonus: { light: 0.15 } } },
         2: { stars: 2, requiredShards: 2, summary: '全場 BE +20%，靈氣類 +25%', modifiers: { globalBeRateBonus: 0.20, categoryBeBonus: { light: 0.25 } } },
         3: { stars: 3, requiredShards: 4, summary: '全場 BE +30%，靈氣類 +35%', modifiers: { globalBeRateBonus: 0.30, categoryBeBonus: { light: 0.35 } } }
+      }
+    },
+    {
+      id: 'nine_tailed_fox', code: '#25', name: '九尾狐', albumId: 'album_starlight', rarity: 'R',
+      flavor: {
+        speaker: '九尾狐',
+        portraitTag: '🦊🍁',
+        accentColor: '#ed936f',
+        imageUrl: '/cards/nine_tailed_fox.jpg',
+        quote: '「別急著抓住那點光。你把手放低一點，牠自己就會飛過來。」'
+      },
+      trigger: {
+        description: '暮色黃昏中同時有古木與泉眼；收下九尾狐氣泡 3 次',
+        requiredAmbience: ['dusk'], requiredFacilityIds: ['ancient_tree', 'spring'], requiredClicksOrEvents: 3
+      },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '收藏白狐立繪《秋溪逐光》', modifiers: {} },
+        2: { stars: 2, requiredShards: 2, summary: '向人形立繪再靠近一步', modifiers: {} },
+        3: { stars: 3, requiredShards: 4, summary: '解鎖人形立繪《捧住一點秋光》', modifiers: {} }
       }
     }
   ] satisfies MemoryCardDefinition[]
