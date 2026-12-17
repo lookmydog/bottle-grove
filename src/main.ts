@@ -667,6 +667,16 @@ async function bootstrap() {
         return true;
       },
       onFindBird: () => grid.findResidentBird(),
+      onFindGardenVisitor: (kind, band) => {
+        setLayoutMode(null);
+        workshop.cancelTool();
+        stopFestival();
+        pendingMoveSource = null;
+        grid.setPreviewPlacement(null);
+        grid.setSelectedCoord(null);
+        hud.setInspectedTile(null);
+        if (!grid.focusGardenVisitor(kind, band)) hud.showToast('這瓶的出沒條件變了，回手札查看提示。');
+      },
       onSeasonalAction: exclusive(async (action: SeasonalAction) => {
         const snapshot = backupSnapshot();
         const result = applySeasonalPurchase(snapshot.seasonalCollection, snapshot.resources.bioEssence, action);

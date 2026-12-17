@@ -1,3 +1,4 @@
+import { GARDEN_VISITOR_NOTES, planGardenVisitor, type GardenVisitorKind } from '@/engine/gardenVisitors';
 import { STORY_IDS, cardChapter, canPlayChapter, chaptersForCard, isCardStoryId, type StoryRecord, type CardStoryId } from '@/engine/cardStoryBook';
 import { CardStoryReader,isCardStoryPreview } from '@/ui/cardStoryReader';
 import { bindTutorial, TUTORIAL_BUTTON_MARKUP, TUTORIAL_MARKUP } from '@/ui/tutorialPanel';
@@ -61,6 +62,7 @@ export interface GameHudCallbacks {
   onToggleSound: () => boolean;
   onQuietView: (entering: boolean) => boolean;
   onFindBird: () => void;
+  onFindGardenVisitor: (kind: GardenVisitorKind, viewingBand: { top: number; bottom: number }) => void;
   onSeasonalAction: (action: SeasonalAction) => Promise<{ frame?: SolarTermFrameId } | null | undefined>;
   onToggleDeerMemory: () => Promise<void> | void;
   onArmBirdPhoto: (activity: BirdPhotoActivity) => void;
@@ -295,6 +297,7 @@ export class BottleGroveHud {
       (mode) => `<option value="${mode}">${AMBIENCE_LABELS[mode]}</option>`
     ).join('');
 
+    const visitorKinds = new Set<string>(GARDEN_VISITOR_NOTES.map(note => note.kind));
     const observationEntries = OBSERVATION_NOTES.map((note) => `
       <article class="bg-observation-card" data-observation-kind="${note.kind}">
         <div class="bg-observation-heading">
@@ -309,6 +312,7 @@ export class BottleGroveHud {
         <p data-ref="observationSighting" hidden>${note.sighting}</p>
         <p class="bg-observation-meta" data-ref="observationMeta" hidden></p>
         <button type="button" class="bg-album-tab bg-track-entry" data-track-kind="note" data-track-id="${note.kind}">追蹤這則觀察</button>
+        ${visitorKinds.has(note.kind) ? `<button type="button" class="bg-album-tab bg-visitor-focus" data-find-garden="${note.kind}" hidden>回瓶景看出沒處</button>` : ''}
         ${plateMarkup(note.kind)}
       </article>
     `).join('');
@@ -504,6 +508,10 @@ export class BottleGroveHud {
         </header>
         <section class="bg-observations" data-ref="observationSection" aria-label="手札內容">
               <p class="bg-observation-intro">小景在瓶裡出現時，手札會自動記下。這不會改變記憶卡的收集進度。</p>
+              <aside class="bg-visitor-ready" data-ref="gardenVisitReady" hidden>
+                <p><strong>這瓶有訪客可觀察</strong><br><span data-ref="gardenVisitClue"></span></p>
+                <button type="button" class="bg-album-tab bg-visitor-focus" data-find-garden="">回瓶景看出沒處</button>
+              </aside>
               <article class="bg-homecoming bg-resident-note" data-ref="residentBirdNote" hidden>
                 <div class="bg-homecoming-kicker">瓶中住戶</div>
                 <h3>🐦 拾光雀的小日子</h3>
@@ -680,6 +688,17 @@ export class BottleGroveHud {
     this.rootEl.querySelector('[data-open-observations]')?.addEventListener('click', () => {
       this.callbacks.onPlayUiTap?.();
       this.openObservationReader();
+    });
+    this.observationReaderEl.addEventListener('click', event => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-find-garden]');
+      if (!button || button.hidden || button.disabled || !this.latestSave) return;
+      const planned = planGardenVisitor(this.latestSave.tiles, this.latestSave.ambience, TERRARIUM_CONFIG.gridSize);
+      if (!planned || planned.kind !== button.dataset.findGarden) return;
+      this.callbacks.onPlayUiTap?.();
+      this.closeDrawerForScene();
+      const top = this.rootEl.querySelector('.bg-top-bar')!.getBoundingClientRect().bottom;
+      const bottom = this.rootEl.querySelector('.bg-bottom-dock')!.getBoundingClientRect().top;
+      this.callbacks.onFindGardenVisitor(planned.kind, { top, bottom });
     });
     this.observationReaderEl.querySelector('[data-ref="closeObservationReader"]')?.addEventListener('click', () => {
       this.observationReaderEl.close();
@@ -1193,6 +1212,14 @@ export class BottleGroveHud {
       if (el.textContent !== value) el.textContent = value;
     };
 
+    const visit = planGardenVisitor(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize);
+    const ready = this.observationSectionEl.querySelector<HTMLElement>('[data-ref="gardenVisitReady"]')!;
+    ready.hidden = !visit;
+    const bannerButton = ready.querySelector<HTMLButtonElement>('[data-find-garden]')!;
+    bannerButton.dataset.findGarden = visit?.kind ?? '';
+    setText(ready.querySelector('[data-ref="gardenVisitClue"]')!,
+      GARDEN_VISITOR_NOTES.find(note => note.kind === visit?.kind)?.clue ?? '');
+
     const residence = save.duskBirdResident;
     const residentNote = this.observationSectionEl.querySelector<HTMLElement>('[data-ref="residentBirdNote"]')!;
     residentNote.hidden = !residence;
@@ -1216,6 +1243,8 @@ export class BottleGroveHud {
 
     for (const note of OBSERVATION_NOTES) {
       const card = this.observationSectionEl.querySelector<HTMLElement>(`[data-observation-kind="${note.kind}"]`)!;
+      const focus = card.querySelector<HTMLButtonElement>('[data-find-garden]');
+      if (focus) focus.hidden = visit?.kind !== note.kind;
       const entry = save.observations?.[note.kind];
       renderPlate(card, note, Boolean(entry));
       setText(card.querySelector('[data-ref="observationStatus"]')!, entry ? '已觀察' : '尚未觀察');

@@ -14,6 +14,7 @@ export class GardenVisitorLayer extends Container {
   private run?: (ms:number) => void;
   private age = 0;
   private introVisible = false;
+  private replayed = false;
   private subject?: Container;
   private witnessedMs = 0;
   private reported = false;
@@ -36,6 +37,7 @@ export class GardenVisitorLayer extends Container {
     this.witnessedMs = 0;
     this.reported = false;
     this.introVisible = false;
+    this.replayed = false;
   }
 
   setScene(plan: GardenVisitor | null, project: Project): void {
@@ -50,6 +52,14 @@ export class GardenVisitorLayer extends Container {
     this.run(this.reduced.matches ? 2600 : 0);
   }
 
+  public replay(): void {
+    this.replayed = true;
+    this.age = 0;
+    this.witnessedMs = 0;
+    this.introVisible = false;
+    this.run?.(this.reduced.matches ? 2600 : 0);
+  }
+
   advance(deltaMs:number, watching:boolean, onscreen:(point:Point)=>boolean): GardenVisitorKind | undefined {
     this.introVisible = false;
     if (!watching || !this.plan || !this.run || !this.subject) {
@@ -60,7 +70,7 @@ export class GardenVisitorLayer extends Container {
     const rest = this.reduced.matches;
     const t = rest ? 2600 : this.age % 10400;
     this.run(t);
-    const intro = !rest && this.age < 3300;
+    const intro = this.age < 3300 && (!rest || this.replayed);
     const window = !this.reported && t >= 2450 && t <= 3950;
     const visible = (intro || window) && this.subject.alpha >= .72 && onscreen(this.subject.position);
     this.introVisible = intro && visible;

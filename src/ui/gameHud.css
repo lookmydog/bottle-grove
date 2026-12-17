@@ -1275,3 +1275,16 @@
 }
 .bg-quiet-sound > span { padding: 0 4px; }
 .bg-quiet-button:focus-visible { outline: 2px solid #a6e5bb; outline-offset: 1px; }
+
+.bg-visitor-ready {
+  border: 1px solid #647c68;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-block: 12px;
+  background: #22382c;
+}
+.bg-visitor-ready p { margin: 0 0 8px; color: #d5e6d9; line-height: 1.45; }
+.bg-visitor-ready strong { color: #fae7b7; }
+.bg-visitor-focus { min-height: 44px; }
+.bg-observation-card .bg-visitor-focus { margin: 4px 0 0; }
+.bg-visitor-ready[hidden], .bg-visitor-focus[hidden] { display: none; }
