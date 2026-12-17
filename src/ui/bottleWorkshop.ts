@@ -114,7 +114,9 @@ export class BottleWorkshop {
     this.placeLargeButton.hidden = true;
     this.placeLargeButton.dataset.ref = 'confirmLargeOrnament';
     this.toolLabel.setAttribute('role','status');
-    this.toolRow.append(this.toolLabel, this.placeLargeButton, button('完成', () => this.cancelTool()));
+    const finishTool = button('完成', () => this.cancelTool());
+    finishTool.className = 'bg-ornament-finish';
+    this.toolRow.append(this.toolLabel, this.placeLargeButton, finishTool);
     this.homecomingButton = button('🌙 查看歸家留影', () => this.open('photos'));
     this.homecomingButton.hidden = true;
     this.homecomingButton.dataset.ref = 'homecomingPhoto';
@@ -279,7 +281,7 @@ export class BottleWorkshop {
       const item = ORNAMENTS.find(x => x.id === tool.id);
       if (item?.span) {
         this.placeLargeButton.hidden = false;
-        this.showLargeOrnamentHint('點選 2×2 空地的後角 · ' + money(item.cost), false);
+        this.showLargeOrnamentHint('點 2×2 空地的後角 · ' + money(item.cost), false);
       } else if (item) this.toolLabel.textContent = '點空格放置' + item.label + ' · 每件 ' + money(item.cost);
     } else if (tool?.type === 'remove') this.toolLabel.textContent = '點小物占用的任何一格即可收起（不退 BE）';
     this.options.setTool(tool);

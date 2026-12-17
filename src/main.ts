@@ -928,7 +928,7 @@ async function bootstrap() {
           const issue = ornamentPlacementIssue(piece,activeOrnaments(),save.tiles);
           pendingLargeOrnament = issue ? undefined : piece;
           grid.setOrnamentFootprint(ornamentCells(piece), !issue);
-          workshop.showLargeOrnamentHint(issue ?? '綠色四格可放置，按確認才扣 48,000 BE。', !issue);
+          workshop.showLargeOrnamentHint(issue ?? '四格可放 · 確認扣 48,000 BE', !issue);
           return;
         }
         const action: DecorAction = decorTool.type === 'place'
