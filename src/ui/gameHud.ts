@@ -1,3 +1,4 @@
+import { isBottleChapter, bottleChapterHints, bottleChapterSignature, availableBottleChapterRoutes, planBottleChapter } from '@/engine/bottleStoryRoutes';
 import { GARDEN_VISITOR_NOTES, planGardenVisitor, type GardenVisitorKind } from '@/engine/gardenVisitors';
 import { STORY_IDS, cardChapter, canPlayChapter, chaptersForCard, isCardStoryId, type StoryRecord, type CardStoryId } from '@/engine/cardStoryBook';
 import { CardStoryReader,isCardStoryPreview } from '@/ui/cardStoryReader';
@@ -836,9 +837,12 @@ export class BottleGroveHud {
       const storyBtn=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-card-story]');
       const chapter=storyBtn?.dataset.cardStory;
       if(storyBtn&&isCardStoryId(chapter)&&this.latestSave&&canPlayChapter(chapter,this.latestSave.cards)){
+        const allowed = isBottleChapter(chapter) ? availableBottleChapterRoutes(chapter,this.latestSave.tiles,this.latestSave.ambience,
+          TERRARIUM_CONFIG.gridSize,this.latestSave.cardStoryShelf?.[chapter]) : undefined;
+        if (allowed?.length===0) return;
         this.callbacks.onPlayUiTap?.();
         const origin=storyBtn.dataset.storyCard;
-        this.storyReader.open(chapter,false,()=>this.cardListEl.querySelector<HTMLElement>(`[data-card-story="${chapter}"][data-story-card="${origin}"]`)?.focus({preventScroll:true}));
+        this.storyReader.open(chapter,false,()=>this.cardListEl.querySelector<HTMLElement>(`[data-card-story="${chapter}"][data-story-card="${origin}"]`)?.focus({preventScroll:true}),allowed);
         return;
       }
       const flavorBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-view-flavor]');
@@ -1139,7 +1143,8 @@ export class BottleGroveHud {
     this.seasonalCollection.update(save.seasonalCollection, save.resources.bioEssence);
 
     const nextSignature = this.buildAlbumSignature(save, this.activeAlbumId) + '|' +
-      STORY_IDS.map(id=>canPlayChapter(id,save.cards)+':'+((id==='moon'?save.cardStory:save.cardStoryShelf?.[id])?.first??'')).join('|');
+      STORY_IDS.map(id=>canPlayChapter(id,save.cards)+':'+((id==='moon'?save.cardStory:save.cardStoryShelf?.[id])?.seen.join(',')??'')).join('|') + '|' +
+      bottleChapterSignature(save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize);
     if (nextSignature === this.lastRenderedCollectionSignature) return;
     this.lastRenderedCollectionSignature = nextSignature;
     this.renderAlbumDrawer(save);
@@ -1374,6 +1379,27 @@ export class BottleGroveHud {
           const record=storyId==='moon'?save.cardStory:save.cardStoryShelf?.[storyId];
           const line=record?chapter.routes[record.first]?.keepsake:undefined;
           const companion=chapter.card===card.id?chapter.guest:chapter.name;
+          if(isBottleChapter(storyId)){
+            const hints=bottleChapterHints(storyId);
+            const routes=Object.keys(hints);
+            const eligible=canPlayChapter(storyId,save.cards);
+            const current=eligible ? planBottleChapter(storyId,save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize) : undefined;
+            const allowed=eligible ? availableBottleChapterRoutes(storyId,save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize,record) : [];
+            const count=record?.seen.length??0;
+            return `<section class="bg-card-story-entry bg-bottle-story-entry">
+              <strong>${chapter.title}</strong>
+              <span class="bg-bottle-story-tag">瓶景短篇 · ${count}/${routes.length} 段</span>
+              ${line?'<p class="bg-card-story-keepsake">卡背留話：「'+line+'」</p>':''}
+              ${eligible?'<ul>'+routes.map(route=>{
+                const read=record?.seen.includes(route);
+                const tag=read?'已讀，可重讀':current===route?'這瓶現在可讀':'待發現';
+                return '<li><span>'+chapter.routes[route].label+'</span><small>'+tag+'</small></li>';
+              }).join('')+'</ul>':'<p>再收集'+companion+'，就能遇到這篇故事。</p>'}
+              ${eligible && count<routes.length?'<details><summary>看瓶景條件</summary>'+routes.filter(route=>!record?.seen.includes(route)).map(route=>'<p><strong>'+chapter.routes[route].label+'：</strong>'+hints[route]+'</p>').join('')+'</details>':''}
+              ${allowed.length?'<button type="button" class="bg-card-story-action" data-card-story="'+storyId+'" data-story-card="'+card.id+'">'+
+                (current&&!record?.seen.includes(current)?'走進這一瓶的故事':'重讀瓶景短篇')+'</button>':''}
+            </section>`;
+          }
           return `
             <section class="bg-card-story-entry">
               <strong>${chapter.title}</strong>
