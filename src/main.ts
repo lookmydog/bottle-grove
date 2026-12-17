@@ -73,7 +73,7 @@ import {
   withVisibleObservations
 } from '@/storage/saveStorage';
 import { BottleGroveHud } from '@/ui/gameHud';
-import { applyDecorAction, type DecorAction } from '@/engine/bottleDecor';
+import { ANIMATED_STYLES, applyDecorAction, type AnimatedStyle, type DecorAction } from '@/engine/bottleDecor';
 import { BottleWorkshop, bottleNames, type DecorTool } from '@/ui/bottleWorkshop';
 
 async function bootstrap() {
@@ -268,6 +268,31 @@ async function bootstrap() {
     grid.setResidentBird(Boolean(resident), birdInvitation ?? routine);
   };
 
+  let trimDemo: AnimatedStyle | undefined;
+  let trimTimer: ReturnType<typeof setTimeout> | undefined;
+  const renderBottleTrim = () => {
+    const saved = save.decor?.bottles[activeBottleId(save)];
+    if (!trimDemo) { grid.setBottleDecor(saved); return; }
+    const {base,frame} = ANIMATED_STYLES[trimDemo];
+    grid.setBottleDecor({ ornaments: [], ...saved, base, frame });
+  };
+
+  const previewBottleTrim = (theme?: AnimatedStyle) => {
+    if (!theme && !trimDemo) return;
+    clearTimeout(trimTimer);
+    trimDemo = theme;
+    if (theme) {
+      stopFestival();
+      hud.closeDrawerForScene();
+    }
+    renderBottleTrim();
+    workshop.setTrimDemo(theme);
+    if (theme) {
+      grid.replayBottleTrim();
+      trimTimer = setTimeout(() => previewBottleTrim(), 16000);
+    }
+  };
+
   const refreshAll = () => {
     if (festivalPreview && !waterDesignExhibit && planCommission(festivalPreview.commission, save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
     if (homecomingArmed && homecomingStage(save, TERRARIUM_CONFIG.gridSize) !== 'ready') {
@@ -288,7 +313,7 @@ async function bootstrap() {
     grid.setMoonshadowKeepsake(visibleMoonshadowKeepsake(
       pendingKeepsakes.get(bottle) ?? save.moonshadowKeepsakes?.[bottle], save.tiles, save.ambience
     ));
-    grid.setBottleDecor(save.decor?.bottles[activeBottleId(save)]);
+    renderBottleTrim();
     const frame = save.postcardDisplay?.frames[activeBottleId(save)];
     const exhibit = save.postcardDisplay?.exhibits?.[bottle];
     const artId = exhibit?.active ? exhibit.cards[0] : frame?.displayed;
@@ -1012,6 +1037,7 @@ async function bootstrap() {
     editPostcardExhibit: () => postcardFrame.open(save,undefined,'exhibit'),
     readPostcardExhibit,
     edit: exclusive(changeDecor),
+    previewTrim: previewBottleTrim,
     switchBottle: switchActiveBottle,
     festivalEdit: editFestival,
     previewFestival,

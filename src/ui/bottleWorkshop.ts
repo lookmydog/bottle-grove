@@ -6,7 +6,7 @@ import type { PlacedTile } from '@/engine/terrariumCalculator';
 import type { FestivalAction, FestivalPlan, FestivalPoint, MistFestival } from '@/engine/mistFestival';
 import { COMMISSIONS, commissionIds, commissionAnchors, planCommission,
   type CommissionId, type CommissionPlan, type GardenCommissions } from '@/engine/gardenCommission';
-import { BASES, FRAMES, ORNAMENTS, FACILITY_SKINS, POSTCARD_COST, MAX_SCENE_CARDS, type BottleDecor, type DecorAction, type SceneCard } from '@/engine/bottleDecor';
+import { ANIMATED_STYLES, type AnimatedStyle, BASES, FRAMES, ORNAMENTS, FACILITY_SKINS, POSTCARD_COST, MAX_SCENE_CARDS, type BottleDecor, type DecorAction, type SceneCard } from '@/engine/bottleDecor';
 import type { BottleId } from '@/engine/bottleSystem';
 import { composeBirdDiptych, saveScenePhoto } from '@/render/sceneCamera';
 import type { DuskBirdResident } from '@/engine/duskBirdResident';
@@ -25,6 +25,7 @@ interface Options {
   openPostcardFrame: () => void;
   editPostcardExhibit: () => void;
   readPostcardExhibit: () => void;
+  previewTrim: (theme: AnimatedStyle | undefined) => void;
   edit: (action: DecorAction) => Promise<boolean | undefined>;
   setTool: (tool: DecorTool) => void;
   capture: (homecoming?: boolean) => SceneCard;
@@ -75,6 +76,8 @@ export class BottleWorkshop {
   private readonly homecomingButton: HTMLButtonElement;
   private readonly birdPhotoButton: HTMLButtonElement;
   private readonly birdDrafts = new Map<string, { activity: BirdPhotoActivity; card: SceneCard }>();
+  private readonly trimRow = el('div', undefined, 'bg-workshop-tool bg-trim-transport');
+  private readonly trimCaption = el('span');
   private readonly festivalRow = el('div', undefined, 'bg-workshop-tool bg-festival-transport');
   private readonly festivalCaption = el('span');
   private readonly festivalTransportButton: HTMLButtonElement;
@@ -135,6 +138,11 @@ export class BottleWorkshop {
     if (toolbar.parentElement) toolbar.after(this.festivalRow,this.toolRow);
     else root.querySelector('.bg-bottle-row')?.after(toolbar,this.festivalRow,this.toolRow);
 
+    this.trimRow.hidden = true;
+    this.trimCaption.setAttribute('role','status');
+    this.trimRow.append(this.trimCaption, button('結束試穿', () => this.open('looks')));
+    this.festivalRow.after(this.trimRow);
+
     const header = el('header');
     const heading = el('div');
     const title = el('h2', '瓶架工坊');
@@ -170,7 +178,13 @@ export class BottleWorkshop {
     if (render && this.dialog.open && !this.busy) this.render();
   }
 
+  setTrimDemo(theme?: AnimatedStyle): void {
+    this.trimCaption.textContent = theme ? `試穿 · ${ANIMATED_STYLES[theme].title}（不扣 BE）` : '';
+    this.trimRow.hidden = !theme;
+  }
+
   resetBottle(clearHomecoming = false): void {
+    this.options.previewTrim(undefined);
     if (clearHomecoming) {
       this.homecomingDraft = null;
       this.birdDrafts.clear();
@@ -256,6 +270,7 @@ export class BottleWorkshop {
   }
 
   private open(tab: Tab): void {
+    this.options.previewTrim(undefined);
     if (!this.snap) return;
     this.cancelTool();
     if (!this.dialog.open) this.dialog.showModal();
@@ -343,6 +358,23 @@ export class BottleWorkshop {
       this.renderFestival();
     } else if (this.tab === 'looks') {
       this.content.append(el('p', '底座和瓶框不占格。買過後兩瓶都能使用，也能免費換回。'));
+      const demos = el('div',undefined,'bg-trim-demos');
+      for (const theme of ['christmas','rgb'] as const) {
+        const {title,detail} = ANIMATED_STYLES[theme];
+        const panel = el('section');
+        panel.dataset.trimTheme = theme;
+        const swatch = el('span',undefined,'bg-workshop-swatch');
+        swatch.dataset.style = ANIMATED_STYLES[theme].frame;
+        const tryIt = button('免費試穿整套', () => {
+          this.dialog.close();
+          this.options.previewTrim(theme);
+        });
+        tryIt.dataset.tryTrim = theme;
+        tryIt.setAttribute('aria-label',`免費試穿${title}整套`);
+        panel.append(swatch,el('strong',title),el('p',detail),tryIt);
+        demos.append(panel);
+      }
+      this.content.append(demos);
       for (const [slot, title, choices] of [['base', '底座', BASES], ['frame', '瓶框', FRAMES]] as const) {
         this.content.append(el('h3', title));
         const list = el('div', undefined, 'bg-workshop-items');
@@ -353,7 +385,11 @@ export class BottleWorkshop {
           const swatch = el('span', undefined, 'bg-workshop-swatch');
           swatch.dataset.style = item.id;
           const b = button(selected ? '使用中' : owned ? '套用 · 免費' : '購買 · ' + money(item.cost),
-            () => void this.edit({ type: 'style', slot, id: item.id }, '已換上' + item.label + '。'), selected);
+            () => {
+              if (item.animation && !owned &&
+                !window.confirm(`花費 ${money(item.cost)} 購買「${item.label}」？買過後兩瓶都能免費換上。`)) return;
+              void this.edit({ type: 'style', slot, id: item.id }, '已換上' + item.label + '。');
+            }, selected || (Boolean(item.animation) && !owned && this.snap.balance < item.cost));
           b.dataset.styleAction = slot + ':' + item.id;
           chip.append(swatch, el('strong', item.label), b);
           list.append(chip);

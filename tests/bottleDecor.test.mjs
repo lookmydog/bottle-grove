@@ -170,3 +170,27 @@ test('new ornaments keep their prices, coordinates and bottle separation', () =>
     assert.deepEqual(normalizeDecor(paid.decor), paid.decor);
   }
 });
+
+test('premium animated trim is independently purchased, shared and preserved by normalization', () => {
+  const styles = [
+    ['base','christmas_base',85000],['frame','christmas_frame',125000],
+    ['base','rgb_base',100000],['frame','rgb_frame',150000]
+  ];
+  let result;
+  for (const [slot,id,cost] of styles) {
+    const action = {type:'style',slot,id};
+    const before = result?.decor;
+    const copy = structuredClone(before);
+    assert.equal(applyDecorAction(before,'original',cost-1,action).ok,false);
+    assert.deepEqual(before,copy);
+    result = success(before,'original',cost,action);
+    assert.equal(result.balance,0);
+    assert.equal(result.decor.bottles.original[slot],id);
+  }
+  const a = success(result.decor,'second',0,{type:'style',slot:'base',id:'christmas_base'});
+  const b = success(a.decor,'second',0,{type:'style',slot:'frame',id:'rgb_frame'});
+  assert.equal(b.decor.bottles.second.base,'christmas_base');
+  assert.equal(b.decor.bottles.original.base,'rgb_base');
+  assert.equal(normalizeDecor({bottles:{original:{frame:'rgb_frame'}}}).bottles.original.frame,'none');
+  assert.deepEqual(normalizeDecor(JSON.parse(JSON.stringify(b.decor))),b.decor);
+});

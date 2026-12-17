@@ -229,6 +229,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.editingGrid, this.synergyGraphic);
     this.boardContainer.addChild(this.highlightGraphic);
     this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.moonshadowRoutine, this.squirrel);
+    this.boardContainer.addChild(this.bottleDecor.flyover);
     this.app.stage.addChild(this.stageContainer);
 
     this.drawBaseGrid();
@@ -239,6 +240,8 @@ export class IsoTerrariumGrid {
     this.bindTouchEvents();
 
     this.app.ticker.add((ticker) => {
+      this.bottleDecor.advance(ticker.deltaMS, !document.hidden && !this.exhibitionTiles &&
+        !this.layoutEditing && !this.decorating && (this.isWatchingSecrets?.() ?? true));
       this.updateWeather(ticker.deltaMS);
       this.afterRain.advance(ticker.deltaMS);
       this.mossSnail.advance(ticker.deltaMS);
@@ -315,6 +318,8 @@ export class IsoTerrariumGrid {
     this.postcardFrame.position.set(front.x + 45, front.y + 14);
     this.postcardFrame.setPicture(url, readExhibit);
   }
+
+  public replayBottleTrim(): void { this.bottleDecor.replay(); }
 
   public setBottleDecor(style: BottleStyling | undefined): void {
     const next = style?.facilitySkins;
