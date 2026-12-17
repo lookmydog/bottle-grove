@@ -5,6 +5,7 @@ import { NEST_SCENE } from './cloudNestScene';
 import { CloudDrizzle,CloudRainSound } from './cloudRain';
 import { CloudMoonLifeArt } from './cloudMoonLife';
 import { CloudCatArt } from './cloudCat';
+import { CloudPuddleArt } from './cloudPuddle';
 import { CloudPainter } from './cloudCanvas';
 import './cloudNest.css';
 
@@ -36,6 +37,9 @@ export class CloudNestPanel {
   private readonly moonArt:CloudMoonLifeArt;
   private readonly catCanvas:HTMLCanvasElement;
   private readonly cat:CloudCatArt;
+  private readonly puddleCanvas:HTMLCanvasElement;
+  private readonly puddle:CloudPuddleArt;
+  private groundTap?:{id:number;point:CloudPoint};
   private shower?:CloudShower;
   private readonly rainCanvas:HTMLCanvasElement;
   private readonly rain:CloudDrizzle;
@@ -63,16 +67,18 @@ export class CloudNestPanel {
           <img class="cloud-paint-backdrop" src="/art/cloud-nest/watercolor-night.webp" alt="" decoding="async">
           <canvas data-cloud-drizzle aria-hidden="true"></canvas>
           <canvas data-cloud-moon-life aria-hidden="true"></canvas>
+          <canvas data-cloud-puddle aria-hidden="true"></canvas>
           <canvas data-cloud-cat aria-hidden="true"></canvas>
           <canvas tabindex="0" aria-label="雲巢瓶畫布" aria-describedby="cloud-paint-help cloud-paint-keyboard"></canvas>
         </div>
         <p id="cloud-paint-help" data-paint-help></p>
-        <p id="cloud-paint-keyboard" class="cloud-paint-sr">鍵盤：方向鍵移動，Enter 換一片雲；撥霧模式用方向鍵移動筆刷，空白鍵落筆。</p>
+        <p id="cloud-paint-keyboard" class="cloud-paint-sr">鍵盤：方向鍵移動，Enter 換一片雲；撥霧模式用方向鍵移動筆刷，空白鍵落筆。看見雨後水窪時，可以按 R 輕點水面。</p>
         <div class="cloud-paint-weather">
           <span data-cloud-weather aria-live="polite"></span>
           <button type="button" data-rain-sound aria-pressed="false">雨聲：關</button>
         </div>
         <p class="cloud-paint-moon-note" data-cloud-moon-note aria-live="polite"></p>
+        <p class="cloud-paint-moon-note cloud-puddle-note" data-cloud-puddle-note aria-live="polite"></p>
         <div class="cloud-paint-actions">
           <button type="button" data-paint-undo>復原</button>
           <button type="button" data-paint-reset>重置</button>
@@ -88,12 +94,24 @@ export class CloudNestPanel {
     this.rainCanvas=this.q('[data-cloud-drizzle]');this.rain=new CloudDrizzle(this.rainCanvas);
     this.moonCanvas=this.q('[data-cloud-moon-life]');this.moonArt=new CloudMoonLifeArt(this.moonCanvas);
     this.catCanvas=this.q('[data-cloud-cat]');this.cat=new CloudCatArt(this.catCanvas);
+    this.puddleCanvas=this.q('[data-cloud-puddle]');
+    this.puddle=new CloudPuddleArt(this.puddleCanvas,this.q('[data-cloud-puddle-note]'));
     this.painter=new CloudPainter(this.canvas);
     this.canvas.addEventListener('pointerdown',e=>this.start(e));
     this.canvas.addEventListener('pointermove',e=>this.move(e));
-    this.canvas.addEventListener('pointerup',e=>{if(this.stroke?.id===e.pointerId){this.move(e);this.finish();}});
-    this.canvas.addEventListener('pointercancel',e=>{if(this.stroke?.id===e.pointerId)this.cancel();});
-    this.canvas.addEventListener('lostpointercapture',e=>{if(this.stroke?.id===e.pointerId)this.cancel();});
+    this.canvas.addEventListener('pointerup',e=>{
+      if(this.groundTap?.id===e.pointerId){
+        const {point}=this.groundTap;this.groundTap=undefined;
+        const end=this.point(e);
+        if(Math.hypot(end.x-point.x,end.y-point.y)<9)this.puddle.tap(end);
+      }else if(this.stroke?.id===e.pointerId){this.move(e);this.finish();}
+    });
+    const cancelPointer=(e:PointerEvent)=>{
+      if(this.groundTap?.id===e.pointerId)this.groundTap=undefined;
+      if(this.stroke?.id===e.pointerId)this.cancel();
+    };
+    this.canvas.addEventListener('pointercancel',cancelPointer);
+    this.canvas.addEventListener('lostpointercapture',cancelPointer);
     this.canvas.addEventListener('keydown',e=>this.keyboard(e));
     this.canvas.addEventListener('blur',()=>{if(!this.stroke){this.guide=undefined;this.draw();}});
     d.querySelectorAll<HTMLButtonElement>('[data-paint-mode]').forEach(b=>b.addEventListener('click',()=>{
@@ -109,8 +127,8 @@ export class CloudNestPanel {
       this.remember(clone(this.painting));this.painting=initial;this.guide=undefined;this.save('已回到最初的月夜，可以復原。');
     });
     this.q('[data-rain-sound]').addEventListener('click',()=>void this.toggleRainSound());
-    this.reduced.addEventListener('change',()=>{if(d.open){this.syncRain();this.syncMoon();this.syncCat();}});
-    document.addEventListener('visibilitychange',()=>{if(d.open){this.syncRain();this.syncMoon();this.syncCat();}});
+    this.reduced.addEventListener('change',()=>{if(d.open){this.syncRain();this.syncMoon();this.syncCat();this.syncPuddle();}});
+    document.addEventListener('visibilitychange',()=>{if(d.open){this.syncRain();this.syncMoon();this.syncCat();this.syncPuddle();}});
     this.q('[data-paint-photo]').addEventListener('click',()=>void this.photo());
     this.q('[data-nest-close]').addEventListener('click',()=>d.close());
     d.addEventListener('close',()=>{
@@ -118,7 +136,7 @@ export class CloudNestPanel {
       this.cancel();
       if(this.frame!==undefined)cancelAnimationFrame(this.frame);
       this.frame=undefined;
-      this.stopRainFrame();this.stopMoonFrame();this.cat.stop();this.audio.stop();this.rainSound=false;this.soundLabel();
+      this.stopRainFrame();this.stopMoonFrame();this.cat.stop();this.puddle.stop();this.groundTap=undefined;this.audio.stop();this.rainSound=false;this.soundLabel();
       if(this.priorFocus?.isConnected)this.priorFocus.focus();
     });
     root.append(d);
@@ -129,7 +147,7 @@ export class CloudNestPanel {
     this.painting=clone(this.hooks.read()?.painting??newCloudPainting());
     this.history=[];this.mode='drag';this.guide=undefined;
     this.moonLife={flowers:false,fireflies:false};this.flowerOpen=0;this.fireflyGlow=0;this.moonClock=600;
-    this.moonArt.draw(0,0,this.moonClock);this.cat.reset();
+    this.moonArt.draw(0,0,this.moonClock);this.cat.reset();this.puddle.reset();
     this.note('你捏過的雲會留在這個存檔，不扣 BE。');
     this.priorFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
     this.refresh();this.d.showModal();this.d.scrollTop=0;this.draw();
@@ -139,9 +157,15 @@ export class CloudNestPanel {
     return {x:cloudClamp((e.clientX-r.left)/r.width*W,0,W),y:cloudClamp((e.clientY-r.top)/r.height*H,0,H)};
   }
   private start(e:PointerEvent):void{
-    if(this.stroke||e.button!==0||this.beforePhoto)return;
-    const first=this.point(e),hit=this.mode==='drag'?cloudHit(this.painting,first):undefined;
+    if(this.stroke||this.groundTap||e.button!==0||this.beforePhoto)return;
+    const first=this.point(e),onCloud=cloudHit(this.painting,first);
+    const hit=this.mode==='drag'?onCloud:undefined;
     this.guide=undefined;
+    if(!onCloud&&this.puddle.canTap(first)){
+      this.groundTap={id:e.pointerId,point:first};
+      this.canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if(this.mode==='drag'&&!hit){
       this.note('從雲中央拖動，或抓住雲邊拉長。');this.draw();return;
     }
@@ -151,6 +175,11 @@ export class CloudNestPanel {
     this.queue();
   }
   private move(e:PointerEvent):void{
+    if(this.groundTap?.id===e.pointerId){
+      const p=this.point(e),origin=this.groundTap.point;
+      if(Math.hypot(p.x-origin.x,p.y-origin.y)>=9)this.groundTap=undefined;
+      return;
+    }
     const s=this.stroke;if(!s||s.id!==e.pointerId)return;
     const p=this.point(e);
     if(s.hit){
@@ -179,7 +208,8 @@ export class CloudNestPanel {
     this.draw();
   }
   private keyboard(e:KeyboardEvent):void{
-    if(this.stroke||this.beforePhoto)return;
+    if(this.stroke||this.groundTap||this.beforePhoto)return;
+    if(e.key.toLowerCase()==='r'&&this.puddle.tap()){e.preventDefault();return;}
     const moves:Record<string,CloudPoint>={ArrowLeft:{x:-7,y:0},ArrowRight:{x:7,y:0},ArrowUp:{x:0,y:-7},ArrowDown:{x:0,y:7}};
     const delta=moves[e.key];
     if(this.mode==='drag'&&e.key==='Enter'){
@@ -216,7 +246,10 @@ export class CloudNestPanel {
     this.shower=cloudShower(this.painting);
     const banks=this.painter.draw(this.painting,this.guide,this.shower);
     this.moonLife=moonLifeAt(banks,this.moonLife);
-    this.syncRain();this.syncMoon();this.syncCat();
+    this.syncRain();this.syncMoon();this.syncCat();this.syncPuddle();
+  }
+  private syncPuddle():void{
+    this.puddle.update(this.shower,this.d.open&&!document.hidden,this.reduced.matches);
   }
   private syncCat():void{
     const routine=cloudCatRoutine(this.shower,this.moonLife.flowers);
@@ -333,6 +366,7 @@ export class CloudNestPanel {
       ctx.drawImage(img,0,0,shot.width,shot.height);
       if(this.shower)ctx.drawImage(this.rainCanvas,0,0);
       ctx.drawImage(this.moonCanvas,0,0);
+      ctx.drawImage(this.puddleCanvas,0,0);
       ctx.drawImage(this.catCanvas,0,0);
       ctx.drawImage(this.canvas,0,0);
       const blob=await new Promise<Blob|null>(resolve=>shot.toBlob(resolve,'image/png'));

@@ -120,7 +120,7 @@
 .cloud-paint .cloud-paint-weather button{flex-shrink:0;font-size:12px;white-space:nowrap;}
 .cloud-paint-stage[data-cloud-rain=dry] [data-cloud-drizzle]{visibility:hidden;}
 
-.cloud-paint-stage [data-cloud-moon-life],.cloud-paint-stage [data-cloud-cat]{pointer-events:none;cursor:default;}
+.cloud-paint-stage [data-cloud-moon-life],.cloud-paint-stage [data-cloud-cat],.cloud-paint-stage [data-cloud-puddle]{pointer-events:none;cursor:default;}
 .cloud-paint-moon-note{font-size:12px;line-height:1.42;margin:5px 0 8px;color:#e0d6b8;}
 
 /* The same warm greens, paper-like gold and quiet blue shadows as the game HUD. */
@@ -136,3 +136,5 @@
 .cloud-paint-stage .cloud-paint-backdrop{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;}
 .cloud-paint-stage .cloud-paint-backdrop[hidden]{display:none;}
 .cloud-paint .cloud-paint-weather [data-cloud-weather],.cloud-paint #cloud-paint-help,.cloud-paint .cloud-paint-note{color:#bfd0c0;}
+
+.cloud-puddle-note:empty{display:none;}
