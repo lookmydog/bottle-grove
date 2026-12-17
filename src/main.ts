@@ -251,6 +251,7 @@ async function bootstrap() {
     grid.clearHabitats();
     grid.setPairResonance();
     hud.setInspectedTile(null);
+    previewBottleTrim();
     workshop.resetBottle(restoring);
   };
 
@@ -278,9 +279,11 @@ async function bootstrap() {
   let trimTimer: ReturnType<typeof setTimeout> | undefined;
   const renderBottleTrim = () => {
     const saved = save.decor?.bottles[activeBottleId(save)];
-    if (!trimDemo) { grid.setBottleDecor(saved); return; }
-    const {base,frame} = ANIMATED_STYLES[trimDemo];
-    grid.setBottleDecor({ ornaments: [], ...saved, base, frame });
+    const preview = trimDemo ? ANIMATED_STYLES[trimDemo] : undefined;
+    const style = preview ? { ornaments: [], ...saved, base: preview.base, frame: preview.frame } : saved;
+    grid.setBottleDecor(style);
+    const christmas = ANIMATED_STYLES.christmas;
+    sound.setAmbience(save.ambience, style?.base === christmas.base || style?.frame === christmas.frame);
   };
 
   const previewBottleTrim = (theme?: AnimatedStyle) => {
@@ -309,7 +312,6 @@ async function bootstrap() {
     const postcardBonus = getPostcardBonusBePerMin(save);
     const bePerMinute = save.tiles.length ? calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus) : 0;
 
-    sound.setAmbience(save.ambience);
     grid.setAmbience(save.ambience);
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
