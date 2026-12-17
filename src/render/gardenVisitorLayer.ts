@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { VisitorSprite } from './visitorSprite';
+import { nextVisitorWitnessMs, VISITOR_WITNESS_MS } from './visitorWitness';
 import type { GardenVisitor, GardenVisitorKind } from '@/engine/gardenVisitors';
 
 type Point = {x:number;y:number};
@@ -12,9 +13,12 @@ export class GardenVisitorLayer extends Container {
   private plan?: GardenVisitor;
   private run?: (ms:number) => void;
   private age = 0;
-  private watching = false;
+  private introVisible = false;
+  private subject?: Container;
+  private witnessedMs = 0;
+  private reported = false;
   get isIntroducing(): boolean {
-    return Boolean(this.plan && this.watching && this.age < 3300 && !this.reduced.matches);
+    return this.introVisible;
   }
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -28,6 +32,10 @@ export class GardenVisitorLayer extends Container {
     this.plan = undefined;
     this.run = undefined;
     this.age = 0;
+    this.subject = undefined;
+    this.witnessedMs = 0;
+    this.reported = false;
+    this.introVisible = false;
   }
 
   setScene(plan: GardenVisitor | null, project: Project): void {
@@ -42,13 +50,25 @@ export class GardenVisitorLayer extends Container {
     this.run(this.reduced.matches ? 2600 : 0);
   }
 
-  advance(deltaMs:number, watching:boolean): GardenVisitorKind | undefined {
-    this.watching = watching;
-    if (!watching || !this.plan || !this.run) return;
+  advance(deltaMs:number, watching:boolean, onscreen:(point:Point)=>boolean): GardenVisitorKind | undefined {
+    this.introVisible = false;
+    if (!watching || !this.plan || !this.run || !this.subject) {
+      this.witnessedMs = 0;
+      return;
+    }
     this.age += Math.max(0,Math.min(50,deltaMs));
-    const t = this.reduced.matches ? 2600 : this.age % 10400;
+    const rest = this.reduced.matches;
+    const t = rest ? 2600 : this.age % 10400;
     this.run(t);
-    if (t >= 2450 && t <= 3950) return this.plan.kind;
+    const intro = !rest && this.age < 3300;
+    const window = !this.reported && t >= 2450 && t <= 3950;
+    const visible = (intro || window) && this.subject.alpha >= .72 && onscreen(this.subject.position);
+    this.introVisible = intro && visible;
+    this.witnessedMs = nextVisitorWitnessMs(this.witnessedMs, deltaMs, watching, t, window && visible);
+    if (!this.reported && this.witnessedMs >= VISITOR_WITNESS_MS) {
+      this.reported = true;
+      return this.plan.kind;
+    }
   }
 
   private dragonfly(from:Point,to:Point): (t:number) => void {
@@ -62,7 +82,7 @@ export class GardenVisitorLayer extends Container {
       .ellipse(-2,-6,4.5,8).ellipse(-6,-4,3.8,6.5)
       .ellipse(-2,6,4.5,8).ellipse(-6,4,3.8,6.5)
       .fill({color:0xc9ffed,alpha:.8}).stroke({color:0x518f88,width:.8});
-    const subject = new Container();
+    const subject = this.subject = new Container();
     const art = new VisitorSprite('dragonfly');
     art.anchor.set(.61,.52);
     subject.addChild(wings,body,art);
@@ -94,7 +114,7 @@ export class GardenVisitorLayer extends Container {
 
   private fairy(from:Point,to:Point): (t:number) => void {
     const start = {x:from.x,y:from.y-24}, end = {x:to.x+7,y:to.y-17};
-    const subject = new Container();
+    const subject = this.subject = new Container();
     const wings = new Graphics().ellipse(-5,-6,3.5,8).ellipse(5,-6,3.5,8)
       .fill({color:0xb1fae4,alpha:.82}).stroke({color:0xd8ffea,width:1});
     const coat = new Graphics().poly([0,-7,7,5,0,8,-7,5]).fill(0x61b88a).stroke({color:0x264846,width:1})
@@ -129,7 +149,7 @@ export class GardenVisitorLayer extends Container {
     const foot = {x:to.x+7,y:to.y+7};
     const sill = {x:to.x+10,y:to.y-13};
     const start = {x:from.x,y:from.y+5};
-    const subject = new Container();
+    const subject = this.subject = new Container();
     const paws = new Graphics().moveTo(3,-2).lineTo(1,-8).lineTo(5,-8)
       .moveTo(4,2).lineTo(3,7).lineTo(8,7)
       .moveTo(-4,-2).lineTo(-7,-7).lineTo(-10,-7)
