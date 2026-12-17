@@ -1,3 +1,4 @@
+import { normalizeCloudNest, type CloudNestSave } from '@/engine/cloudNest';
 import { normalizeStoryShelf, type CardStoryShelf } from '@/engine/cardStoryBook';
 import { canReadCardStory, normalizeCardStory, type CardStoryRecord } from '@/engine/cardStory';
 import { normalizePostcardDisplay, type PostcardDisplay } from '@/engine/postcardDisplay';
@@ -27,6 +28,7 @@ import {
 
 export interface GameSaveData {
   tidalBottle?: TidalBottle;
+  cloudNest?: CloudNestSave;
   cardStory?: CardStoryRecord;
   cardStoryShelf?: CardStoryShelf;
   schemaVersion: number;
@@ -194,6 +196,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     : [];
   const cardStory = canReadCardStory(mergedCards) ? normalizeCardStory(raw.cardStory) : undefined;
   const cardStoryShelf = normalizeStoryShelf(raw.cardStoryShelf, mergedCards);
+  const cloudNest = normalizeCloudNest(raw.cloudNest);
   const postcardDisplay = normalizePostcardDisplay(raw.postcardDisplay, unlockedPostcardIds, Boolean(bottlePair));
 
   return {
@@ -209,6 +212,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     tiles: validTiles,
     ...(bottlePair ? { bottlePair } : {}),
     ...(tidalBottle ? { tidalBottle } : {}),
+    ...(cloudNest ? { cloudNest } : {}),
     ...(raw.firstDiscoveryDismissed === true ? { firstDiscoveryDismissed: true as const } : {}),
     ...(observations ? { observations } : {}),
     ...(cardStory ? { cardStory } : {}),

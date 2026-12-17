@@ -9,6 +9,8 @@ import { prepareDraftApply } from '@/engine/bottleDraft';
 import './ui/bottleDraft.css';
 import { buyTidalBottle, collectTidalDiscovery, editTidalBottle, type TidalDiscoveryId, type TidalEdit } from '@/engine/tidalBottle';
 import { TidalBottlePanel } from '@/ui/tidalBottle';
+import { CloudNestPanel } from '@/ui/cloudNest';
+import type { CloudNestSave } from '@/engine/cloudNest';
 import { applySeasonalPurchase, type SeasonalAction } from '@/engine/seasonalCollection';
 import { extraMemoryProgress, recordExtraPhoto, setDeerMemoryInBottle } from '@/engine/extraMemories';
 import { extraMemoryCount } from '@/engine/extraMemoryCollection';
@@ -119,6 +121,7 @@ async function bootstrap() {
   let postcardFrame!: PostcardFramePanel;
   let decorTool: DecorTool = null;
   let pendingLargeOrnament: GardenOrnament | undefined;
+  let pendingCloudNest: CloudNestSave | undefined;
   let pendingMoonlitSpring = false;
   let pendingBird: DuskBirdResident | undefined;
   let birdInvitation: BirdRoutine | undefined;
@@ -164,7 +167,7 @@ async function bootstrap() {
       : save.moonshadowKeepsakes;
     let extraMemories = save.extraMemories;
     for (const moment of pendingExtraPhotos) extraMemories = recordExtraPhoto(extraMemories, moment);
-    return { ...save, observations, extraMemories, cardResonance, moonshadowKeepsakes, duskBirdResident: pendingBird ?? save.duskBirdResident };
+    return { ...save, observations, extraMemories, cardResonance, moonshadowKeepsakes, duskBirdResident: pendingBird ?? save.duskBirdResident, cloudNest: pendingCloudNest ?? save.cloudNest };
   };
 
   const savePendingObservations = async (lastActiveAt?: number) => {
@@ -175,9 +178,11 @@ async function bootstrap() {
     const keepsakes = [...pendingKeepsakes];
     const heardMoonlitSpring = pendingMoonlitSpring;
     const newBird = pendingBird;
-    if (!pending.length && !extraPhotos.length && !keepsakes.length && !heardMoonlitSpring && !newBird && lastActiveAt === undefined) return;
+    const cloudNestToSave = pendingCloudNest;
+    if (!pending.length && !extraPhotos.length && !keepsakes.length && !heardMoonlitSpring && !newBird && !cloudNestToSave && lastActiveAt === undefined) return;
     try {
       save = await saveGameToIndexedDB({ ...backupSnapshot(), lastActiveAt: lastActiveAt ?? save.lastActiveAt });
+      if (pendingCloudNest === cloudNestToSave) pendingCloudNest = undefined;
       if (heardMoonlitSpring) {
         pendingMoonlitSpring = false;
         hud.showToast('🌙 月影貓靈留下了一段新心聲');
@@ -547,6 +552,11 @@ async function bootstrap() {
     refreshAll();
   });
 
+  const flushCloudNest = exclusive(async () => { await savePendingObservations(); });
+  const cloudNest = new CloudNestPanel(container,{
+    read: () => pendingCloudNest ?? save.cloudNest,
+    save: state => { pendingCloudNest = state; void flushCloudNest(); }
+  });
   const tidalPanel = new TidalBottlePanel({
     read: () => ({ bottle: save.tidalBottle, balance: save.resources.bioEssence, canPurchase: Boolean(save.bottlePair) }),
     buy: exclusive(async () => {
@@ -718,6 +728,7 @@ async function bootstrap() {
       }),
       onSwitchBottle: async (target) => { await switchActiveBottle(target); },
       onOpenTidalBottle: () => { if (!pendingOffline) tidalPanel.open(); },
+      onOpenCloudNest: () => { if (!pendingOffline) cloudNest.open(); },
       onUpgradeCard: exclusive(async (cardId) => {
         const result = upgradeCardStar(save, cardId);
         if (!result.ok) return;
@@ -773,6 +784,7 @@ async function bootstrap() {
       onRestoreSave: exclusive(async (verified) => {
         save = await restoreVerifiedSave(verified);
         pendingObservations.clear();
+        pendingCloudNest = undefined;
         pendingExtraPhotos.clear();
         pendingBird = undefined;
         pendingKeepsakes.clear();
@@ -996,7 +1008,7 @@ async function bootstrap() {
       pendingMoonlitSpring = true;
       return true;
     },
-    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow,
+    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow && !cloudNest.isOpen(),
     onFrogCall: () => sound.playFrogCall(),
     onBirdPhotoFrame: () => {
       const request = birdPhotoRequest;
@@ -1151,7 +1163,7 @@ async function bootstrap() {
       }
     }
 
-    if (homecomingArmed && !document.hidden && hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow &&
+    if (homecomingArmed && !document.hidden && hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow && !cloudNest.isOpen() &&
         grid.isMoonshadowHomeLit()) {
       setHomecomingArmed(false);
       try {
