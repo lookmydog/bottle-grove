@@ -1,3 +1,5 @@
+import { FOX_INVITE_NAME, purchaseFoxInvitation, quoteFoxInvitation, type FoxInvitationQuote, type FoxInvitePlace } from '@/engine/foxInvitation';
+import { planWhiteFoxWalk } from '@/engine/whiteFoxWalk';
 import { MYTHICAL_VISITORS, mythicalCardStage, witnessMythicalVisitor, type MythicalId, type MythicalStage } from '@/engine/mythicalVisitors';
 import { isBottleChapter, availableBottleChapterRoutes } from '@/engine/bottleStoryRoutes';
 import { isStoryEnding, rememberCardStory } from '@/engine/cardStory';
@@ -316,10 +318,22 @@ async function bootstrap() {
     postcardFrame.open(save,undefined,'read');
   };
 
+  let foxQuoteCache: { tiles: typeof save.tiles; ambience: typeof save.ambience; hasStars:boolean; quote:FoxInvitationQuote } | undefined;
+  const foxWorkshopQuote = () => {
+    const card=save.cards.nine_tailed_fox;
+    const hasStars=Boolean(card?.unlocked&&card.stars===3);
+    if(!foxQuoteCache || foxQuoteCache.tiles!==save.tiles || foxQuoteCache.ambience!==save.ambience || foxQuoteCache.hasStars!==hasStars) {
+      foxQuoteCache={tiles:save.tiles,ambience:save.ambience,hasStars,
+        quote:quoteFoxInvitation(save.tiles,save.ambience,card,TERRARIUM_CONFIG.gridSize)};
+    }
+    return foxQuoteCache.quote;
+  };
   const refreshWorkshop = (render: boolean) => workshop.update({
     bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
     festival: save.mistFestival, commissions: save.gardenCommissions, ambience: save.ambience, waterDesignbook: save.waterDesignbook,
-    tiles: save.tiles, hasSecond: Boolean(save.bottlePair), hasPostcardExhibit: Boolean(save.postcardDisplay?.exhibits?.[activeBottleId(save)]?.active), resident: pendingBird ?? save.duskBirdResident
+    tiles: save.tiles, hasSecond: Boolean(save.bottlePair),
+    foxInvitation: foxWorkshopQuote(),
+    hasPostcardExhibit: Boolean(save.postcardDisplay?.exhibits?.[activeBottleId(save)]?.active), resident: pendingBird ?? save.duskBirdResident
   }, render);
 
   const updateResidentBird = () => {
@@ -404,7 +418,7 @@ async function bootstrap() {
   };
 
   const playBirdInvitation = exclusive(async (choice: BirdInviteChoice) => {
-    if (birdInvitation || document.hidden) return false;
+    if (birdInvitation || grid.isWhiteFoxInvitationActive() || document.hidden) return false;
     const snapshot = backupSnapshot();
     const result = buyBirdInvitation(snapshot.duskBirdResident, activeBottleId(snapshot), snapshot.tiles, snapshot.resources.bioEssence, choice);
     if (!result) return false;
@@ -426,6 +440,36 @@ async function bootstrap() {
     refreshAll();
     grid.focusBirdInvitation(choice.destination);
     hud.showToast('🐦 ' + BIRD_INVITATIONS[choice.activity].name + '，拾光雀出發了。');
+    return true;
+  });
+
+  const playFoxInvitation = exclusive(async (place:FoxInvitePlace) => {
+    if (birdInvitation || grid.isWhiteFoxInvitationActive() || document.hidden) return false;
+    const snapshot=backupSnapshot();
+    const quote=quoteFoxInvitation(snapshot.tiles,snapshot.ambience,snapshot.cards.nine_tailed_fox,TERRARIUM_CONFIG.gridSize);
+    const payment=purchaseFoxInvitation(quote,place,snapshot.resources.bioEssence);
+    // Load the art before charging, and don't start an unseen visit.
+    if(!payment || !await grid.prepareWhiteFoxInvitation() || document.hidden)return false;
+    try {
+      save=await saveGameToIndexedDB({...snapshot,resources:{...snapshot.resources,bioEssence:payment.balance}},Date.now(),false);
+    } catch {
+      return false;
+    }
+    birdPhotoRequest=undefined;
+    stopFestival();
+    workshop.cancelTool();
+    setHomecomingArmed(false);
+    setLayoutMode(null);
+    pendingMoveSource=null;
+    grid.setPreviewPlacement(null);
+    grid.setSelectedCoord(null);
+    hud.setInspectedTile(null);
+    hud.closeDrawerForScene();
+    refreshAll();
+    const top=container.querySelector('.bg-workshop-toolbar')?.getBoundingClientRect().bottom??0;
+    const bottom=container.querySelector('[data-ref="drawerToggle"]')?.getBoundingClientRect().top??innerHeight;
+    grid.startWhiteFoxInvitation(payment.performance,{top,bottom});
+    hud.showToast('🦊 '+FOX_INVITE_NAME+'，她正走來。');
     return true;
   });
 
@@ -771,6 +815,21 @@ async function bootstrap() {
         return true;
       },
       onFindBird: () => grid.findResidentBird(),
+      onWatchWhiteFox: band => {
+        if (pendingOffline) return;
+        if (!planWhiteFoxWalk(save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize)) {
+          hud.showToast('暮色黃昏時，在有古木和泉眼的瓶裡找九尾狐。');
+          return;
+        }
+        workshop.cancelTool();
+        setLayoutMode(null);
+        stopFestival();
+        pendingMoveSource=null;
+        grid.setSelectedCoord(null);
+        grid.setPreviewPlacement(null);
+        hud.setInspectedTile(null);
+        grid.focusWhiteFox(band);
+      },
       onFindGardenVisitor: (kind, band) => {
         setLayoutMode(null);
         workshop.cancelTool();
@@ -1195,6 +1254,7 @@ async function bootstrap() {
     },
     saveWaterDesign: saveWaterDraft,
     playBirdInvitation,
+    playFoxInvitation,
     stopFestivalPreview: stopFestival,
     replayFestival: (id) => {
       const setting = commissionSave(id)?.bottles[activeBottleId(save)];
