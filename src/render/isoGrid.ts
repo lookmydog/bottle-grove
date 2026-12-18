@@ -1,3 +1,4 @@
+import { quoteFrostInvitation, type FrostPaidVisit } from '@/engine/frostInvitation';
 import { planFrostFairyVisit } from '@/engine/frostFairyVisit';
 import { FrostFairyLayer } from '@/render/frostFairyLayer';
 import type { FoxInvitation } from '@/engine/foxInvitation';
@@ -599,8 +600,15 @@ export class IsoTerrariumGrid {
     return true;
   }
 
+  public isFrostInvitationActive(): boolean { return Boolean(this.frostFairy.invitation); }
+  public prepareFrostInvitation(): Promise<boolean> { return this.frostFairy.preload(); }
+  public startFrostInvitation(visit:FrostPaidVisit,band:{top:number;bottom:number}):void {
+    this.frostFairy.start(visit);
+    this.focusFrostFairy(band);
+  }
+
   public focusFrostFairy(band:{top:number;bottom:number}):boolean {
-    const visit=planFrostFairyVisit(this.tiles,this.ambience,this.gridSize);
+    const visit=this.frostFairy.invitation??planFrostFairyVisit(this.tiles,this.ambience,this.gridSize);
     if(!visit||this.exhibitionTiles)return false;
     const anchor=visit.cottage??visit.spring;
     const at=this.boardContainer.toGlobal(this.placeScene((anchor.x+visit.spring.x)/2,(anchor.y+visit.spring.y)/2));
@@ -619,6 +627,11 @@ export class IsoTerrariumGrid {
     const porch = cottage && position(cottage.x + .43, cottage.y + .72);
     this.dreamTapir.setScene(cottage ? `${cottage.x},${cottage.y}` : '', porch);
     this.whiteFox.setScene(planWhiteFoxWalk(this.tiles,this.ambience,this.gridSize),position);
+    const invitedFrost=this.frostFairy.invitation;
+    if(invitedFrost){
+      const quote=quoteFrostInvitation(this.tiles,this.ambience);
+      if(!quote.ready||!quote.windows.some(w=>w.visit.key===invitedFrost.key))this.frostFairy.end();
+    }
     this.frostFairy.setScene(planFrostFairyVisit(this.tiles,this.ambience,this.gridSize),position);
     this.squirrel.setScene(planSquirrelGlide(this.tiles, this.ambience, this.gridSize), position);
     const scene = planSkyVisitor(this.tiles, this.ambience, this.gridSize);
@@ -712,6 +725,7 @@ export class IsoTerrariumGrid {
 
   public clearBottleSecrets(): void {
     this.whiteFox.setScene();
+    this.frostFairy.end();
     this.frostFairy.setScene();
     this.journalStudies.reset();
     this.setBorrowedGlow();

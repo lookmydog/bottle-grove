@@ -1,3 +1,4 @@
+import { FROST_INVITE_NAME,purchaseFrostInvitation,quoteFrostInvitation,type FrostInviteChoice,type FrostInviteQuote } from '@/engine/frostInvitation';
 import { planFrostFairyVisit } from '@/engine/frostFairyVisit';
 import { FOX_INVITE_NAME, purchaseFoxInvitation, quoteFoxInvitation, type FoxInvitationQuote, type FoxInvitePlace } from '@/engine/foxInvitation';
 import { planWhiteFoxWalk } from '@/engine/whiteFoxWalk';
@@ -329,11 +330,18 @@ async function bootstrap() {
     }
     return foxQuoteCache.quote;
   };
+  let frostQuoteCache:{tiles:typeof save.tiles;ambience:typeof save.ambience;quote:FrostInviteQuote}|undefined;
+  const frostWorkshopQuote=()=>{
+    if(!frostQuoteCache||frostQuoteCache.tiles!==save.tiles||frostQuoteCache.ambience!==save.ambience)
+      frostQuoteCache={tiles:save.tiles,ambience:save.ambience,quote:quoteFrostInvitation(save.tiles,save.ambience)};
+    return frostQuoteCache.quote;
+  };
   const refreshWorkshop = (render: boolean) => workshop.update({
     bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
     festival: save.mistFestival, commissions: save.gardenCommissions, ambience: save.ambience, waterDesignbook: save.waterDesignbook,
     tiles: save.tiles, hasSecond: Boolean(save.bottlePair),
     foxInvitation: foxWorkshopQuote(),
+    frostInvitation: frostWorkshopQuote(),
     hasPostcardExhibit: Boolean(save.postcardDisplay?.exhibits?.[activeBottleId(save)]?.active), resident: pendingBird ?? save.duskBirdResident
   }, render);
 
@@ -419,7 +427,7 @@ async function bootstrap() {
   };
 
   const playBirdInvitation = exclusive(async (choice: BirdInviteChoice) => {
-    if (birdInvitation || grid.isWhiteFoxInvitationActive() || document.hidden) return false;
+    if (birdInvitation || grid.isWhiteFoxInvitationActive() || grid.isFrostInvitationActive() || document.hidden) return false;
     const snapshot = backupSnapshot();
     const result = buyBirdInvitation(snapshot.duskBirdResident, activeBottleId(snapshot), snapshot.tiles, snapshot.resources.bioEssence, choice);
     if (!result) return false;
@@ -445,7 +453,7 @@ async function bootstrap() {
   });
 
   const playFoxInvitation = exclusive(async (place:FoxInvitePlace) => {
-    if (birdInvitation || grid.isWhiteFoxInvitationActive() || document.hidden) return false;
+    if (birdInvitation || grid.isWhiteFoxInvitationActive() || grid.isFrostInvitationActive() || document.hidden) return false;
     const snapshot=backupSnapshot();
     const quote=quoteFoxInvitation(snapshot.tiles,snapshot.ambience,snapshot.cards.nine_tailed_fox,TERRARIUM_CONFIG.gridSize);
     const payment=purchaseFoxInvitation(quote,place,snapshot.resources.bioEssence);
@@ -471,6 +479,34 @@ async function bootstrap() {
     const bottom=container.querySelector('[data-ref="drawerToggle"]')?.getBoundingClientRect().top??innerHeight;
     grid.startWhiteFoxInvitation(payment.performance,{top,bottom});
     hud.showToast('🦊 '+FOX_INVITE_NAME+'，她正走來。');
+    return true;
+  });
+
+  const playFrostInvitation=exclusive(async (choice:FrostInviteChoice)=>{
+    if(birdInvitation||grid.isWhiteFoxInvitationActive()||grid.isFrostInvitationActive()||document.hidden)return false;
+    const snapshot=backupSnapshot();
+    const payment=purchaseFrostInvitation(quoteFrostInvitation(snapshot.tiles,snapshot.ambience),choice,snapshot.resources.bioEssence);
+    if(!payment||!await grid.prepareFrostInvitation()||document.hidden)return false;
+    try {
+      save=await saveGameToIndexedDB({...snapshot,resources:{...snapshot.resources,bioEssence:payment.balance}},Date.now(),false);
+    } catch {
+      return false;
+    }
+    birdPhotoRequest=undefined;
+    stopFestival();
+    workshop.cancelTool();
+    setHomecomingArmed(false);
+    setLayoutMode(null);
+    pendingMoveSource=null;
+    grid.setPreviewPlacement(null);
+    grid.setSelectedCoord(null);
+    hud.setInspectedTile(null);
+    hud.closeDrawerForScene();
+    refreshAll();
+    const top=container.querySelector('.bg-workshop-toolbar')?.getBoundingClientRect().bottom??0;
+    const bottom=container.querySelector('[data-ref="drawerToggle"]')?.getBoundingClientRect().top??innerHeight;
+    grid.startFrostInvitation(payment.visit,{top,bottom});
+    hud.showToast('❄️ '+FROST_INVITE_NAME+'，她飛來了。');
     return true;
   });
 
@@ -1271,6 +1307,7 @@ async function bootstrap() {
     saveWaterDesign: saveWaterDraft,
     playBirdInvitation,
     playFoxInvitation,
+    playFrostInvitation,
     stopFestivalPreview: stopFestival,
     replayFestival: (id) => {
       const setting = commissionSave(id)?.bottles[activeBottleId(save)];
