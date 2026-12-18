@@ -1,3 +1,4 @@
+import { planFrostFairyVisit } from '@/engine/frostFairyVisit';
 import { FOX_INVITE_NAME, purchaseFoxInvitation, quoteFoxInvitation, type FoxInvitationQuote, type FoxInvitePlace } from '@/engine/foxInvitation';
 import { planWhiteFoxWalk } from '@/engine/whiteFoxWalk';
 import { MYTHICAL_VISITORS, mythicalCardStage, witnessMythicalVisitor, type MythicalId, type MythicalStage } from '@/engine/mythicalVisitors';
@@ -829,6 +830,21 @@ async function bootstrap() {
         grid.setPreviewPlacement(null);
         hud.setInspectedTile(null);
         grid.focusWhiteFox(band);
+      },
+      onWatchFrostFairy: band => {
+        if (pendingOffline) return;
+        if (!planFrostFairyVisit(save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize)) {
+          hud.showToast('霧靄晨曦或雨夜微光，在有泉眼的瓶裡找冰晶小仙子。');
+          return;
+        }
+        workshop.cancelTool();
+        setLayoutMode(null);
+        stopFestival();
+        pendingMoveSource=null;
+        grid.setSelectedCoord(null);
+        grid.setPreviewPlacement(null);
+        hud.setInspectedTile(null);
+        grid.focusFrostFairy(band);
       },
       onFindGardenVisitor: (kind, band) => {
         setLayoutMode(null);

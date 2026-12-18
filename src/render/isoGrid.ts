@@ -1,3 +1,5 @@
+import { planFrostFairyVisit } from '@/engine/frostFairyVisit';
+import { FrostFairyLayer } from '@/render/frostFairyLayer';
 import type { FoxInvitation } from '@/engine/foxInvitation';
 import { planWhiteFoxWalk } from '@/engine/whiteFoxWalk';
 import { WhiteFoxLayer } from '@/render/whiteFoxLayer';
@@ -165,6 +167,7 @@ export class IsoTerrariumGrid {
   private readonly gardenVisitor = new GardenVisitorLayer();
   private readonly dreamTapir = new DreamTapirLayer();
   private readonly whiteFox: WhiteFoxLayer;
+  private readonly frostFairy: FrostFairyLayer;
   private readonly residentBird = new ResidentBirdLayer();
   private readonly branchBird = new ResidentBirdLayer();
   private readonly onDuskBirdSettles?: (tree: BirdPoint) => void;
@@ -211,6 +214,7 @@ export class IsoTerrariumGrid {
   constructor(app: Application, options: IsoGridOptions = {}) {
     this.app = app;
     this.whiteFox = new WhiteFoxLayer(app.canvas);
+    this.frostFairy = new FrostFairyLayer(app.canvas);
     this.gridSize = TERRARIUM_CONFIG.gridSize;
     this.tileWidth = options.tileWidth ?? 64;
     this.tileHeight = options.tileHeight ?? 32;
@@ -245,7 +249,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.editingGrid, this.synergyGraphic);
     this.ornamentFootprint.eventMode = 'none';
     this.boardContainer.addChild(this.highlightGraphic,this.ornamentFootprint);
-    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.dreamTapir, this.moonshadowRoutine, this.squirrel, this.whiteFox);
+    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.dreamTapir, this.moonshadowRoutine, this.squirrel, this.whiteFox,this.frostFairy);
     this.boardContainer.addChild(this.bottleDecor.flyover);
     this.app.stage.addChild(this.stageContainer);
 
@@ -270,6 +274,7 @@ export class IsoTerrariumGrid {
       const tapirWatching = !document.hidden && !this.exhibitionTiles && !this.layoutEditing &&
         !this.decorating && !this.mistFestival.visible && !this.rainLantern.visible && (this.isWatchingSecrets?.() ?? true);
       this.whiteFox.advance(ticker.deltaMS,tapirWatching);
+      this.frostFairy.advance(ticker.deltaMS,tapirWatching);
       const tapirStage = this.dreamTapir.advance(ticker.deltaMS,tapirWatching,
         tapirWatching && this.dreamTapir.visible && this.canSeeBoardPoints(this.dreamTapir, {x:0,y:-11}, 37, 15),
         this.quietView, options.hasDreamTapirCard?.() ?? false);
@@ -594,6 +599,18 @@ export class IsoTerrariumGrid {
     return true;
   }
 
+  public focusFrostFairy(band:{top:number;bottom:number}):boolean {
+    const visit=planFrostFairyVisit(this.tiles,this.ambience,this.gridSize);
+    if(!visit||this.exhibitionTiles)return false;
+    const anchor=visit.cottage??visit.spring;
+    const at=this.boardContainer.toGlobal(this.placeScene((anchor.x+visit.spring.x)/2,(anchor.y+visit.spring.y)/2));
+    const {width,height}=this.app.screen;
+    this.boardContainer.x+=width/2-at.x;
+    this.boardContainer.y+=gardenFocusScreenY(this.app.canvas.getBoundingClientRect(),band,height)-at.y;
+    this.frostFairy.replay();
+    return true;
+  }
+
   private updateWeatherVisitors(): void {
     const position = (x: number, y: number) => this.gridToBoardLocal(x, y);
     this.mossSnail.setScene(planMossSnail(this.tiles, this.ambience, this.gridSize), position);
@@ -602,6 +619,7 @@ export class IsoTerrariumGrid {
     const porch = cottage && position(cottage.x + .43, cottage.y + .72);
     this.dreamTapir.setScene(cottage ? `${cottage.x},${cottage.y}` : '', porch);
     this.whiteFox.setScene(planWhiteFoxWalk(this.tiles,this.ambience,this.gridSize),position);
+    this.frostFairy.setScene(planFrostFairyVisit(this.tiles,this.ambience,this.gridSize),position);
     this.squirrel.setScene(planSquirrelGlide(this.tiles, this.ambience, this.gridSize), position);
     const scene = planSkyVisitor(this.tiles, this.ambience, this.gridSize);
     const sky = this.hasResidentBird && scene?.kind === 'dusk_bird' ? null : scene;
@@ -663,7 +681,7 @@ export class IsoTerrariumGrid {
   public exhibitCommission(tiles?: readonly PlacedTile[]): void {
     if (this.exhibitionTiles === tiles) return;
     this.exhibitionTiles = tiles;
-    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.gardenVisitor, this.dreamTapir, this.whiteFox, this.squirrel, this.habitatContainer,
+    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.gardenVisitor, this.dreamTapir, this.whiteFox, this.frostFairy, this.squirrel, this.habitatContainer,
       this.afterRain, this.mossSnail, this.pairResonance, this.fullGardenLight, this.borrowedGlow,
       this.moonshadowKeepsake, this.highlightGraphic, this.synergyGraphic]) layer.renderable = !tiles;
     this.renderTiles();
@@ -694,6 +712,7 @@ export class IsoTerrariumGrid {
 
   public clearBottleSecrets(): void {
     this.whiteFox.setScene();
+    this.frostFairy.setScene();
     this.journalStudies.reset();
     this.setBorrowedGlow();
     this.setMoonshadowKeepsake();
