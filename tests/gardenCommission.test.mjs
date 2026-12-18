@@ -55,11 +55,46 @@ test('both purchases charge only once, enable independently per bottle for free,
   assert.equal(cleanGardenCommissions({rain:{owned:1}},8,true),undefined);
 });
 
-test('old event retains the original plan and all automatic weather slots are distinct', () => {
+test('old event retains the original plan and commissioned weather slots are preserved', () => {
   const tiles = [t('spring',3,3),t('lantern',4,3)];
   const { commission, links, ...plan } = planCommission('mist',tiles,8);
   assert.deepEqual(plan,planMistFestival(tiles,8));
   assert.equal(commission,'mist');
   assert.deepEqual(links,[]);
   assert.equal(new Set(commissionIds.map(x => COMMISSIONS[x].weather)).size,3);
+});
+
+test('rain lantern follows adjacent spring or eaves, never moves a facility, and uses stable shelter priority', () => {
+  const pool=t('spring',1,2), home=t('sanctuary',4,2);
+  const atWater=[pool,home,t('lantern',2,2)], atHome=[pool,home,t('lantern',3,2)];
+  assert.deepEqual(planCommission('rain_lantern',atWater,8).rainLantern,
+    {kind:'spring',lantern:pt(2,2),target:pt(1,2)});
+  assert.deepEqual(planCommission('rain_lantern',atHome,8).rainLantern,
+    {kind:'eaves',lantern:pt(3,2),target:pt(4,2)});
+  const both=[...atWater,t('sanctuary',2,1)];
+  assert.equal(planCommission('rain_lantern',both,8).rainLantern.kind,'eaves');
+  assert.deepEqual(planCommission('rain_lantern',[...both].reverse(),8),planCommission('rain_lantern',both,8));
+  assert.equal(planCommission('rain_lantern',[pool,t('lantern',2,3)],8).rainLantern,undefined);
+  assert.deepEqual(atWater,[pool,home,t('lantern',2,2)]);
+});
+
+test('rain lantern commission costs 120k once, then can restore and toggle both bottles without fees', () => {
+  const room = [t('spring',1,1),t('lantern',1,2)];
+  const id='rain_lantern', cost=COMMISSIONS[id].cost;
+  assert.equal(cost,120000);
+  assert.equal(applyCommissionAction(id,undefined,cost-1,'original',room,{type:'buy'}),null);
+  const got=applyCommissionAction(id,undefined,cost+5,'original',room,{type:'buy',anchor:pt(1,2)});
+  assert.equal(got.balance,5);
+  assert.equal(applyCommissionAction(id,got.festival,cost,'original',room,{type:'buy'}),null);
+  const two=applyCommissionAction(id,got.festival,got.balance,'second',room,{type:'apply'});
+  assert.equal(two.balance,5);
+  assert.deepEqual(cleanGardenCommissions({rain_lantern:two.festival},8,true),{rain_lantern:two.festival});
+});
+
+test('rain lantern supersedes the old rain commission only while enabled and qualified', async () => {
+  const {activeCommissionForWeather}=await import('../src/engine/gardenCommission.ts');
+  assert.equal(activeCommissionForWeather('rain_night',id=>id==='rain'),'rain');
+  assert.equal(activeCommissionForWeather('rain_night',()=>true),'rain_lantern');
+  assert.equal(activeCommissionForWeather('dusk',()=>true),'mist');
+  assert.equal(activeCommissionForWeather('day',()=>true),undefined);
 });

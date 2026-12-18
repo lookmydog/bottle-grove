@@ -14,6 +14,7 @@ import { duskBirdBranch, type BirdPhotoActivity, type BirdPoint, type BirdRoutin
 import { ResidentBirdLayer } from '@/render/residentBirdLayer';
 import type { CommissionPlan } from '@/engine/gardenCommission';
 import { MistFestivalLayer } from '@/render/mistFestivalLayer';
+import { RainLanternLayer } from '@/render/rainLanternLayer';
 import type { BorrowedGlowPlan } from '@/engine/borrowedGlow';
 import { planFullGardenLight, type FullGardenLightPlan } from '@/engine/fullGardenLight';
 import { planMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
@@ -133,6 +134,7 @@ export class IsoTerrariumGrid {
   private lastFrogCall = -Infinity;
   private readonly reduceFrogMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly mistFestival = new MistFestivalLayer();
+  private readonly rainLantern = new RainLanternLayer();
   private readonly borrowedGlow = new BorrowedGlowLayer();
   private readonly fullGardenLight = new FullGardenLightLayer();
   private readonly moonshadowKeepsake = new MoonshadowKeepsakeLayer();
@@ -230,7 +232,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.skyVisitor);
     this.habitatContainer.eventMode = 'none';
     this.boardContainer.addChild(this.habitatContainer);
-    this.boardContainer.addChild(this.mistFestival);
+    this.boardContainer.addChild(this.mistFestival, this.rainLantern);
     this.boardContainer.addChild(this.pairResonance, this.journalStudies);
     this.boardContainer.addChild(this.borrowedGlow, this.fullGardenLight, this.moonshadowKeepsake);
     this.editingGrid.eventMode = 'none';
@@ -261,7 +263,7 @@ export class IsoTerrariumGrid {
         (this.isWatchingSecrets?.() ?? true), point => this.canSeeGardenVisitor(point));
       if (gardenSighting) this.reportObservation(gardenSighting);
       const tapirWatching = !document.hidden && !this.exhibitionTiles && !this.layoutEditing &&
-        !this.decorating && !this.mistFestival.visible && (this.isWatchingSecrets?.() ?? true);
+        !this.decorating && !this.mistFestival.visible && !this.rainLantern.visible && (this.isWatchingSecrets?.() ?? true);
       const tapirStage = this.dreamTapir.advance(ticker.deltaMS,tapirWatching,
         tapirWatching && this.dreamTapir.visible && this.canSeeBoardPoints(this.dreamTapir, {x:0,y:-11}, 37, 15),
         this.quietView, options.hasDreamTapirCard?.() ?? false);
@@ -286,6 +288,7 @@ export class IsoTerrariumGrid {
         this.placeScene, kind => this.reportObservation(kind));
       this.updateHabitats(ticker.deltaMS);
       this.mistFestival.update(ticker.deltaMS);
+      this.rainLantern.advance(ticker.deltaMS);
       this.syncBubbleVisibility();
       this.borrowedGlow.update(ticker.deltaMS);
       this.fullGardenLight.update(ticker.deltaMS);
@@ -589,7 +592,7 @@ export class IsoTerrariumGrid {
   }
 
   private syncBubbleVisibility(): void {
-    const shouldShow = !this.quietView && !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible && !this.gardenVisitor.isIntroducing;
+    const shouldShow = !this.quietView && !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible && !this.rainLantern.visible && !this.gardenVisitor.isIntroducing;
     if (this.bubblesContainer.visible !== shouldShow) this.bubblesContainer.visible = shouldShow;
   }
 
@@ -609,7 +612,20 @@ export class IsoTerrariumGrid {
       this.boardContainer.x += Math.max(45, Math.min(width - 45, p.x)) - p.x;
       this.boardContainer.y += Math.max(height * 0.36, Math.min(height * 0.73, p.y)) - p.y;
     }
-    this.mistFestival.play(plan, this.placeScene, this.gridSize);
+    this.rainLantern.clear();
+    if (plan.commission === 'rain_lantern') {
+      this.mistFestival.clear();
+      const scene = plan.rainLantern;
+      if (scene) {
+        const tiles = this.exhibitionTiles ?? this.tiles;
+        const lamp = tiles.find(t => t.x === scene.lantern.x && t.y === scene.lantern.y);
+        const target = tiles.find(t => t.x === scene.target.x && t.y === scene.target.y);
+        this.rainLantern.play(scene, this.placeScene, {lanternLevel:lamp?.level ?? 1,targetLevel:target?.level ?? 1,
+          lodge:target?.facilityId === 'bp_hollow_oak_lodge'});
+      }
+    } else {
+      this.mistFestival.play(plan, this.placeScene, this.gridSize);
+    }
     this.syncBubbleVisibility();
   }
 
@@ -626,6 +642,7 @@ export class IsoTerrariumGrid {
 
   public clearMistFestival(): void {
     this.mistFestival.clear();
+    this.rainLantern.clear();
     this.syncBubbleVisibility();
   }
 
@@ -686,7 +703,7 @@ export class IsoTerrariumGrid {
   }
 
   private reportObservation(kind: ObservationKind): void {
-    if (!this.onObservation || document.hidden || this.sceneReports.has(kind)) return;
+    if (!this.onObservation || document.hidden || this.exhibitionTiles || this.sceneReports.has(kind)) return;
     this.sceneReports.add(kind);
     this.onObservation(kind);
   }
@@ -947,7 +964,7 @@ export class IsoTerrariumGrid {
           walk.ripple.alpha = t > 430 ? (1 - ring) * 0.9 : 0;
           if (walk.moon) {
             walk.moon.alpha = Math.max(0, Math.min(1, (t - 160) / 340, (waterMs - t) / 560));
-            if (walk.moon.alpha > 0.75 && walk.ripple.alpha > 0.35 && !document.hidden
+            if (walk.moon.alpha > 0.75 && walk.ripple.alpha > 0.35 && !document.hidden && !this.exhibitionTiles
                 && !this.reportedMoonlitSpring) {
               this.reportedMoonlitSpring = this.onMoonlitSpring?.() ?? false;
             }
@@ -979,6 +996,11 @@ export class IsoTerrariumGrid {
   private updateHabitats(deltaMs: number): void {
     const dt = Math.min(deltaMs, 50);
     for (const [id, sprite] of this.habitatSprites) {
+      const role = this.rainLantern.kind;
+      const commissionedActor = (role === 'spring' && sprite.kind === 'moonshadow_cat') ||
+        (role === 'eaves' && sprite.kind === 'frog');
+      sprite.root.renderable = !commissionedActor;
+      if (commissionedActor) continue;
       sprite.root.alpha = Math.max(0, Math.min(1, sprite.root.alpha + (sprite.active ? dt : -dt) / 260));
       if (!sprite.active && sprite.root.alpha === 0) {
         sprite.root.destroy({ children: true });
