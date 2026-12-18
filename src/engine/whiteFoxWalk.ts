@@ -13,7 +13,7 @@ const cellKey = ({x,y}:FoxPoint) => x+':'+y;
 
 // Prefer open lanes, but use the margins of occupied tiles in a full bottle.
 // Orthogonal paths prevent cutting diagonally across an intervening building.
-function path(tiles:readonly PlacedTile[], from:FoxPoint,to:FoxPoint,size:number): FoxPoint[] {
+export function planGroundTrail(tiles:readonly PlacedTile[], from:FoxPoint,to:FoxPoint,size:number): FoxPoint[] {
   const occupied = new Map(tiles.map(t=>[cellKey(t),t.facilityId]));
   const start = cellKey(from);
   const seen = new Set<string>();
@@ -58,8 +58,8 @@ export function planWhiteFoxWalk(tiles:readonly PlacedTile[], ambience:AmbienceM
     span(a.lamp??a.spring,center)-span(b.lamp??b.spring,center)||order(a.tree,b.tree)||order(a.spring,b.spring));
   const {tree,spring,lamp}=options[0];
   const destination=lamp??spring;
-  const first=path(tiles,tree,spring,size);
-  const second=lamp?path(tiles,spring,lamp,size).slice(1):[];
+  const first = planGroundTrail(tiles,tree,spring,size);
+  const second=lamp?planGroundTrail(tiles,spring,lamp,size).slice(1):[];
   const trail=[...first,...second];
   const mode=lamp?'lantern':'spring';
   return {tree,spring,destination,mode,trail,key:[mode,...trail.map(cellKey)].join('|')};
