@@ -1,3 +1,4 @@
+import type { FoxInvitation } from '@/engine/foxInvitation';
 import { planWhiteFoxWalk } from '@/engine/whiteFoxWalk';
 import { WhiteFoxLayer } from '@/render/whiteFoxLayer';
 import { planDreamTapir, type DreamTapirStage } from '@/engine/dreamTapir';
@@ -570,12 +571,21 @@ export class IsoTerrariumGrid {
     }
   }
 
+  public isWhiteFoxInvitationActive(): boolean { return Boolean(this.whiteFox.invitation); }
+  public prepareWhiteFoxInvitation(): Promise<boolean> { return this.whiteFox.preloadHuman(); }
+  public startWhiteFoxInvitation(show:FoxInvitation,band:{top:number;bottom:number}): void {
+    this.whiteFox.startInvitation(show);
+    this.focusWhiteFox(band);
+  }
+
   public focusWhiteFox(band: {top:number;bottom:number}):boolean {
-    const route=planWhiteFoxWalk(this.tiles,this.ambience,this.gridSize);
+    const route=this.whiteFox.invitation??planWhiteFoxWalk(this.tiles,this.ambience,this.gridSize);
     if(!route||this.exhibitionTiles)return false;
-    const from=this.placeScene(route.tree.x+.30,route.tree.y+.63);
+    const from=this.placeScene(route.trail[0].x+.30,route.trail[0].y+.63);
     const to=this.placeScene(route.destination.x+.30,route.destination.y+.63);
-    const at=this.boardContainer.toGlobal({x:from.x*.27+to.x*.73,y:from.y*.27+to.y*.73-13});
+    const at=this.boardContainer.toGlobal(this.whiteFox.invitation
+      ? {x:to.x-8,y:to.y-22}
+      : {x:from.x*.27+to.x*.73,y:from.y*.27+to.y*.73-13});
     const {width,height}=this.app.screen;
     const canvas=this.app.canvas.getBoundingClientRect();
     this.boardContainer.x+=width/2-at.x;

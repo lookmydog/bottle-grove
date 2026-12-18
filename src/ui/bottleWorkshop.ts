@@ -1,3 +1,5 @@
+import { makeFoxInvitationPanel } from '@/ui/foxInvitationPanel';
+import type { FoxInvitationQuote, FoxInvitePlace } from '@/engine/foxInvitation';
 import { facilitySkinPath, ornamentArtPath } from '@/config/workshopArt';
 import { birdPhotoTitles, type BirdPhotoActivity } from '@/engine/duskBirdResident';
 import { WATER_STYLES, WATER_DESIGN_COST, makeWaterDesign, planWaterDesign,
@@ -21,7 +23,7 @@ export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | nul
 type Snapshot = {
   bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
   tiles: readonly PlacedTile[]; hasSecond: boolean; hasPostcardExhibit?: boolean; commissions?: GardenCommissions;
-  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident;
+  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident; foxInvitation?: FoxInvitationQuote;
 };
 interface Options {
   openPostcardFrame: () => void;
@@ -44,6 +46,7 @@ interface Options {
   replayWaterDesign: (style: WaterStyle) => void;
   saveWaterDesign: (draft: WaterDraft) => Promise<boolean | undefined>;
   playBirdInvitation: (choice: BirdInviteChoice) => Promise<boolean | undefined>;
+  playFoxInvitation: (place: FoxInvitePlace) => Promise<boolean | undefined>;
 }
 
 export const bottleNames: Record<BottleId, string> = { original: '原始瓶', second: '第二瓶' };
@@ -384,6 +387,11 @@ export class BottleWorkshop {
     this.content.replaceChildren(nav);
 
     if (this.birdInvitesOpen) {
+      if(this.snap.foxInvitation) this.content.append(makeFoxInvitationPanel(this.snap.foxInvitation,this.snap.balance,async place=>{
+        if(!await this.options.playFoxInvitation(place)) return false;
+        this.dialog.close();
+        return true;
+      }));
       this.content.append(makeBirdInvitationPanel(this.snap, async choice => {
         if (!await this.options.playBirdInvitation(choice)) return false;
         this.dialog.close();
