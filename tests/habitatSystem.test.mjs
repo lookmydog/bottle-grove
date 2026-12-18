@@ -52,3 +52,35 @@ test('facility level changes do not restart an unchanged habitat', () => {
     detectHabitats([tree, tile('spring', 3, 3, 3)], 'rain_night', 8)
   );
 });
+
+test('a full bottle keeps one Moonshadow cat even when several tree-and-lamp pairs qualify', () => {
+  const special = [
+    tile('ancient_tree', 0, 0), tile('lantern', 1, 0),
+    tile('ancient_tree', 3, 3), tile('lantern', 4, 3), tile('spring', 3, 4),
+    tile('ancient_tree', 6, 6), tile('lantern', 6, 7), tile('spring', 7, 6)
+  ];
+  const tiles = Array.from({ length: 64 }, (_, i) => {
+    const x = i % 8, y = i >> 3;
+    return special.find(p => p.x === x && p.y === y) ?? tile('sanctuary', x, y);
+  });
+  const result = detectHabitats(tiles, 'rain_night', 8);
+  assert.equal(result.filter(scene => scene.kind === 'frog').length, 2);
+  const cats = result.filter(scene => scene.kind === 'moonshadow_cat');
+  assert.equal(cats.length, 1);
+  assert.deepEqual(cats[0].tree, { x: 3, y: 3 });
+  assert.equal(cats[0].walk, undefined);
+  assert.deepEqual(detectHabitats([...tiles].reverse(), 'rain_night', 8)
+    .filter(scene => scene.kind === 'moonshadow_cat'), cats);
+});
+
+test('a real walk wins over the other tree-and-lamp peek spots and preserves its water stop', () => {
+  const tiles = [
+    tile('ancient_tree', 0, 0), tile('lantern', 1, 0), tile('sanctuary', 0, 1),
+    tile('ancient_tree', 5, 5), tile('lantern', 7, 5), tile('spring', 6, 6),
+    tile('ancient_tree', 1, 6), tile('lantern', 0, 6)
+  ];
+  const cats = detectHabitats(tiles, 'rain_night', 8).filter(scene => scene.kind === 'moonshadow_cat');
+  assert.equal(cats.length, 1);
+  assert.deepEqual(cats[0].tree, { x: 5, y: 5 });
+  assert.deepEqual(cats[0].walk?.spring, { x: 6, y: 6 });
+});
