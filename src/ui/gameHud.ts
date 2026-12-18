@@ -1,4 +1,5 @@
 import { isMythicalVisitor } from '@/engine/mythicalVisitors';
+import { BONUS_ALBUM_ID, BONUS_CARD_HABITATS, cardAlbumTab, isCardAlbumTabId, type CardAlbumTabId } from '@/ui/cardAlbumTabs';
 import { isBottleChapter, bottleChapterHints, bottleChapterSignature, availableBottleChapterRoutes, planBottleChapter } from '@/engine/bottleStoryRoutes';
 import { GARDEN_VISITOR_NOTES, planGardenVisitor, type GardenVisitorKind } from '@/engine/gardenVisitors';
 import { STORY_IDS, cardChapter, canPlayChapter, chaptersForCard, isCardStoryId, type StoryRecord, type CardStoryId } from '@/engine/cardStoryBook';
@@ -21,7 +22,6 @@ import {
 import { PostcardAlbum } from '@/ui/postcardAlbum';
 import {
   AmbienceMode,
-  CardAlbumDefinition,
   EnvironmentStats,
   TERRARIUM_CONFIG
 } from '@/config/terrariumConfig';
@@ -110,7 +110,7 @@ export class BottleGroveHud {
   private readonly rootEl: HTMLElement;
   private readonly callbacks: GameHudCallbacks;
 
-  private activeAlbumId: CardAlbumDefinition['id'] = TERRARIUM_CONFIG.albums[0].id;
+  private activeAlbumId: CardAlbumTabId = TERRARIUM_CONFIG.albums[0].id;
   private collectionView: CollectionView = 'cards';
   private collectionOpener?: HTMLElement;
   private isDrawerCollapsed = true;
@@ -309,9 +309,9 @@ export class BottleGroveHud {
     const albumOptions = TERRARIUM_CONFIG.albums
       .map(
         (album) =>
-          `<button type="button" class="bg-album-tab" data-album-id="${album.id}">${album.title}</button>`
+          `<button type="button" class="bg-album-tab" data-album-id="${album.id}" aria-pressed="false">${album.title}</button>`
       )
-      .join('');
+      .join('') + `<button type="button" class="bg-album-tab" data-album-id="${BONUS_ALBUM_ID}" aria-pressed="false">番外卡</button>`;
 
     const ambienceOptions = ALL_AMBIENCE_MODES.map(
       (mode) => `<option value="${mode}">${AMBIENCE_LABELS[mode]}</option>`
@@ -845,9 +845,10 @@ export class BottleGroveHud {
 
     this.albumTabsEl.addEventListener('click', (e) => {
       const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-album-id]');
-      if (!target?.dataset.albumId) return;
+      const albumId = target?.dataset.albumId;
+      if (!albumId || !isCardAlbumTabId(albumId)) return;
       this.callbacks.onPlayUiTap?.();
-      this.activeAlbumId = target.dataset.albumId as CardAlbumDefinition['id'];
+      this.activeAlbumId = albumId;
       if (this.latestSave) {
         this.renderCollectionContent(this.latestSave);
       }
@@ -1131,18 +1132,16 @@ export class BottleGroveHud {
     this.inspectorEl.classList.remove('is-hidden');
   }
 
-  private buildAlbumSignature(save: GameSaveData, albumId: CardAlbumDefinition['id']): string {
-    const album =
-      TERRARIUM_CONFIG.albums.find((a) => a.id === albumId) ?? TERRARIUM_CONFIG.albums[0];
-    const cardPart = [...album.cardIds, ...('bonusCardIds' in album ? (album.bonusCardIds ?? []) : [])]
+  private buildAlbumSignature(save: GameSaveData, albumId: CardAlbumTabId): string {
+    const { cardIds } = cardAlbumTab(albumId);
+    const cardPart = cardIds
       .map((id) => {
         const report = getCardProgressReport(id, save);
         const st = save.cards[id];
         return `${id}:${st?.unlocked ? 1 : 0}:${st?.stars ?? 0}:${st?.shards ?? 0}:${st?.clicksOrEvents ?? 0}:${report?.conditionsMet ? 1 : 0}`;
       })
       .join('|');
-    const donePart = album.cardIds.every((id) => save.cards[id]?.unlocked) ? '1' : '0';
-    return `cards:${album.id}:${donePart}:${cardPart}`;
+    return `cards:${albumId}:${cardPart}`;
   }
 
   private renderCollectionContent(save: GameSaveData): void {
@@ -1315,25 +1314,20 @@ export class BottleGroveHud {
   }
 
   private renderAlbumDrawer(save: GameSaveData): void {
-    const album =
-      TERRARIUM_CONFIG.albums.find((a) => a.id === this.activeAlbumId) ??
-      TERRARIUM_CONFIG.albums[0];
-
+    const isBonus = this.activeAlbumId === BONUS_ALBUM_ID;
+    const { cardIds, reward } = cardAlbumTab(this.activeAlbumId);
     this.albumTabsEl.querySelectorAll<HTMLButtonElement>('[data-album-id]').forEach((tab) => {
-      tab.classList.toggle('is-active', tab.dataset.albumId === album.id);
+      const active = tab.dataset.albumId === this.activeAlbumId;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-pressed', String(active));
     });
 
-    const unlockedInAlbum = album.cardIds.filter((id) => save.cards[id]?.unlocked).length;
-    const isAlbumDone = unlockedInAlbum === album.cardIds.length;
-    this.albumRewardEl.textContent = `${
-      isAlbumDone ? '✅ 已集滿' : `🎁 套組進度 (${unlockedInAlbum}/${album.cardIds.length})`
-    }：${album.completionReward.name} — ${album.completionReward.description}`;
+    const unlocked = cardIds.filter(id => save.cards[id]?.unlocked).length;
+    this.albumRewardEl.textContent = reward
+      ? `${unlocked === cardIds.length ? '✅ 已集滿' : `🎁 套組進度 (${unlocked}/${cardIds.length})`}：${reward.name} — ${reward.description}`
+      : `番外卡 ${unlocked}/${cardIds.length} · 不計入主卡套組`;
 
-    const bonusIds = 'bonusCardIds' in album ? (album.bonusCardIds ?? []) : [];
-    if (bonusIds.length) {
-      this.albumRewardEl.textContent += ` · 番外 ${bonusIds.filter(id => save.cards[id]?.unlocked).length}/${bonusIds.length}`;
-    }
-    const cardsHtml = [...album.cardIds, ...bonusIds]
+    const cardsHtml = cardIds
       .map((cardId) => {
         const report = getCardProgressReport(cardId, save);
         if (!report) return '';
@@ -1362,6 +1356,7 @@ export class BottleGroveHud {
             : `<div class="bg-card-thumb-locked">${portraitBadge}</div>`;
 
         const mythical = isMythicalVisitor(card.id);
+        const habitat = isBonus ? BONUS_CARD_HABITATS[card.id] : undefined;
         const conditionLine = state.unlocked || mythical
           ? ''
           : `<div class="bg-card-desc" style="color:${conditionsMet ? '#6ee7b7' : '#fcd34d'}">${
@@ -1439,15 +1434,16 @@ export class BottleGroveHud {
               <div class="bg-card-content">
                 <div class="bg-card-header">
                   <span class="bg-card-title">${card.code} ${card.name} · ${starsText}</span>
-                  <span class="bg-rarity-badge">${bonusIds.includes(card.id) ? '番外 · ' : ''}${card.rarity}</span>
+                  <span class="bg-rarity-badge">${card.rarity}</span>
                 </div>
+                ${habitat ? `<div class="bg-card-habitat">出沒地：${habitat}</div>` : ''}
                 <div class="bg-card-desc">${card.trigger.description}</div>
                 ${conditionLine}
                 ${!state.unlocked && !mythical ? `<button type="button" class="bg-album-tab bg-track-entry" data-track-kind="card" data-track-id="${card.id}">追蹤此卡</button>` : ''}
                 ${flavorQuoteHtml}
                 ${starArtHint}
                 <div class="bg-card-footer">
-                  <span>${bonusIds.includes(card.id) ? '' : '加成：'}${mythical && !state.unlocked ? '初見開卡，觀察行為解鎖隱藏立繪。' : bonusSummary}</span>
+                  <span>${isBonus ? '' : '加成：'}${mythical && !state.unlocked ? '初見開卡，觀察行為解鎖隱藏立繪。' : bonusSummary}</span>
                   <div style="display:flex;gap:6px;align-items:center">
                     ${viewFlavorBtnHtml}
                     ${actionHtml}

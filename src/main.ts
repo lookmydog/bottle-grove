@@ -210,7 +210,7 @@ async function bootstrap() {
         if (pendingMythical.get(id) === record) pendingMythical.delete(id);
         if (record.stage === 3) hud.showToast(`三星立繪解鎖：${MYTHICAL_VISITORS[id].finalTitle}`);
         else if (record.stage === 2) hud.showToast('螺姬把殼搬上高處了。再回低潮看看淺灘。');
-        else hud.showToast(`番外卡解鎖：${MYTHICAL_VISITORS[id].name}，到「星夜精靈」卡冊看看。`);
+        else hud.showToast(`番外卡解鎖：${MYTHICAL_VISITORS[id].name}，到記憶卡冊的「番外卡」看看。`);
       }
       if (pendingCloudNest === cloudNestToSave) pendingCloudNest = undefined;
       if (heardMoonlitSpring) {

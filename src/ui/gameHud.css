@@ -307,9 +307,23 @@
 .bg-album-tabs {
   display: flex;
   gap: 6px;
-  overflow-x: auto;
   padding-bottom: 8px;
   margin-bottom: 8px;
+}
+
+.bg-album-tabs > .bg-album-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 4px;
+  white-space: normal;
+  text-align: center;
+}
+
+.bg-card-habitat {
+  color: #a7f3d0;
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .bg-album-tab {
