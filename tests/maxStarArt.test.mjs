@@ -39,9 +39,10 @@ test('Rain Frog has its own portrait at 3 stars, independent of Moonshadow Cat',
 });
 
 
-test('all 26 memory cards resolve distinct alternate images, and only at 3 stars', () => {
+test('all main and bonus memory cards resolve distinct alternate images, and only at 3 stars', () => {
   const paths = new Set();
-  assert.equal(TERRARIUM_CONFIG.cards.length, 26);
+  assert.equal(TERRARIUM_CONFIG.albums.flatMap(album => album.cardIds).length, 24);
+  assert.ok(TERRARIUM_CONFIG.cards.length > 24);
   for (const card of TERRARIUM_CONFIG.cards) {
     assert.equal(getMaxStarArt(card.id, { unlocked: false, stars: 3 }), undefined);
     for (const stars of [1, 2]) {

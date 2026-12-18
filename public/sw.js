@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bottle-grove-v0.5.1-fenrir-card1';
+const CACHE_VERSION = 'bottle-grove-v0.5.1-mythical-visitors2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

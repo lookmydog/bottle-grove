@@ -1,3 +1,5 @@
+import { planDreamTapir, type DreamTapirStage } from '@/engine/dreamTapir';
+import { DreamTapirLayer } from '@/render/dreamTapirLayer';
 import { SquirrelGlideLayer } from '@/render/squirrelGlideLayer';
 import { planSquirrelGlide } from '@/engine/lanternSquirrel';
 import { MoonshadowRoutineLayer } from '@/render/moonshadowRoutineLayer';
@@ -60,6 +62,8 @@ export interface IsoGridOptions {
   onDuskBirdSettles?: (tree: BirdPoint) => void;
   onBirdPhotoFrame?: () => void;
   onFrogCall?: () => void;
+  onDreamTapirWitness?: (stage: DreamTapirStage) => void;
+  hasDreamTapirCard?: () => boolean;
 }
 
 interface WeatherParticle {
@@ -154,6 +158,7 @@ export class IsoTerrariumGrid {
   private readonly skyVisitor = new SkyVisitorLayer();
   private readonly squirrel = new SquirrelGlideLayer();
   private readonly gardenVisitor = new GardenVisitorLayer();
+  private readonly dreamTapir = new DreamTapirLayer();
   private readonly residentBird = new ResidentBirdLayer();
   private readonly branchBird = new ResidentBirdLayer();
   private readonly onDuskBirdSettles?: (tree: BirdPoint) => void;
@@ -233,7 +238,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.editingGrid, this.synergyGraphic);
     this.ornamentFootprint.eventMode = 'none';
     this.boardContainer.addChild(this.highlightGraphic,this.ornamentFootprint);
-    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.moonshadowRoutine, this.squirrel);
+    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.dreamTapir, this.moonshadowRoutine, this.squirrel);
     this.boardContainer.addChild(this.bottleDecor.flyover);
     this.app.stage.addChild(this.stageContainer);
 
@@ -255,6 +260,12 @@ export class IsoTerrariumGrid {
         !document.hidden && !this.exhibitionTiles && !this.layoutEditing && !this.decorating &&
         (this.isWatchingSecrets?.() ?? true), point => this.canSeeGardenVisitor(point));
       if (gardenSighting) this.reportObservation(gardenSighting);
+      const tapirWatching = !document.hidden && !this.exhibitionTiles && !this.layoutEditing &&
+        !this.decorating && !this.mistFestival.visible && (this.isWatchingSecrets?.() ?? true);
+      const tapirStage = this.dreamTapir.advance(ticker.deltaMS,tapirWatching,
+        tapirWatching && this.dreamTapir.visible && this.canSeeBoardPoints(this.dreamTapir, {x:0,y:-11}, 37, 15),
+        this.quietView, options.hasDreamTapirCard?.() ?? false);
+      if (tapirStage) options.onDreamTapirWitness?.(tapirStage);
       if (this.squirrel.advance(ticker.deltaMS, !document.hidden && !this.exhibitionTiles && !this.layoutEditing &&
         !this.decorating && (this.isWatchingSecrets?.() ?? true), point => {
         const { x,y } = this.boardContainer.toGlobal(point);
@@ -555,6 +566,9 @@ export class IsoTerrariumGrid {
     const position = (x: number, y: number) => this.gridToBoardLocal(x, y);
     this.mossSnail.setScene(planMossSnail(this.tiles, this.ambience, this.gridSize), position);
     this.gardenVisitor.setScene(planGardenVisitor(this.tiles, this.ambience, this.gridSize), position);
+    const cottage = planDreamTapir(this.tiles, this.ambience, this.gridSize);
+    const porch = cottage && position(cottage.x + .43, cottage.y + .72);
+    this.dreamTapir.setScene(cottage ? `${cottage.x},${cottage.y}` : '', porch);
     this.squirrel.setScene(planSquirrelGlide(this.tiles, this.ambience, this.gridSize), position);
     const scene = planSkyVisitor(this.tiles, this.ambience, this.gridSize);
     const sky = this.hasResidentBird && scene?.kind === 'dusk_bird' ? null : scene;
@@ -603,7 +617,7 @@ export class IsoTerrariumGrid {
   public exhibitCommission(tiles?: readonly PlacedTile[]): void {
     if (this.exhibitionTiles === tiles) return;
     this.exhibitionTiles = tiles;
-    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.gardenVisitor, this.squirrel, this.habitatContainer,
+    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.gardenVisitor, this.dreamTapir, this.squirrel, this.habitatContainer,
       this.afterRain, this.mossSnail, this.pairResonance, this.fullGardenLight, this.borrowedGlow,
       this.moonshadowKeepsake, this.highlightGraphic, this.synergyGraphic]) layer.renderable = !tiles;
     this.renderTiles();
@@ -1066,17 +1080,23 @@ export class IsoTerrariumGrid {
   }
 
   private canSeeGardenVisitor(point: {x:number;y:number}): boolean {
-    const { x, y } = this.gardenVisitor.toGlobal(point);
+    return this.canSeeBoardPoints(this.gardenVisitor, point);
+  }
+
+  private canSeeBoardPoints(layer: Container, point: {x:number;y:number}, marginX = 18, marginY = 14): boolean {
+    const { x, y } = layer.toGlobal(point);
     const { width, height } = this.app.screen;
     // Require the center and its immediate surroundings, not one clipped wing at the edge.
-    if (x < 18 || x > width - 18 || y < 14 || y > height - 14) return false;
+    if (x < marginX || x > width - marginX || y < marginY || y > height - marginY) return false;
     const canvas = this.app.canvas;
     const box = canvas.getBoundingClientRect();
     const px = box.left + x * box.width / width;
     const py = box.top + y * box.height / height;
     const pad = 10 * box.height / height;
     // The real painted viewport excludes HUD bars, dialogs, and any covered part of the canvas.
-    return [-pad, 0, pad].every(dy => document.elementFromPoint(px, py + dy) === canvas);
+    const horizontal = marginX > 18 ? marginX * box.width / width : 0;
+    return [-pad, 0, pad].every(dy => [-horizontal, 0, horizontal]
+      .every(dx => document.elementFromPoint(px + dx, py + dy) === canvas));
   }
 
   public centerBoard(): void {

@@ -235,3 +235,48 @@
 .bg-tidal-object { inset: 0; width: 100%; height: 100%; }
 .bg-tidal-toggles > [role="group"] { display: flex; flex-wrap: wrap; gap: 7px; }
 .bg-tidal-toggles [data-command="grid"] { margin-inline-start: auto; }
+
+.bg-tidal-shell-layer { position: absolute; inset: 3px; z-index: 4; pointer-events: none; }
+.bg-tidal-shell-walker {
+  position: absolute; width: 18%; aspect-ratio: 1.52;
+  transform: translate(-50%, -61%); display: grid; place-items: center;
+}
+.bg-tidal-shell-walker img {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain;
+  filter: drop-shadow(0 2px 2px #342b276b);
+}
+.bg-tidal-shell-walker .bg-tidal-shell-fisher {
+  opacity: 0; inset: auto; bottom: 7%; left: 5%; width: 125%; height: 150%;
+  object-position: left bottom; mix-blend-mode: normal;
+}
+.bg-tidal-shell-layer.is-fishing .bg-tidal-shell-snail { opacity: 0; transition: opacity .2s ease-out; }
+.bg-tidal-shell-layer.is-fishing .bg-tidal-shell-fisher { opacity: 1; transition: opacity .24s ease-in; }
+.bg-tidal-shell-ledge {
+  position: absolute; width: 8%; aspect-ratio: 1.8; transform: translate(-50%, -32%);
+  border-radius: 46% 54% 28% 36%;
+  background: radial-gradient(ellipse at 37% 20%, #c0a58e, #807871 52%, #565759 82%);
+  box-shadow: 0 2px 3px #24252e64;
+}
+.bg-tidal-shell-net {
+  position: absolute; z-index: 2; left: 56%; top: 60%; width: 68%;
+  opacity: 0; transform: rotate(10deg) translateY(10%);
+}
+.bg-tidal-shell-layer.is-fishing .bg-tidal-shell-net {
+  opacity: 1; transform: translateY(-29%) rotate(-22deg);
+  transition: opacity .17s ease, transform .38s ease-out;
+}
+.bg-tidal-shell-layer.is-fishing .bg-tidal-shell-fish {
+  transform-origin: center; transform-box: fill-box; animation: bg-tidal-shell-fish .42s ease-out 2 alternate;
+}
+.bg-tidal-shell-rings {
+  position: absolute; width: 11%; aspect-ratio: 2.3; border: 1px solid #d9fff1;
+  border-radius: 50%; transform: translate(-24%, 5%) scale(.5); opacity: 0;
+}
+.bg-tidal-shell-layer.is-fishing .bg-tidal-shell-rings { animation: bg-tidal-shell-rings .95s ease-out 2; }
+.bg-tidal-shell-note { font-size: .9rem; line-height: 1.45; color: #e4e9cf; margin: 8px 0 3px; }
+@keyframes bg-tidal-shell-fish { 50% { transform: translateY(-20%) rotate(-20deg); } }
+@keyframes bg-tidal-shell-rings { 30% { opacity: .9; } 100% { transform: translate(-24%, 5%) scale(1.45); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .bg-tidal-shell-layer.is-fishing :is(.bg-tidal-shell-net,.bg-tidal-shell-snail,.bg-tidal-shell-fisher) { transition: none; }
+  .bg-tidal-shell-layer.is-fishing :is(.bg-tidal-shell-fish, .bg-tidal-shell-rings) { animation: none; }
+}
