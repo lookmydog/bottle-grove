@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bottle-grove-v0.5.1-frost-fairy-visit1';
+const CACHE_VERSION = 'bottle-grove-v0.5.1-frost-window-invite1';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

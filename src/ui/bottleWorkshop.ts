@@ -1,3 +1,5 @@
+import { makeFrostInvitationPanel } from '@/ui/frostInvitationPanel';
+import type { FrostInviteChoice, FrostInviteQuote } from '@/engine/frostInvitation';
 import { makeFoxInvitationPanel } from '@/ui/foxInvitationPanel';
 import type { FoxInvitationQuote, FoxInvitePlace } from '@/engine/foxInvitation';
 import { facilitySkinPath, ornamentArtPath } from '@/config/workshopArt';
@@ -23,7 +25,7 @@ export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | nul
 type Snapshot = {
   bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
   tiles: readonly PlacedTile[]; hasSecond: boolean; hasPostcardExhibit?: boolean; commissions?: GardenCommissions;
-  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident; foxInvitation?: FoxInvitationQuote;
+  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident; foxInvitation?: FoxInvitationQuote; frostInvitation?: FrostInviteQuote;
 };
 interface Options {
   openPostcardFrame: () => void;
@@ -47,6 +49,7 @@ interface Options {
   saveWaterDesign: (draft: WaterDraft) => Promise<boolean | undefined>;
   playBirdInvitation: (choice: BirdInviteChoice) => Promise<boolean | undefined>;
   playFoxInvitation: (place: FoxInvitePlace) => Promise<boolean | undefined>;
+  playFrostInvitation: (choice: FrostInviteChoice) => Promise<boolean | undefined>;
 }
 
 export const bottleNames: Record<BottleId, string> = { original: '原始瓶', second: '第二瓶' };
@@ -387,6 +390,11 @@ export class BottleWorkshop {
     this.content.replaceChildren(nav);
 
     if (this.birdInvitesOpen) {
+      if(this.snap.frostInvitation) this.content.append(makeFrostInvitationPanel(this.snap.frostInvitation,this.snap.balance,async choice=>{
+        if(!await this.options.playFrostInvitation(choice)) return false;
+        this.dialog.close();
+        return true;
+      }));
       if(this.snap.foxInvitation) this.content.append(makeFoxInvitationPanel(this.snap.foxInvitation,this.snap.balance,async place=>{
         if(!await this.options.playFoxInvitation(place)) return false;
         this.dialog.close();
