@@ -43,7 +43,7 @@ const illustrations = new Map<string, PostcardArt>([
     alt: '翡翠和紫羅蘭色的極光從玻璃瓶上方流過，瓶裡水岸被星光照亮。'
   }],
   ['pc_rain_frog_letter', { slug: 'rain-frog-letter', height: 576, stamp: '≋', alt: '雨蛙伏在積水的樹根旁，水面散開細小漣漪。' }],
-  ['pc_hollow_window_letter', { slug: 'hollow-window-letter', height: 576, stamp: '❍', alt: '藍色暮雨裡，月影貓從古木樹洞屋的暖窗望出。' }],
+  ['pc_hollow_window_letter', { slug: 'hollow-window-letter', height: 576, stamp: '❍', alt: '藍色暮雨裡，紫灰短毛、金色眼睛的月影貓蜷在樹洞暖窗旁。' }],
   ['pc_first_clear_puddle', { slug: 'first-clear-puddle', height: 576, stamp: '◇', alt: '晨光照入水窪，深色樹枝倒映在安靜的水中。' }],
   ['pc_snail_silver_road', { slug: 'snail-silver-road', height: 576, stamp: '❧', alt: '戴著露珠苔帽的綠殼小蝸穿過薄霧，銀白足跡延伸到水邊。' }],
   ['pc_bird_amber_post', { slug: 'bird-amber-post', height: 576, stamp: '✦', alt: '拾光雀銜著一片琥珀色葉子飛過黃昏樹冠。' }],
