@@ -16,13 +16,12 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): 
 
 export function makeBirdInvitationPanel(
   snap: Snapshot,
+  activity: BirdPhotoActivity,
   play: (choice: BirdInviteChoice) => Promise<boolean>,
   switchHome: (bottle: BottleId) => Promise<unknown>
 ): HTMLElement {
   const section = element('section');
   section.className = 'bg-bird-invitation';
-  section.append(element('h3', '請拾光雀來表演'));
-  section.append(element('p', '先選古木和目的地，免費確認路線。出發才扣 BE，每次同價；自然來訪與番外照片不變。'));
   if (snap.resident?.bottle !== snap.bottle) {
     section.append(element('p', snap.resident ? '這不是拾光雀住的瓶子。' : '等拾光雀在暮色黃昏入住有古木的瓶子後，就能邀請牠。'));
     if (snap.resident) {
@@ -35,24 +34,15 @@ export function makeBirdInvitationPanel(
     return section;
   }
   const price = (n: number) => n.toLocaleString('zh-TW') + ' BE';
-  const options = element('select');
-  options.setAttribute('aria-label', '訪客邀請道具');
-  for (const activity of ['deliver','bathe'] as const) {
-    const invite = BIRD_INVITATIONS[activity];
-    const opt = element('option', invite.name + ' · ' + price(invite.cost));
-    opt.value = activity;
-    options.append(opt);
-  }
   const choices = element('div');
-  section.append(options, choices);
-  const render = () => {
-    const activity = options.value as BirdPhotoActivity;
+  section.append(choices);
+  {
     const invite = BIRD_INVITATIONS[activity];
     const { trees, destinations } = birdInviteFacilities(snap.tiles, activity);
     const story = element('p', invite.story);
     if (!trees.length || !destinations.length) {
       choices.replaceChildren(story, element('p', `需要古木與${invite.facilityLabel}，不必清出空格。`));
-      return;
+      return section;
     }
     const makePicker = (name: string, cells: BirdPoint[]) => {
       const label = element('label', name);
@@ -71,6 +61,9 @@ export function makeBirdInvitationPanel(
     const map = element('div');
     map.className = 'bg-bird-invite-map';
     map.setAttribute('aria-hidden', 'true');
+    const routePreview = element('details');
+    routePreview.className = 'bg-invite-route';
+    routePreview.append(element('summary','查看飛行路線'),map);
     const route = element('p');
     route.setAttribute('role', 'status');
     const go = element('button', '邀請出發 · ' + price(invite.cost));
@@ -82,7 +75,8 @@ export function makeBirdInvitationPanel(
     const preview = () => {
       const choice = read();
       const plan = planBirdInvitation(snap.resident, snap.bottle, snap.tiles, choice);
-      route.textContent = plan ? `免費預覽：${spot(choice.tree)}的古木 → ${spot(choice.destination)}的${invite.facilityLabel}。可直接飛過滿格瓶景。` : '這條路線目前無法使用。';
+      route.textContent = !plan ? '這條路線目前無法使用。' : snap.balance < invite.cost ? 'BE 不足。' : '';
+      route.hidden = !route.textContent;
       const cells = new Map(snap.tiles.map(tile => [birdInviteCoordinate(tile), tile.facilityId]));
       const start = birdInviteCoordinate(choice.tree), end = birdInviteCoordinate(choice.destination);
       map.replaceChildren(...Array.from({length:64}, (_, i) => {
@@ -91,24 +85,26 @@ export function makeBirdInvitationPanel(
         cell.dataset.cell = key === start ? 'from' : key === end ? 'to' : cells.has(key) ? 'filled' : 'empty';
         return cell;
       }));
-      go.disabled = !plan;
+      go.disabled = !plan || snap.balance < invite.cost;
     };
     go.onclick = async () => {
+      const choice = read();
+      if (go.disabled || !window.confirm('花 '+price(invite.cost)+' 邀請拾光雀到'+invite.facilityLabel+'一次？')) return;
       go.disabled = true;
-      options.disabled = from.picker.disabled = to.picker.disabled = true;
+      from.picker.disabled = to.picker.disabled = true;
       try {
-        if (!await play(read())) route.textContent = '這次沒有扣 BE。請確認瓶子、設施、餘額，或等上一次邀請結束。';
+        if (!await play(choice)) route.textContent = '這次沒有扣 BE。請確認瓶子、設施、餘額，或等上一次邀請結束。';
       } catch {
         route.textContent = '這次沒有扣 BE，請稍後再試。';
       } finally {
-        go.disabled = options.disabled = from.picker.disabled = to.picker.disabled = false;
+        from.picker.disabled = to.picker.disabled = false;
+        go.disabled = snap.balance < invite.cost;
+        route.hidden = !route.textContent;
       }
     };
     from.picker.onchange = to.picker.onchange = preview;
-    choices.replaceChildren(story, from.label, to.label, map, route, go);
+    choices.replaceChildren(story, from.label, to.label, routePreview, route, go);
     preview();
-  };
-  options.onchange = render;
-  render();
+  }
   return section;
 }
