@@ -4,6 +4,8 @@ import { SILVER_HUMAN_ART, SILVER_UNBOUND_ART, silverInvitationBeat, type Silver
 import { VisitorSprite } from './visitorSprite';
 
 type Point = {x:number;y:number};
+const HUMAN_WIDTH = 68;
+const THREAD_SCALE = HUMAN_WIDTH / 104; // Wrist coordinates were authored at 104px.
 export class FenrirPatrolLayer extends Container {
   private readonly shadow=new Graphics().ellipse(0,0,19,4).fill({color:0x161525,alpha:.48});
   private readonly shimmer=new Graphics();
@@ -60,8 +62,8 @@ export class FenrirPatrolLayer extends Container {
       if(!before.width||!after.width||this.destroyed)return false;
       this.human.texture=before;
       this.unbound.texture=after;
-      this.human.scale.set(104/before.width);
-      this.unbound.scale.set(104/after.width);
+      this.human.scale.set(HUMAN_WIDTH/before.width);
+      this.unbound.scale.set(HUMAN_WIDTH/after.width);
       return true;
     }).catch(()=>{this.humanArt=undefined;return false;});
   }
@@ -126,14 +128,15 @@ export class FenrirPatrolLayer extends Container {
       // The thread moves away from the visible wrists and dissolves as she opens her hand.
       const pull=beat==='rest'?1:strict?.68:Math.min(1,Math.max(0,(progress-.12)/.77));
       const alive=beat==='rest' ? (1-progress)*.34 : 1-pull*.52;
-      const x=29+pull*21,y=-65+pull*(warm?17:25);
-      art.moveTo(28,-63).quadraticCurveTo(34,-65+pull*12,x,y)
-        .quadraticCurveTo(x+4,y+4,x+8,y+pull*3)
+      const x=(29+pull*21)*THREAD_SCALE,y=(-65+pull*(warm?17:25))*THREAD_SCALE;
+      art.moveTo(28*THREAD_SCALE,-63*THREAD_SCALE)
+        .quadraticCurveTo(34*THREAD_SCALE,(-65+pull*12)*THREAD_SCALE,x,y)
+        .quadraticCurveTo(x+4*THREAD_SCALE,y+4*THREAD_SCALE,x+8*THREAD_SCALE,y+pull*3*THREAD_SCALE)
         .stroke({width:1.1,color:0xf1f9ff,alpha:alive*.90,cap:'round'});
       for(let i=0;i<8;i++){
         const dx=(i*17%27-10)*(strict?.65:pull);
         const dy=(i*13%17-8)*(strict?.65:pull);
-        art.circle(x+dx,y+dy,i%3===0?1.3:.7).fill({color:i%3?0xf4f6ff:gold,alpha:alive*pull});
+        art.circle(x+dx*THREAD_SCALE,y+dy*THREAD_SCALE,i%3===0?1.3:.7).fill({color:i%3?0xf4f6ff:gold,alpha:alive*pull});
       }
       if(!warm){
         const pool=project(patrol.spring.x,patrol.spring.y);

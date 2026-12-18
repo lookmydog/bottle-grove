@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bottle-grove-v0.5.1-fenrir-silver-invite1';
+const CACHE_VERSION = 'bottle-grove-v0.5.1-fenrir-silver-scale1';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
