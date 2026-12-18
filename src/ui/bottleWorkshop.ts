@@ -1,3 +1,7 @@
+import { FOX_INVITE_COST } from '@/engine/foxInvitation';
+import { FROST_INVITE_COST } from '@/engine/frostInvitation';
+import { SILVER_INVITE_COST } from '@/engine/silverInvitation';
+import { BIRD_INVITATIONS, birdInviteFacilities } from '@/engine/birdInvitations';
 import { makeSilverInvitationPanel } from '@/ui/silverInvitationPanel';
 import type { SilverPlace,SilverQuote } from '@/engine/silverInvitation';
 import { makeFrostInvitationPanel } from '@/ui/frostInvitationPanel';
@@ -121,6 +125,7 @@ export class BottleWorkshop {
   private readonly postcardExhibitButton: HTMLButtonElement;
   private tab: Tab = 'looks';
   private birdInvitesOpen = false;
+  private activeInvite?: 'silver'|'frost'|'fox'|'deliver'|'bathe';
   private draft: SceneCard | null = null;
   private diptychId?: string;
   private homecomingDraft: SceneCard | null = null;
@@ -325,6 +330,7 @@ export class BottleWorkshop {
     this.cancelTool();
     if (!this.dialog.open) this.dialog.showModal();
     this.birdInvitesOpen = false;
+    this.activeInvite = undefined;
     this.tab = tab;
     this.notice = '';
     this.render();
@@ -368,6 +374,95 @@ export class BottleWorkshop {
     }
   }
 
+  private renderInvitations(): void {
+    const { balance, silverInvitation, frostInvitation, foxInvitation } = this.snap;
+    const page = el('section', undefined, 'bg-invite-page');
+    const heading = el('div', undefined, 'bg-invite-heading');
+    heading.append(el('h3', '訪客邀請'), el('p', '每次確認才扣 BE，只演出一場。自然來訪免費。'));
+    const list = el('div', undefined, 'bg-invite-list');
+    page.append(heading, list);
+    this.content.append(page);
+
+    const closeOnSuccess = <T>(play: (choice:T) => Promise<boolean|undefined>) => async (choice:T) => {
+      if (!await play(choice)) return false;
+      this.dialog.close();
+      return true;
+    };
+    type Entry = {
+      id: NonNullable<BottleWorkshop['activeInvite']>;
+      visitor: string; event: string; icon: string; cost: number;
+      ready: boolean; status?: string; panel: () => HTMLElement;
+    };
+    const entries: Entry[] = [];
+    if (silverInvitation) entries.push({
+      id:'silver', visitor:'芬里爾', event:'銀絲邀請', icon:'🐺', cost:SILVER_INVITE_COST, ready:silverInvitation.ready,
+      panel:() => makeSilverInvitationPanel(silverInvitation, balance, closeOnSuccess(this.options.playSilverInvitation))
+    });
+    if (frostInvitation) entries.push({
+      id:'frost', visitor:'冰晶小仙子', event:'霜窗來信', icon:'❄️', cost:FROST_INVITE_COST, ready:frostInvitation.ready,
+      panel:() => makeFrostInvitationPanel(frostInvitation, balance, closeOnSuccess(this.options.playFrostInvitation))
+    });
+    if (foxInvitation) entries.push({
+      id:'fox', visitor:'九尾狐', event:'幻化成人', icon:'🦊', cost:FOX_INVITE_COST, ready:foxInvitation.ready,
+      panel:() => makeFoxInvitationPanel(foxInvitation, balance, closeOnSuccess(this.options.playFoxInvitation))
+    });
+    for (const activity of ['deliver', 'bathe'] as const) {
+      const { trees, destinations } = birdInviteFacilities(this.snap.tiles, activity);
+      const home = this.snap.resident?.bottle;
+      const ready = home === this.snap.bottle && !!trees.length && !!destinations.length;
+      entries.push({
+        id:activity, visitor:'拾光雀', event:activity==='deliver'?'金葉邀請':'泉邊浴葉', icon:'🐦', cost:BIRD_INVITATIONS[activity].cost,
+        ready, status:home && home!==this.snap.bottle?'在另一瓶':undefined,
+        panel:() => makeBirdInvitationPanel(this.snap, activity, closeOnSuccess(this.options.playBirdInvitation), async bottle => {
+          if (await this.options.switchBottle(bottle)) {
+            this.open('looks');
+            this.birdInvitesOpen = true;
+            this.activeInvite = activity;
+            this.render();
+          }
+        })
+      });
+    }
+
+    const canInvite = (entry:Entry) => entry.ready && balance >= entry.cost;
+    entries.sort((a,b) => Number(canInvite(b))-Number(canInvite(a)));
+    const rows = entries.map(entry => {
+      const row = el('div', undefined, 'bg-invite-row');
+      const toggle = button('', () => {
+        this.activeInvite = this.activeInvite===entry.id ? undefined : entry.id;
+        sync();
+      });
+      toggle.className = 'bg-invite-toggle';
+      toggle.dataset.inviteEntry = entry.id;
+      const icon = el('span', entry.icon, 'bg-invite-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      const label = el('span', undefined, 'bg-invite-label');
+      label.append(el('strong', entry.visitor), el('span', entry.event));
+      const facts = el('span', undefined, 'bg-invite-facts');
+      const status = el('span', canInvite(entry)?'可邀請':entry.ready?'BE 不足':entry.status??'待符合條件', 'bg-invite-status');
+      status.dataset.ready = String(canInvite(entry));
+      facts.append(el('strong', entry.cost.toLocaleString('zh-TW')+' BE'), status);
+      const arrow = el('span', '⌄', 'bg-invite-arrow');
+      arrow.setAttribute('aria-hidden','true');
+      toggle.append(icon,label,facts,arrow);
+      const details = el('div', undefined, 'bg-invite-details');
+      details.id = 'bg-invite-details-'+entry.id;
+      toggle.setAttribute('aria-controls',details.id);
+      row.append(toggle,details);
+      list.append(row);
+      return {entry,toggle,details};
+    });
+    const sync = () => {
+      for (const {entry,toggle,details} of rows) {
+        const open = this.activeInvite===entry.id;
+        toggle.setAttribute('aria-expanded',String(open));
+        details.hidden = !open;
+        if (open && !details.firstElementChild) details.append(entry.panel());
+      }
+    };
+    sync();
+  }
+
   private render(): void {
     const { bottle, decor } = this.snap;
     const style = decor?.bottles[bottle];
@@ -393,32 +488,7 @@ export class BottleWorkshop {
     this.content.replaceChildren(nav);
 
     if (this.birdInvitesOpen) {
-      if(this.snap.silverInvitation) this.content.append(makeSilverInvitationPanel(this.snap.silverInvitation,this.snap.balance,async choice=>{
-        if(!await this.options.playSilverInvitation(choice)) return false;
-        this.dialog.close();
-        return true;
-      }));
-      if(this.snap.frostInvitation) this.content.append(makeFrostInvitationPanel(this.snap.frostInvitation,this.snap.balance,async choice=>{
-        if(!await this.options.playFrostInvitation(choice)) return false;
-        this.dialog.close();
-        return true;
-      }));
-      if(this.snap.foxInvitation) this.content.append(makeFoxInvitationPanel(this.snap.foxInvitation,this.snap.balance,async place=>{
-        if(!await this.options.playFoxInvitation(place)) return false;
-        this.dialog.close();
-        return true;
-      }));
-      this.content.append(makeBirdInvitationPanel(this.snap, async choice => {
-        if (!await this.options.playBirdInvitation(choice)) return false;
-        this.dialog.close();
-        return true;
-      }, async bottle => {
-        if (await this.options.switchBottle(bottle)) {
-          this.open('looks');
-          this.birdInvitesOpen = true;
-          this.render();
-        }
-      }));
+      this.renderInvitations();
     } else if (this.tab === 'festival') {
       this.renderFestival();
     } else if (this.tab === 'looks') {

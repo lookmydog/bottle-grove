@@ -1,4 +1,4 @@
-import { FROST_INVITE_COST,FROST_INVITE_MOTIFS,FROST_INVITE_NAME,type FrostInviteChoice,type FrostInviteQuote,type FrostMotif } from '@/engine/frostInvitation';
+import { FROST_INVITE_COST,FROST_INVITE_MOTIFS,type FrostInviteChoice,type FrostInviteQuote,type FrostMotif } from '@/engine/frostInvitation';
 
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string):HTMLElementTagNameMap[K]=>{
   const node=document.createElement(tag);if(text)node.textContent=text;return node;
@@ -6,7 +6,7 @@ const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string):HTMLElement
 
 export function makeFrostInvitationPanel(quote:FrostInviteQuote,balance:number,play:(choice:FrostInviteChoice)=>Promise<boolean>):HTMLElement {
   const box=el('section');box.className='bg-bird-invitation bg-frost-invitation';
-  box.append(el('h3',FROST_INVITE_NAME),el('p','自然來訪照舊免費。邀請後，她會到你指定的窗邊畫冰花或星光，停一會再讓它慢慢散去。'));
+  box.append(el('p','小仙子會到指定窗邊畫冰花或星光。'));
   if(!quote.ready){box.append(el('p',quote.reason));return box;}
   const where=el('select'),motif=el('select');
   const option=(select:HTMLSelectElement,value:string,text:string)=>{
@@ -24,7 +24,7 @@ export function makeFrostInvitationPanel(quote:FrostInviteQuote,balance:number,p
   const read=():FrostInviteChoice=>({window:where.value,motif:motif.value as FrostMotif});
   const render=()=>{
     info.textContent=FROST_INVITE_MOTIFS[read().motif]+(read().motif==='star'?'：窗上凝出星芒與沿邊的細碎星點。':'：從窗中央長出冰瓣和細霜。')+
-      (balance<FROST_INVITE_COST?' BE 不足，不會扣費。':' 確認後才扣 '+price+'，只演出這一次。');
+      (balance<FROST_INVITE_COST?' BE 不足，不會扣費。':'');
   };
   where.onchange=motif.onchange=render;render();send.disabled=balance<FROST_INVITE_COST;
   send.onclick=async()=>{

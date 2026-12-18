@@ -1,4 +1,4 @@
-import { FOX_INVITE_COST, FOX_INVITE_NAME, type FoxInvitationQuote, type FoxInvitePlace } from '@/engine/foxInvitation';
+import { FOX_INVITE_COST,  type FoxInvitationQuote, type FoxInvitePlace } from '@/engine/foxInvitation';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string):HTMLElementTagNameMap[K] {
   const node=document.createElement(tag);
@@ -8,7 +8,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string):HTMLElem
 
 export function makeFoxInvitationPanel(quote:FoxInvitationQuote,balance:number,play:(place:FoxInvitePlace)=>Promise<boolean>):HTMLElement {
   const box=el('section');box.className='bg-bird-invitation bg-fox-invitation';
-  box.append(el('h3',FOX_INVITE_NAME),el('p','白狐走到你選的地方後，會在金葉間化為人形，稍坐片刻再變回白狐。不提供卡片、碎片或 BE 獎勵。'));
+  box.append(el('p','白狐會到你選的地方，在金葉間幻化成人。'));
   if(!quote.ready) {
     box.append(el('p',quote.reason));
     return box;
@@ -30,7 +30,7 @@ export function makeFoxInvitationPanel(quote:FoxInvitationQuote,balance:number,p
     const {x,y}=show.destination;
     hint.textContent='確認地點：第 '+(y+1)+' 列、第 '+(x+1)+' 格。'+
       (quote.performances.length<2?'在泉眼附近擺暖燈，也能選燈下。':'')+
-      (balance<FOX_INVITE_COST?'BE 不足，不會送出邀請。':'只有確認邀請才扣除 '+price+'。');
+      (balance<FOX_INVITE_COST?'BE 不足，不會送出邀請。':'');
   };
   picker.onchange=describe;describe();
   submit.disabled=balance<FOX_INVITE_COST;

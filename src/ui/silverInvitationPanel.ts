@@ -1,4 +1,4 @@
-import { SILVER_INVITE_COST,SILVER_INVITE_NAME,type SilverPlace,type SilverQuote } from '@/engine/silverInvitation';
+import { SILVER_INVITE_COST,type SilverPlace,type SilverQuote } from '@/engine/silverInvitation';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string):HTMLElementTagNameMap[K] {
   const node=document.createElement(tag);
@@ -8,7 +8,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag:K,label?:string):HTMLElem
 
 export function makeSilverInvitationPanel(quote:SilverQuote,balance:number,play:(p:SilverPlace)=>Promise<boolean>):HTMLElement {
   const box=el('section');box.className='bg-bird-invitation bg-silver-invitation';
-  box.append(el('h3',SILVER_INVITE_NAME),el('p','她會化為人形，親手鬆開腕上的銀絲，再變回雪狼。只演出一次；自然巡行仍免費，不給卡片或獎勵。'));
+  box.append(el('p','芬里爾會化為人形、解開銀絲，再變回雪狼。'));
   if(!quote.ready) { box.append(el('p',quote.reason));return box; }
   const label=el('label','解開銀絲的地點');
   const picker=el('select');picker.setAttribute('aria-label','芬里爾解開銀絲的地點');
@@ -26,7 +26,7 @@ export function makeSilverInvitationPanel(quote:SilverQuote,balance:number,play:
     hint.textContent=spot(show.place)+'，第 '+(y+1)+' 列、第 '+(x+1)+' 格。'+
       (show.place==='spring'?'銀絲鬆開後，泉面會映出銀色漣漪。':'銀絲鬆開後，暖燈會照亮飄落的細霜。')+
       (quote.performances.length===1?'暖燈移到泉眼兩格內，就能選燈下。':'')+
-      (balance<SILVER_INVITE_COST?'BE 不足。':'確認才扣 '+cost+'。');
+      (balance<SILVER_INVITE_COST?'BE 不足。':'');
   };
   picker.onchange=refresh;refresh();
   submit.disabled=balance<SILVER_INVITE_COST;
