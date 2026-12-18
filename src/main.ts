@@ -1,3 +1,4 @@
+import { SILVER_INVITE_NAME,purchaseSilverInvitation,quoteSilverInvitation,type SilverPlace,type SilverQuote } from '@/engine/silverInvitation';
 import { planFenrirPatrol } from '@/engine/fenrirPatrol';
 import { FROST_INVITE_NAME,purchaseFrostInvitation,quoteFrostInvitation,type FrostInviteChoice,type FrostInviteQuote } from '@/engine/frostInvitation';
 import { planFrostFairyVisit } from '@/engine/frostFairyVisit';
@@ -337,12 +338,21 @@ async function bootstrap() {
       frostQuoteCache={tiles:save.tiles,ambience:save.ambience,quote:quoteFrostInvitation(save.tiles,save.ambience)};
     return frostQuoteCache.quote;
   };
+  let silverQuoteCache:{tiles:typeof save.tiles;ambience:typeof save.ambience;hasStars:boolean;quote:SilverQuote}|undefined;
+  const silverWorkshopQuote=()=>{
+    const card=save.cards.fenrir;
+    const hasStars=Boolean(card?.unlocked&&card.stars===3);
+    if(!silverQuoteCache||silverQuoteCache.tiles!==save.tiles||silverQuoteCache.ambience!==save.ambience||silverQuoteCache.hasStars!==hasStars)
+      silverQuoteCache={tiles:save.tiles,ambience:save.ambience,hasStars,quote:quoteSilverInvitation(save.tiles,save.ambience,card,TERRARIUM_CONFIG.gridSize)};
+    return silverQuoteCache.quote;
+  };
   const refreshWorkshop = (render: boolean) => workshop.update({
     bottle: activeBottleId(save), balance: save.resources.bioEssence, decor: save.decor,
     festival: save.mistFestival, commissions: save.gardenCommissions, ambience: save.ambience, waterDesignbook: save.waterDesignbook,
     tiles: save.tiles, hasSecond: Boolean(save.bottlePair),
     foxInvitation: foxWorkshopQuote(),
     frostInvitation: frostWorkshopQuote(),
+    silverInvitation: silverWorkshopQuote(),
     hasPostcardExhibit: Boolean(save.postcardDisplay?.exhibits?.[activeBottleId(save)]?.active), resident: pendingBird ?? save.duskBirdResident
   }, render);
 
@@ -427,8 +437,11 @@ async function bootstrap() {
     });
   };
 
+  const visitorInvitationBusy=() => Boolean(birdInvitation || grid.isWhiteFoxInvitationActive() ||
+    grid.isFrostInvitationActive() || grid.isSilverInvitationActive() || document.hidden || pendingOffline);
+
   const playBirdInvitation = exclusive(async (choice: BirdInviteChoice) => {
-    if (birdInvitation || grid.isWhiteFoxInvitationActive() || grid.isFrostInvitationActive() || document.hidden) return false;
+    if (visitorInvitationBusy()) return false;
     const snapshot = backupSnapshot();
     const result = buyBirdInvitation(snapshot.duskBirdResident, activeBottleId(snapshot), snapshot.tiles, snapshot.resources.bioEssence, choice);
     if (!result) return false;
@@ -454,7 +467,7 @@ async function bootstrap() {
   });
 
   const playFoxInvitation = exclusive(async (place:FoxInvitePlace) => {
-    if (birdInvitation || grid.isWhiteFoxInvitationActive() || grid.isFrostInvitationActive() || document.hidden) return false;
+    if (visitorInvitationBusy()) return false;
     const snapshot=backupSnapshot();
     const quote=quoteFoxInvitation(snapshot.tiles,snapshot.ambience,snapshot.cards.nine_tailed_fox,TERRARIUM_CONFIG.gridSize);
     const payment=purchaseFoxInvitation(quote,place,snapshot.resources.bioEssence);
@@ -484,7 +497,7 @@ async function bootstrap() {
   });
 
   const playFrostInvitation=exclusive(async (choice:FrostInviteChoice)=>{
-    if(birdInvitation||grid.isWhiteFoxInvitationActive()||grid.isFrostInvitationActive()||document.hidden)return false;
+    if(visitorInvitationBusy())return false;
     const snapshot=backupSnapshot();
     const payment=purchaseFrostInvitation(quoteFrostInvitation(snapshot.tiles,snapshot.ambience),choice,snapshot.resources.bioEssence);
     if(!payment||!await grid.prepareFrostInvitation()||document.hidden)return false;
@@ -508,6 +521,34 @@ async function bootstrap() {
     const bottom=container.querySelector('[data-ref="drawerToggle"]')?.getBoundingClientRect().top??innerHeight;
     grid.startFrostInvitation(payment.visit,{top,bottom});
     hud.showToast('❄️ '+FROST_INVITE_NAME+'，她飛來了。');
+    return true;
+  });
+
+  const playSilverInvitation=exclusive(async (place:SilverPlace)=>{
+    if(visitorInvitationBusy())return false;
+    const snapshot=backupSnapshot();
+    const payment=purchaseSilverInvitation(quoteSilverInvitation(snapshot.tiles,snapshot.ambience,snapshot.cards.fenrir,TERRARIUM_CONFIG.gridSize),place,snapshot.resources.bioEssence);
+    if(!payment||!await grid.prepareSilverInvitation()||document.hidden)return false;
+    try {
+      save=await saveGameToIndexedDB({...snapshot,resources:{...snapshot.resources,bioEssence:payment.balance}},Date.now(),false);
+    } catch {
+      return false;
+    }
+    birdPhotoRequest=undefined;
+    stopFestival();
+    workshop.cancelTool();
+    setHomecomingArmed(false);
+    setLayoutMode(null);
+    pendingMoveSource=null;
+    grid.setPreviewPlacement(null);
+    grid.setSelectedCoord(null);
+    hud.setInspectedTile(null);
+    hud.closeDrawerForScene();
+    refreshAll();
+    const top=container.querySelector('.bg-workshop-toolbar')?.getBoundingClientRect().bottom??0;
+    const bottom=container.querySelector('[data-ref="drawerToggle"]')?.getBoundingClientRect().top??innerHeight;
+    grid.startSilverInvitation(payment.performance,{top,bottom});
+    hud.showToast('🐺 '+SILVER_INVITE_NAME+'，雪狼走來了。');
     return true;
   });
 
@@ -1324,6 +1365,7 @@ async function bootstrap() {
     playBirdInvitation,
     playFoxInvitation,
     playFrostInvitation,
+    playSilverInvitation,
     stopFestivalPreview: stopFestival,
     replayFestival: (id) => {
       const setting = commissionSave(id)?.bottles[activeBottleId(save)];

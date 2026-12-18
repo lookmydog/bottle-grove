@@ -31,10 +31,12 @@ export function planFenrirPatrol(tiles: readonly PlacedTile[], ambience: Ambienc
     key:[ambience,mode,...trail.map(({x,y})=>x+':'+y)].join('|') };
 }
 
+export const fenrirTravelMs = (length:number) => Math.max(1750,(length-1)*1090);
+
 export type FenrirPose = {cell: Cell; face: 1|-1; frame:0|1|2|3; phase:'patrol'|'reflection'|'shake'|'return'; progress:number};
 export function fenrirPose(scene: FenrirPatrol, age: number, reduced=false): FenrirPose {
   const trail=scene.trail,last=trail.length-1;
-  const travel=Math.max(1750,last*1090);
+  const travel=fenrirTravelMs(trail.length);
   const stay=5600,cycle=travel*2+stay;
   const time=Math.max(0,age)%cycle;
   const face=(a:Cell,b:Cell):1|-1=>b.x-b.y>=a.x-a.y?1:-1;

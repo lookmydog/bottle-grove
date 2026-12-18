@@ -1,3 +1,5 @@
+import { makeSilverInvitationPanel } from '@/ui/silverInvitationPanel';
+import type { SilverPlace,SilverQuote } from '@/engine/silverInvitation';
 import { makeFrostInvitationPanel } from '@/ui/frostInvitationPanel';
 import type { FrostInviteChoice, FrostInviteQuote } from '@/engine/frostInvitation';
 import { makeFoxInvitationPanel } from '@/ui/foxInvitationPanel';
@@ -25,7 +27,7 @@ export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | nul
 type Snapshot = {
   bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
   tiles: readonly PlacedTile[]; hasSecond: boolean; hasPostcardExhibit?: boolean; commissions?: GardenCommissions;
-  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident; foxInvitation?: FoxInvitationQuote; frostInvitation?: FrostInviteQuote;
+  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident; foxInvitation?: FoxInvitationQuote; frostInvitation?: FrostInviteQuote; silverInvitation?: SilverQuote;
 };
 interface Options {
   openPostcardFrame: () => void;
@@ -49,6 +51,7 @@ interface Options {
   saveWaterDesign: (draft: WaterDraft) => Promise<boolean | undefined>;
   playBirdInvitation: (choice: BirdInviteChoice) => Promise<boolean | undefined>;
   playFoxInvitation: (place: FoxInvitePlace) => Promise<boolean | undefined>;
+  playSilverInvitation: (place:SilverPlace) => Promise<boolean | undefined>;
   playFrostInvitation: (choice: FrostInviteChoice) => Promise<boolean | undefined>;
 }
 
@@ -390,6 +393,11 @@ export class BottleWorkshop {
     this.content.replaceChildren(nav);
 
     if (this.birdInvitesOpen) {
+      if(this.snap.silverInvitation) this.content.append(makeSilverInvitationPanel(this.snap.silverInvitation,this.snap.balance,async choice=>{
+        if(!await this.options.playSilverInvitation(choice)) return false;
+        this.dialog.close();
+        return true;
+      }));
       if(this.snap.frostInvitation) this.content.append(makeFrostInvitationPanel(this.snap.frostInvitation,this.snap.balance,async choice=>{
         if(!await this.options.playFrostInvitation(choice)) return false;
         this.dialog.close();
