@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bottle-grove-v0.5.1-fenrir-patrol1';
+const CACHE_VERSION = 'bottle-grove-v0.5.1-single-moonshadow1';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

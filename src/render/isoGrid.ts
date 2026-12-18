@@ -296,7 +296,7 @@ export class IsoTerrariumGrid {
       }
       this.branchBird.advance(ticker.deltaMS);
       this.moonshadowRoutine.advance(ticker.deltaMS, !document.hidden &&
-        !this.layoutEditing && !this.decorating && !this.exhibitionTiles && Boolean(this.isWatchingSecrets?.()));
+        !this.layoutEditing && !this.decorating && !this.exhibitionTiles && this.rainLantern.kind !== 'spring' && Boolean(this.isWatchingSecrets?.()));
       options.onBirdPhotoFrame?.();
       this.advanceBirdArrival(ticker.deltaMS);
       this.pairResonance.advance(ticker.deltaMS);
