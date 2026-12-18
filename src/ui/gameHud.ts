@@ -1,3 +1,4 @@
+import { isMythicalVisitor } from '@/engine/mythicalVisitors';
 import { isBottleChapter, bottleChapterHints, bottleChapterSignature, availableBottleChapterRoutes, planBottleChapter } from '@/engine/bottleStoryRoutes';
 import { GARDEN_VISITOR_NOTES, planGardenVisitor, type GardenVisitorKind } from '@/engine/gardenVisitors';
 import { STORY_IDS, cardChapter, canPlayChapter, chaptersForCard, isCardStoryId, type StoryRecord, type CardStoryId } from '@/engine/cardStoryBook';
@@ -55,6 +56,8 @@ import type { GameSaveData } from '@/storage/saveStorage';
 import { bindSaveBackup, SAVE_BACKUP_MARKUP } from '@/ui/saveBackupPanel';
 import { BottleJourneyPanel, FIRST_DISCOVERY_MARKUP, HOMECOMING_MARKUP } from '@/ui/bottleJourneyPanel';
 import { getMaxStarArt, type MaxStarArtState } from '@/ui/maxStarArt';
+
+const MAIN_CARD_IDS = TERRARIUM_CONFIG.albums.flatMap(album => album.cardIds);
 
 export interface GameHudCallbacks {
   onRememberCardStory: (chapter:CardStoryId,ending:string)=>Promise<StoryRecord|undefined>;
@@ -414,7 +417,7 @@ export class BottleGroveHud {
         <section class="bg-drawer is-collapsed" data-ref="drawer">
           <button type="button" class="bg-drawer-handle" data-ref="drawerToggle" aria-expanded="false">
             <span>📖 生態記憶卡冊與存檔</span>
-            <span data-ref="drawerCount">0 / ${TERRARIUM_CONFIG.cards.length}</span>
+            <span data-ref="drawerCount">0 / ${MAIN_CARD_IDS.length}</span>
           </button>
           <div class="bg-drawer-tabs" role="group" aria-label="收藏與存檔">
             <button type="button" class="bg-album-tab" data-open-collection="cards" aria-haspopup="dialog">記憶卡冊</button>
@@ -1020,14 +1023,12 @@ export class BottleGroveHud {
     }
     this.renderInspector(params.save);
 
-    const unlockedCards = TERRARIUM_CONFIG.cards.filter(
-      (c) => params.save.cards[c.id]?.unlocked
-    ).length;
+    const unlockedCards = MAIN_CARD_IDS.filter(id => params.save.cards[id]?.unlocked).length;
     const postcardIds = new Set((params.save as SaveWithPostcards).unlockedPostcardIds);
     const unlockedPostcards = POSTCARD_CATALOG.filter(card => postcardIds.has(card.id)).length;
 
     this.drawerCountEl.textContent =
-      `卡 ${unlockedCards}/${TERRARIUM_CONFIG.cards.length} · ✉️ ${unlockedPostcards}/${POSTCARD_CATALOG.length}`;
+      `卡 ${unlockedCards}/${MAIN_CARD_IDS.length} · ✉️ ${unlockedPostcards}/${POSTCARD_CATALOG.length}`;
 
     const observed = OBSERVATION_NOTES.filter(({kind}) => Boolean(params.save.observations?.[kind])).length;
     const count = observed + '/' + OBSERVATION_NOTES.length;
@@ -1329,6 +1330,9 @@ export class BottleGroveHud {
     }：${album.completionReward.name} — ${album.completionReward.description}`;
 
     const bonusIds = 'bonusCardIds' in album ? (album.bonusCardIds ?? []) : [];
+    if (bonusIds.length) {
+      this.albumRewardEl.textContent += ` · 番外 ${bonusIds.filter(id => save.cards[id]?.unlocked).length}/${bonusIds.length}`;
+    }
     const cardsHtml = [...album.cardIds, ...bonusIds]
       .map((cardId) => {
         const report = getCardProgressReport(cardId, save);
@@ -1357,7 +1361,8 @@ export class BottleGroveHud {
             ? `<img class="bg-card-thumb" src="${card.flavor.imageUrl}" alt="${card.name}" />`
             : `<div class="bg-card-thumb-locked">${portraitBadge}</div>`;
 
-        const conditionLine = state.unlocked
+        const mythical = isMythicalVisitor(card.id);
+        const conditionLine = state.unlocked || mythical
           ? ''
           : `<div class="bg-card-desc" style="color:${conditionsMet ? '#6ee7b7' : '#fcd34d'}">${
               conditionsMet
@@ -1383,7 +1388,9 @@ export class BottleGroveHud {
             (maxStarArt.status === 'ready' ? '✦ 心聲卡可翻看隱藏立繪' : '◇ 3 星解鎖隱藏立繪') + '</div>'
           : '';
 
-        const actionHtml = !state.unlocked
+        const actionHtml = mythical
+          ? `<span>${!state.unlocked ? '等待初見' : state.stars < 3 ? '觀察升星 · 不需碎片' : '已滿星'}</span>`
+          : !state.unlocked
           ? `<span>進度 ${state.clicksOrEvents}/${card.trigger.requiredClicksOrEvents}</span>`
           : state.stars < 3
             ? `<button type="button" class="bg-btn-primary" data-upgrade-card="${card.id}" ${
@@ -1436,11 +1443,11 @@ export class BottleGroveHud {
                 </div>
                 <div class="bg-card-desc">${card.trigger.description}</div>
                 ${conditionLine}
-                ${!state.unlocked ? `<button type="button" class="bg-album-tab bg-track-entry" data-track-kind="card" data-track-id="${card.id}">追蹤此卡</button>` : ''}
+                ${!state.unlocked && !mythical ? `<button type="button" class="bg-album-tab bg-track-entry" data-track-kind="card" data-track-id="${card.id}">追蹤此卡</button>` : ''}
                 ${flavorQuoteHtml}
                 ${starArtHint}
                 <div class="bg-card-footer">
-                  <span>${bonusIds.includes(card.id) ? '' : '加成：'}${bonusSummary}</span>
+                  <span>${bonusIds.includes(card.id) ? '' : '加成：'}${mythical && !state.unlocked ? '初見開卡，觀察行為解鎖隱藏立繪。' : bonusSummary}</span>
                   <div style="display:flex;gap:6px;align-items:center">
                     ${viewFlavorBtnHtml}
                     ${actionHtml}

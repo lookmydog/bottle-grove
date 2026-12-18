@@ -1,3 +1,4 @@
+import { MYTHICAL_VISITORS, mythicalCardStage, witnessMythicalVisitor, type MythicalId, type MythicalStage } from '@/engine/mythicalVisitors';
 import { isBottleChapter, availableBottleChapterRoutes } from '@/engine/bottleStoryRoutes';
 import { isStoryEnding, rememberCardStory } from '@/engine/cardStory';
 import { canPlayChapter, completeChapter, isChapterRoute, type CardStoryId } from '@/engine/cardStoryBook';
@@ -135,6 +136,18 @@ async function bootstrap() {
   const pendingExtraPhotos = new Set<BirdPhotoActivity>();
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
   const pendingKeepsakes = new Map<BottleId, MoonshadowKeepsake>();
+  const pendingMythical = new Map<MythicalId, { stage: MythicalStage; seenAt: number }>();
+  const mythicalStage = (id: MythicalId) =>
+    Math.max(mythicalCardStage(save.cards,id),pendingMythical.get(id)?.stage ?? 0);
+  async function witnessMythical(id: MythicalId, stage: MythicalStage): Promise<boolean> {
+    if (document.hidden || pendingOffline) return false;
+    const cards = backupSnapshot().cards;
+    const seenAt = Date.now();
+    if (witnessMythicalVisitor(cards,id,stage,seenAt) === cards) return false;
+    pendingMythical.set(id,{stage,seenAt:pendingMythical.get(id)?.seenAt ?? seenAt});
+    await flushMythical();
+    return true;
+  }
 
   // Keep bottle swaps, wallet changes and IndexedDB writes from interleaving.
   const exclusive = <Args extends unknown[], Result>(
@@ -149,6 +162,8 @@ async function bootstrap() {
         saveBusy = false;
       }
     };
+
+  const flushMythical = exclusive(async () => { await savePendingObservations(); });
 
   const setHomecomingArmed = (armed: boolean) => {
     homecomingArmed = armed;
@@ -168,7 +183,14 @@ async function bootstrap() {
       : save.moonshadowKeepsakes;
     let extraMemories = save.extraMemories;
     for (const moment of pendingExtraPhotos) extraMemories = recordExtraPhoto(extraMemories, moment);
-    return { ...save, observations, extraMemories, cardResonance, moonshadowKeepsakes, duskBirdResident: pendingBird ?? save.duskBirdResident, cloudNest: pendingCloudNest ?? save.cloudNest };
+    let cards = save.cards;
+    for (const [id, {stage,seenAt}] of pendingMythical) {
+      // Coalesce quick changes during a concurrent save without dropping earlier witnessed stages.
+      for (const step of MYTHICAL_VISITORS[id].stages) {
+        if (step <= stage) cards = witnessMythicalVisitor(cards,id,step,seenAt);
+      }
+    }
+    return { ...save, cards, observations, extraMemories, cardResonance, moonshadowKeepsakes, duskBirdResident: pendingBird ?? save.duskBirdResident, cloudNest: pendingCloudNest ?? save.cloudNest };
   };
 
   const savePendingObservations = async (lastActiveAt?: number) => {
@@ -180,9 +202,16 @@ async function bootstrap() {
     const heardMoonlitSpring = pendingMoonlitSpring;
     const newBird = pendingBird;
     const cloudNestToSave = pendingCloudNest;
-    if (!pending.length && !extraPhotos.length && !keepsakes.length && !heardMoonlitSpring && !newBird && !cloudNestToSave && lastActiveAt === undefined) return;
+    const mythical = [...pendingMythical];
+    if (!mythical.length && !pending.length && !extraPhotos.length && !keepsakes.length && !heardMoonlitSpring && !newBird && !cloudNestToSave && lastActiveAt === undefined) return;
     try {
       save = await saveGameToIndexedDB({ ...backupSnapshot(), lastActiveAt: lastActiveAt ?? save.lastActiveAt });
+      for (const [id,record] of mythical) {
+        if (pendingMythical.get(id) === record) pendingMythical.delete(id);
+        if (record.stage === 3) hud.showToast(`三星立繪解鎖：${MYTHICAL_VISITORS[id].finalTitle}`);
+        else if (record.stage === 2) hud.showToast('螺姬把殼搬上高處了。再回低潮看看淺灘。');
+        else hud.showToast(`番外卡解鎖：${MYTHICAL_VISITORS[id].name}，到「星夜精靈」卡冊看看。`);
+      }
       if (pendingCloudNest === cloudNestToSave) pendingCloudNest = undefined;
       if (heardMoonlitSpring) {
         pendingMoonlitSpring = false;
@@ -558,9 +587,13 @@ async function bootstrap() {
   const flushCloudNest = exclusive(async () => { await savePendingObservations(); });
   const cloudNest = new CloudNestPanel(container,{
     read: () => pendingCloudNest ?? save.cloudNest,
-    save: state => { pendingCloudNest = state; void flushCloudNest(); }
+    save: state => { pendingCloudNest = state; void flushCloudNest(); },
+    mythicalStage: () => mythicalStage('qingluan'),
+    onMythicalWitness: stage => witnessMythical('qingluan',stage),
   });
   const tidalPanel = new TidalBottlePanel({
+    mythicalStage: () => mythicalStage('luoji'),
+    onMythicalWitness: stage => witnessMythical('luoji',stage),
     read: () => ({ bottle: save.tidalBottle, balance: save.resources.bioEssence, canPurchase: Boolean(save.bottlePair) }),
     buy: exclusive(async () => {
       if (!save.bottlePair) return false;
@@ -799,6 +832,7 @@ async function bootstrap() {
       onRestoreSave: exclusive(async (verified) => {
         save = await restoreVerifiedSave(verified);
         pendingObservations.clear();
+        pendingMythical.clear();
         pendingCloudNest = undefined;
         pendingExtraPhotos.clear();
         pendingBird = undefined;
@@ -1023,7 +1057,10 @@ async function bootstrap() {
       pendingMoonlitSpring = true;
       return true;
     },
-    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow && !cloudNest.isOpen(),
+    hasDreamTapirCard: () => mythicalStage('dream_tapir') >= 1,
+    onDreamTapirWitness: stage => { void witnessMythical('dream_tapir',stage === 'first' ? 1 : 3); },
+    isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow &&
+      !cloudNest.isOpen() && !tidalPanel.isOpen() && !pendingOffline,
     onFrogCall: () => sound.playFrogCall(),
     onBirdPhotoFrame: () => {
       const request = birdPhotoRequest;

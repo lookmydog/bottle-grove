@@ -1,3 +1,4 @@
+import { isMythicalVisitor } from '@/engine/mythicalVisitors';
 import { MemoryCardDefinition, TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import { buildEvaluationContext, checkCardConditions, findCardHabitatAnchors } from '@/engine/cardSystem';
 import {
@@ -36,7 +37,7 @@ export function pickEligibleVisitorCard(save: GameSaveData): MemoryCardDefinitio
 
   const eligible = TERRARIUM_CONFIG.cards.filter((card) => {
     const { met } = checkCardConditions(card, ctx);
-    return met && card.id !== FENRIR.id;
+    return met && card.id !== FENRIR.id && !isMythicalVisitor(card.id);
   });
 
   const pool =

@@ -1,3 +1,4 @@
+import { isMythicalVisitor } from '@/engine/mythicalVisitors';
 import {
   AmbienceMode,
   CardAlbumDefinition,
@@ -154,6 +155,10 @@ export function getCardProgressReport(
     clicksOrEvents: 0
   };
 
+  if (isMythicalVisitor(cardId)) {
+    return { card, state, conditionsMet: state.unlocked, unmetReasons: [],
+      canUnlockNow: false, canUpgradeStarNow: false, nextStarRequiredShards: null };
+  }
   const ctx = buildEvaluationContext(save);
   const { met, unmetReasons } = checkCardConditions(card, ctx);
   const canUnlockNow = !state.unlocked && met && state.clicksOrEvents >= card.trigger.requiredClicksOrEvents;
@@ -231,7 +236,7 @@ export function recordCardInteraction(
   now = Date.now()
 ): CardEventOutcome {
   const card = CARD_MAP.get(cardId);
-  if (!card) {
+  if (!card || isMythicalVisitor(cardId)) {
     return {
       updatedSave: save,
       newlyUnlockedCards: [],
@@ -319,6 +324,9 @@ export function upgradeCardStar(
     return { ok: false, reason: '找不到對應的記憶卡設定', updatedSave: save };
   }
 
+  if (isMythicalVisitor(cardId)) {
+    return { ok: false, reason: '觀察牠的專屬行為即可升星，不需碎片。', updatedSave: save };
+  }
   const state = save.cards[cardId];
   if (!state || !state.unlocked || state.stars < 1) {
     return { ok: false, reason: '尚未解鎖此卡片', updatedSave: save };
