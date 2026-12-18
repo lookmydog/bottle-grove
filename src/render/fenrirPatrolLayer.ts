@@ -108,7 +108,7 @@ export class FenrirPatrolLayer extends Container {
     const removed=beat==='rest'||beat==='return'?1:beat==='untie'?Math.max(0,Math.min(1,(progress-.42)/.25)):0;
     this.human.visible=reveal>0&&removed<1;
     this.unbound.visible=reveal>0&&removed>0;
-    this.human.alpha=reveal*(1-removed);
+    this.human.alpha=reveal;
     this.unbound.alpha=reveal*removed;
     this.unbound.y=this.human.y=strict?0:Math.sin(age/1100)*.5;
     if(this.canvas.dataset.fenrirInvite!==beat)this.canvas.dataset.fenrirInvite=beat;
