@@ -4,8 +4,7 @@ import { planFenrirPatrol, type FenrirPatrol } from './fenrirPatrol.ts';
 
 export const SILVER_INVITE_COST = 6000;
 export const SILVER_INVITE_NAME = '芬里爾・銀絲邀請';
-export const SILVER_HUMAN_ART = '/art/visitors/fenrir-human.webp';
-export const SILVER_UNBOUND_ART = '/art/visitors/fenrir-human-unbound.webp';
+export const SILVER_HUMAN_ART = '/art/visitors/fenrir-human-chibi.webp';
 export type SilverPlace = 'spring'|'lantern';
 export type SilverPerformance = { place:SilverPlace; patrol:FenrirPatrol };
 export type SilverQuote = {ready:false;reason:string}|{ready:true;performances:SilverPerformance[]};
