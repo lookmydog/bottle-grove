@@ -1,15 +1,17 @@
 import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { fenrirPose, fenrirTravelMs, type FenrirPatrol } from '@/engine/fenrirPatrol';
-import { SILVER_HUMAN_ART, SILVER_UNBOUND_ART, silverInvitationBeat, type SilverPerformance } from '@/engine/silverInvitation';
+import { SILVER_HUMAN_ART, silverInvitationBeat, type SilverPerformance } from '@/engine/silverInvitation';
 import { VisitorSprite } from './visitorSprite';
 
 type Point = {x:number;y:number};
+const HUMAN_WIDTH = 68;
+// Wrist of the chibi sprite at the display width, relative to its ground anchor.
+const WRIST = {x:15,y:-27};
 export class FenrirPatrolLayer extends Container {
   private readonly shadow=new Graphics().ellipse(0,0,19,4).fill({color:0x161525,alpha:.48});
   private readonly shimmer=new Graphics();
   private readonly waterMask=new Graphics().ellipse(0,0,14,5).fill(0xffffff);
   private readonly human=new Sprite();
-  private readonly unbound=new Sprite();
   private humanArt?:Promise<boolean>;
   private paid?:{show:SilverPerformance;age:number};
   private body?: VisitorSprite;
@@ -24,9 +26,8 @@ export class FenrirPatrolLayer extends Container {
     this.visible=false;
     this.eventMode='none';
     this.human.anchor.set(.49,.94);
-    this.human.visible=this.unbound.visible=false;
-    this.unbound.anchor.copyFrom(this.human.anchor);
-    this.addChild(this.waterMask,this.shadow,this.human,this.unbound,this.shimmer);
+    this.human.visible=false;
+    this.addChild(this.waterMask,this.shadow,this.human,this.shimmer);
   }
 
   setScene(scene?: FenrirPatrol, project?: (x:number,y:number)=>Point):void {
@@ -56,12 +57,10 @@ export class FenrirPatrolLayer extends Container {
   get invitation():SilverPerformance|undefined { return this.paid?.show; }
 
   preloadHuman():Promise<boolean> {
-    return this.humanArt??=Promise.all([Assets.load<Texture>(SILVER_HUMAN_ART),Assets.load<Texture>(SILVER_UNBOUND_ART)]).then(([before,after])=>{
-      if(!before.width||!after.width||this.destroyed)return false;
-      this.human.texture=before;
-      this.unbound.texture=after;
-      this.human.scale.set(104/before.width);
-      this.unbound.scale.set(104/after.width);
+    return this.humanArt??=Assets.load<Texture>(SILVER_HUMAN_ART).then(texture=>{
+      if(!texture.width||this.destroyed)return false;
+      this.human.texture=texture;
+      this.human.scale.set(HUMAN_WIDTH/texture.width);
       return true;
     }).catch(()=>{this.humanArt=undefined;return false;});
   }
@@ -73,7 +72,7 @@ export class FenrirPatrolLayer extends Container {
 
   private endInvitation():void {
     this.paid=undefined;
-    this.human.visible=this.unbound.visible=false;
+    this.human.visible=false;
     if(this.body)this.body.alpha=1;
     this.shimmer.clear();
     delete this.canvas.dataset.fenrirInvite;
@@ -105,12 +104,9 @@ export class FenrirPatrolLayer extends Container {
     body.scale.x*=pose.face;
     body.alpha=1-reveal;
     this.mirror!.visible=false;
-    const removed=beat==='rest'||beat==='return'?1:beat==='untie'?Math.max(0,Math.min(1,(progress-.42)/.25)):0;
-    this.human.visible=reveal>0&&removed<1;
-    this.unbound.visible=reveal>0&&removed>0;
+    this.human.visible=reveal>0;
     this.human.alpha=reveal;
-    this.unbound.alpha=reveal*removed;
-    this.unbound.y=this.human.y=strict?0:Math.sin(age/1100)*.5;
+    this.human.y=strict?0:Math.sin(age/1100)*.5;
     if(this.canvas.dataset.fenrirInvite!==beat)this.canvas.dataset.fenrirInvite=beat;
     if(this.canvas.dataset.fenrirInvitePlace!==show.place)this.canvas.dataset.fenrirInvitePlace=show.place;
 
@@ -122,18 +118,27 @@ export class FenrirPatrolLayer extends Container {
       const pulse= Math.sin(progress*Math.PI);
       art.ellipse(0,-8,22+pulse*11,6+pulse*2).stroke({color:0xf6f3ff,alpha:pulse*.6,width:1});
     }
+    const wx=WRIST.x,wy=WRIST.y+this.human.y;
+    const release=beat==='untie'?Math.max(0,Math.min(1,(progress-.30)/.55)):0;
+    if(beat==='transform'||(beat==='untie'&&release<1)){
+      art.ellipse(wx,wy,3.0,1.6)
+        .stroke({width:.9,color:0xf1f9ff,alpha:reveal*(1-release)*.92});
+      const drift=strict?0:release;
+      const x=wx+4+drift*18,y=wy+5+drift*(warm?2:7);
+      art.moveTo(wx+2+drift*7,wy+drift*2)
+        .quadraticCurveTo(wx+5+drift*10,wy+4,x,y)
+        .stroke({width:1.05,color:0xf1f9ff,alpha:reveal*(1-release)*.85,cap:'round'});
+    }
     if(beat==='untie'||beat==='rest'){
-      // The thread moves away from the visible wrists and dissolves as she opens her hand.
-      const pull=beat==='rest'?1:strict?.68:Math.min(1,Math.max(0,(progress-.12)/.77));
-      const alive=beat==='rest' ? (1-progress)*.34 : 1-pull*.52;
-      const x=29+pull*21,y=-65+pull*(warm?17:25);
-      art.moveTo(28,-63).quadraticCurveTo(34,-65+pull*12,x,y)
-        .quadraticCurveTo(x+4,y+4,x+8,y+pull*3)
-        .stroke({width:1.1,color:0xf1f9ff,alpha:alive*.90,cap:'round'});
-      for(let i=0;i<8;i++){
-        const dx=(i*17%27-10)*(strict?.65:pull);
-        const dy=(i*13%17-8)*(strict?.65:pull);
-        art.circle(x+dx,y+dy,i%3===0?1.3:.7).fill({color:i%3?0xf4f6ff:gold,alpha:alive*pull});
+      const pull=beat==='rest'?1:release;
+      const alive=beat==='rest'?(1-progress)*.34:1-pull*.52;
+      if(!strict){
+        for(let i=0;i<8;i++){
+          const dx=(i*17%27-10)*pull*.68;
+          const dy=(i*13%17-8)*pull*.68;
+          art.circle(wx+4+pull*18+dx,wy+5+dy,i%3===0?1.3:.7)
+            .fill({color:i%3?0xf4f6ff:gold,alpha:alive*pull});
+        }
       }
       if(!warm){
         const pool=project(patrol.spring.x,patrol.spring.y);

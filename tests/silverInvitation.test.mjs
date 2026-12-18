@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import { quoteSilverInvitation,purchaseSilverInvitation,silverInvitationBeat,silverWalkMs,SILVER_INVITE_COST,SILVER_HUMAN_ART,SILVER_UNBOUND_ART } from '../src/engine/silverInvitation.ts';
+import { quoteSilverInvitation,purchaseSilverInvitation,silverInvitationBeat,silverWalkMs,SILVER_INVITE_COST,SILVER_HUMAN_ART } from '../src/engine/silverInvitation.ts';
 import {planFenrirPatrol} from '../src/engine/fenrirPatrol.ts';
 const tile=(facilityId,x,y)=>({facilityId,x,y,level:1});
 const layout=[tile('ancient_tree',2,2),tile('spring',3,2),tile('lantern',4,2)];
@@ -45,14 +45,12 @@ test('shows once through the untying and return; reduced motion skips the walk b
  assert.equal(silverInvitationBeat(700,3,true).beat,'untie');
  assert.equal(silverInvitationBeat(11000,3,true).beat,'done');
 });
-test('the before and after poses are distinct aligned transparent game assets',()=>{
-  const assets=[SILVER_HUMAN_ART,SILVER_UNBOUND_ART].map(path=>readFileSync(new URL('../public'+path,import.meta.url)));
-  for(const buf of assets){
-    assert.equal(buf.toString('ascii',8,16),'WEBPVP8X');
-    assert.equal(buf[20]&16,16);
-    assert.equal(buf.readUIntLE(24,3)+1,240);
-    assert.equal(buf.readUIntLE(27,3)+1,320);
-  }
-  assert.notDeepEqual(...assets);
-  assert.ok(assets[0].length+assets[1].length<60000);
+test('the chibi pose is a compact transparent sprite with the original canvas size',()=>{
+  assert.match(SILVER_HUMAN_ART,/fenrir-human-chibi[.]webp$/);
+  const buf=readFileSync(new URL('../public'+SILVER_HUMAN_ART,import.meta.url));
+  assert.equal(buf.toString('ascii',8,16),'WEBPVP8X');
+  assert.equal(buf[20]&16,16);
+  assert.equal(buf.readUIntLE(24,3)+1,240);
+  assert.equal(buf.readUIntLE(27,3)+1,320);
+  assert.ok(buf.length<30000);
 });
