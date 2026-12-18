@@ -1,3 +1,4 @@
+import type { SilverPerformance } from '@/engine/silverInvitation';
 import { planFenrirPatrol } from '@/engine/fenrirPatrol';
 import { FenrirPatrolLayer } from '@/render/fenrirPatrolLayer';
 import { quoteFrostInvitation, type FrostPaidVisit } from '@/engine/frostInvitation';
@@ -624,8 +625,15 @@ export class IsoTerrariumGrid {
     return true;
   }
 
+  public isSilverInvitationActive():boolean { return Boolean(this.fenrir.invitation); }
+  public prepareSilverInvitation():Promise<boolean> { return this.fenrir.preloadHuman(); }
+  public startSilverInvitation(show:SilverPerformance,band:{top:number;bottom:number}):void {
+    this.fenrir.startInvitation(show);
+    this.focusFenrir(band);
+  }
+
   public focusFenrir(band:{top:number;bottom:number}):boolean {
-    const scene=planFenrirPatrol(this.tiles,this.ambience,this.gridSize);
+    const scene=this.fenrir.invitation?.patrol??planFenrirPatrol(this.tiles,this.ambience,this.gridSize);
     if(!scene||this.exhibitionTiles)return false;
     const {destination: stop}=scene;
     const at=this.boardContainer.toGlobal(this.placeScene(stop.x+.20,stop.y+.60));
