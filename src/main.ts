@@ -1,3 +1,4 @@
+import { planWhiteFoxWalk } from '@/engine/whiteFoxWalk';
 import { MYTHICAL_VISITORS, mythicalCardStage, witnessMythicalVisitor, type MythicalId, type MythicalStage } from '@/engine/mythicalVisitors';
 import { isBottleChapter, availableBottleChapterRoutes } from '@/engine/bottleStoryRoutes';
 import { isStoryEnding, rememberCardStory } from '@/engine/cardStory';
@@ -771,6 +772,21 @@ async function bootstrap() {
         return true;
       },
       onFindBird: () => grid.findResidentBird(),
+      onWatchWhiteFox: band => {
+        if (pendingOffline) return;
+        if (!planWhiteFoxWalk(save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize)) {
+          hud.showToast('暮色黃昏時，在有古木和泉眼的瓶裡找九尾狐。');
+          return;
+        }
+        workshop.cancelTool();
+        setLayoutMode(null);
+        stopFestival();
+        pendingMoveSource=null;
+        grid.setSelectedCoord(null);
+        grid.setPreviewPlacement(null);
+        hud.setInspectedTile(null);
+        grid.focusWhiteFox(band);
+      },
       onFindGardenVisitor: (kind, band) => {
         setLayoutMode(null);
         workshop.cancelTool();

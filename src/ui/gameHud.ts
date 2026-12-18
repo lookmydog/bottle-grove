@@ -66,6 +66,7 @@ export interface GameHudCallbacks {
   onToggleSound: () => boolean;
   onQuietView: (entering: boolean) => boolean;
   onFindBird: () => void;
+  onWatchWhiteFox: (band: {top:number;bottom:number}) => void;
   onFindGardenVisitor: (kind: GardenVisitorKind, viewingBand: { top: number; bottom: number }) => void;
   onSeasonalAction: (action: SeasonalAction) => Promise<{ frame?: SolarTermFrameId } | null | undefined>;
   onToggleDeerMemory: () => Promise<void> | void;
@@ -855,6 +856,16 @@ export class BottleGroveHud {
     });
 
     this.cardListEl.addEventListener('click', async (e) => {
+      if ((e.target as HTMLElement).closest('[data-watch-white-fox]')) {
+        this.callbacks.onPlayUiTap?.();
+        this.closeDrawerForScene();
+        const toolbar=this.rootEl.querySelector('.bg-workshop-toolbar')?.getBoundingClientRect();
+        const drawer=this.rootEl.querySelector('[data-ref="drawerToggle"]')?.getBoundingClientRect();
+        this.callbacks.onWatchWhiteFox({
+          top:toolbar?.bottom??0,bottom:drawer?.top??innerHeight
+        });
+        return;
+      }
       const storyBtn=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-card-story]');
       const chapter=storyBtn?.dataset.cardStory;
       if(storyBtn&&isCardStoryId(chapter)&&this.latestSave&&canPlayChapter(chapter,this.latestSave.cards)){
@@ -1439,6 +1450,7 @@ export class BottleGroveHud {
                 ${habitat ? `<div class="bg-card-habitat">出沒地：${habitat}</div>` : ''}
                 <div class="bg-card-desc">${card.trigger.description}</div>
                 ${conditionLine}
+                ${card.id==='nine_tailed_fox' ? '<button type="button" class="bg-album-tab bg-track-entry" data-watch-white-fox>回瓶景看九尾狐</button>' : ''}
                 ${!state.unlocked && !mythical ? `<button type="button" class="bg-album-tab bg-track-entry" data-track-kind="card" data-track-id="${card.id}">追蹤此卡</button>` : ''}
                 ${flavorQuoteHtml}
                 ${starArtHint}

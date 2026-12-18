@@ -5,7 +5,7 @@ import {SQUIRREL_ATLAS_SIZE,SQUIRREL_FRAME} from '../src/render/squirrelArt.ts';
 import {VISITOR_ATLAS,visitorAtlasUrl} from '../src/render/visitorAtlas.ts';
 
 test('painted visitors ship as compact alpha WebP atlases with every frame inside the canvas',()=>{
-  const expected={frog:1,cat:4,bird:4,gecko:4,snail:4,ray:2,eel:4,dragonfly:2,tit:3,squirrel:4};
+  const expected={frog:1,cat:4,bird:4,gecko:4,snail:4,ray:2,eel:4,dragonfly:2,tit:3,squirrel:4,'white-fox':4};
   let bytes=0;
   assert.deepEqual(Object.keys(VISITOR_ATLAS).sort(),Object.keys(expected).sort());
   for(const [art,frames] of Object.entries(VISITOR_ATLAS)){
@@ -18,7 +18,7 @@ test('painted visitors ship as compact alpha WebP atlases with every frame insid
     for(const [x,y,fw,fh] of frames)
       assert.ok(x>=0&&y>=0&&fw>0&&fh>0&&x+fw<=w&&y+fh<=h,art);
   }
-  assert.ok(bytes<270_000,`visitors took ${bytes} bytes`);
+  assert.ok(bytes<305_000,`visitors took ${bytes} bytes`);
 });
 
 test('live and draft squirrel share four 180×132 painted poses',()=>{
