@@ -7,7 +7,7 @@ import { suspendBubbleExpiry, resumeBubbleExpiry } from '@/engine/quietView';
 import { applyPostcardDisplayAction } from '@/engine/postcardDisplay';
 import { PostcardFramePanel, postcardIllustrationUrl } from '@/ui/postcardFramePanel';
 import type { PostcardDisplayAction } from '@/engine/postcardDisplay';
-import { prepareDraftApply } from '@/engine/bottleDraft';
+import { prepareDraftApply, type BottleDraft } from '@/engine/bottleDraft';
 import './ui/bottleDraft.css';
 import { buyTidalBottle, collectTidalDiscovery, editTidalBottle, type TidalDiscoveryId, type TidalEdit } from '@/engine/tidalBottle';
 import { TidalBottlePanel } from '@/ui/tidalBottle';
@@ -21,7 +21,7 @@ import { makeWaterDesign, planWaterDesign, storeWaterDesign, WATER_STYLES,
 import { birdPhotoTitles, planResidentBird, type BirdPhotoActivity, type BirdRoutine, type DuskBirdResident } from '@/engine/duskBirdResident';
 import { BIRD_INVITATIONS, buyBirdInvitation, type BirdInviteChoice } from '@/engine/birdInvitations';
 import type { FestivalAction, FestivalPoint } from '@/engine/mistFestival';
-import { applyCommissionAction, commissionIds, COMMISSIONS, planCommission,
+import { activeCommissionForWeather, applyCommissionAction, planCommission,
   type CommissionId, type CommissionPlan } from '@/engine/gardenCommission';
 import { planBorrowedGlow } from '@/engine/borrowedGlow';
 import { sameMoonshadowKeepsake, visibleMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
@@ -132,6 +132,8 @@ async function bootstrap() {
   let layoutMode: 'inspect' | 'build' | null = null;
   let festivalPreview: CommissionPlan | undefined;
   let waterDesignExhibit: WaterDesign | undefined;
+  let rainLanternExhibit = false;
+  let liveRainLanternKey: string | undefined;
   let preFestivalCamera: { x: number; y: number } | undefined;
   const pendingExtraPhotos = new Set<BirdPhotoActivity>();
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
@@ -237,27 +239,48 @@ async function bootstrap() {
   };
 
   const stopFestival = () => {
+    const restoreRainView = rainLanternExhibit;
     festivalPreview = undefined;
     waterDesignExhibit = undefined;
+    rainLanternExhibit = false;
     grid.exhibitCommission();
     grid.clearMistFestival();
+    if (restoreRainView) grid.setAmbience(save.ambience);
     if (preFestivalCamera) grid.setBoardCamera(preFestivalCamera);
     preFestivalCamera = undefined;
     workshop.setFestivalPreview();
   };
 
   const commissionSave = (id: CommissionId) => id === 'mist' ? save.mistFestival : save.gardenCommissions?.[id];
-  const playInstalledFestival = (id?: CommissionId, frame = false) => {
-    const selected = id ?? commissionIds.find(id => COMMISSIONS[id].weather === save.ambience);
+  const installedRainLantern = () => {
+    const setting = commissionSave('rain_lantern')?.bottles[activeBottleId(save)];
+    if (!setting?.enabled || save.ambience !== 'rain_night') return;
+    const plan = planCommission('rain_lantern',save.tiles,TERRARIUM_CONFIG.gridSize,setting.anchor);
+    return plan.rainLantern ? plan : undefined;
+  };
+  const syncRainLantern = () => {
+    if (festivalPreview || waterDesignExhibit || rainLanternExhibit) return;
+    const plan = installedRainLantern();
+    const key = plan && activeBottleId(save)+':'+plan.key;
+    if (key === liveRainLanternKey) return;
+    if (liveRainLanternKey) grid.clearMistFestival();
+    liveRainLanternKey = key;
+    if (plan) grid.playMistFestival(plan);
+  };
+
+  const playInstalledFestival = () => {
+    const selected = activeCommissionForWeather(save.ambience,id => id === 'rain_lantern'
+      ? Boolean(installedRainLantern()) : Boolean(commissionSave(id)?.bottles[activeBottleId(save)]?.enabled));
     if (!selected) return;
+    if (selected === 'rain_lantern') { syncRainLantern(); return; }
     const setting = commissionSave(selected)?.bottles[activeBottleId(save)];
-    if (setting?.enabled) grid.playMistFestival(planCommission(selected, save.tiles, TERRARIUM_CONFIG.gridSize, setting.anchor), frame);
+    if (setting?.enabled) grid.playMistFestival(planCommission(selected, save.tiles, TERRARIUM_CONFIG.gridSize, setting.anchor));
   };
 
   const setLayoutMode = (mode: typeof layoutMode) => {
     if (mode) {
       birdPhotoRequest = undefined;
-      if (waterDesignExhibit) stopFestival();
+      if (waterDesignExhibit || rainLanternExhibit) stopFestival();
     }
     layoutMode = mode;
     grid.setLayoutEditing(mode !== null);
@@ -269,6 +292,7 @@ async function bootstrap() {
     birdInvitation = undefined;
     setLayoutMode(null);
     stopFestival();
+    liveRainLanternKey = undefined;
     setHomecomingArmed(false);
     pendingMoveSource = null;
     undoStack = [];
@@ -333,7 +357,7 @@ async function bootstrap() {
   };
 
   const refreshAll = () => {
-    if (festivalPreview && !waterDesignExhibit && planCommission(festivalPreview.commission, save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
+    if (festivalPreview && !waterDesignExhibit && !rainLanternExhibit && planCommission(festivalPreview.commission, save.tiles, TERRARIUM_CONFIG.gridSize, festivalPreview.anchor).key !== festivalPreview.key) stopFestival();
     if (homecomingArmed && homecomingStage(save, TERRARIUM_CONFIG.gridSize) !== 'ready') {
       setHomecomingArmed(false);
     }
@@ -342,7 +366,7 @@ async function bootstrap() {
     const postcardBonus = getPostcardBonusBePerMin(save);
     const bePerMinute = save.tiles.length ? calculateBePerMinute(save.tiles, envStats, modifiers, postcardBonus) : 0;
 
-    grid.setAmbience(save.ambience);
+    grid.setAmbience(rainLanternExhibit ? 'rain_night' : save.ambience);
     grid.setStarlightFrame(save.unlockedSkinIds.includes('skin_starlight_frame'));
     grid.setTiles(save.tiles);
     updateResidentBird();
@@ -366,6 +390,7 @@ async function bootstrap() {
     grid.setPairResonance(detectPairScene(save.tiles, save.ambience, slots));
     grid.setJournalStudies(planJournalStudies(save.tiles, save.ambience, TERRARIUM_CONFIG.gridSize, save.observations));
     grid.setBubbles(activeBubbles);
+    syncRainLantern();
     refreshWorkshop(true);
 
     hud.render({
@@ -430,13 +455,53 @@ async function bootstrap() {
       resources: { ...save.resources, bioEssence: result.balance }
     });
     stopFestival();
+    if (id === 'rain_lantern') liveRainLanternKey = undefined;
     refreshAll();
+    if (id === 'rain_lantern' && action.type === 'disable' && save.ambience === 'rain_night') playInstalledFestival();
     if (action.type === 'buy') sound.playUnlockFanfare();
     return true;
   });
 
+  const previewRainLantern = (tiles: readonly PlacedTile[], anchor?: FestivalPoint, draft?: BottleDraft) => {
+    const plan = planCommission('rain_lantern',tiles,TERRARIUM_CONFIG.gridSize,anchor);
+    if (!plan.rainLantern) {
+      hud.showToast('把暖燈放在泉眼或生態小屋的上下左右，再試一次。');
+      return;
+    }
+    stopFestival();
+    workshop.cancelTool();
+    setLayoutMode(null);
+    pendingMoveSource = null;
+    birdPhotoRequest = undefined;
+    grid.setPreviewPlacement(null);
+    hud.setInspectedTile(null);
+    hud.closeDrawerForScene();
+    preFestivalCamera = grid.getBoardCamera();
+    rainLanternExhibit = true;
+    festivalPreview = plan;
+    // Present a detached copy of the board and weather. Never run live visitor discoveries on it.
+    grid.exhibitCommission(tiles);
+    grid.setAmbience('rain_night');
+    grid.playMistFestival(plan,true);
+    const caption = (draft ? '草稿・' : '') + '雨夜留燈・' + (plan.rainLantern.kind === 'spring' ? '泉邊照水' : '屋簷避雨');
+    workshop.setFestivalPreview(plan,caption,() => {
+      if (draft && plan.anchor) previewRainLanternDraft(draft,plan.anchor);
+      else previewRainLantern(save.tiles,anchor);
+    });
+  };
+  const previewRainLanternDraft = (draft:BottleDraft, anchor:FestivalPoint) => {
+    if (pendingOffline) return;
+    const tiles = prepareDraftApply(draft,activeBottleId(save),save.tiles,TERRARIUM_CONFIG.gridSize);
+    if (!tiles || blocksLargeOrnament(tiles)) {
+      hud.showToast('這個草稿已過期，或會碰到大型擺設；請換一格再試。');
+      return;
+    }
+    previewRainLantern(tiles,anchor,draft);
+  };
+
   const previewFestival = (id: CommissionId, anchor?: FestivalPoint) => {
-    if (waterDesignExhibit) stopFestival();
+    if (id === 'rain_lantern') { if (!pendingOffline) previewRainLantern(save.tiles,anchor); return; }
+    if (waterDesignExhibit || rainLanternExhibit) stopFestival();
     birdPhotoRequest = undefined;
     hud.closeDrawerForScene();
     const plan = planCommission(id, save.tiles, TERRARIUM_CONFIG.gridSize, anchor);
@@ -447,6 +512,7 @@ async function bootstrap() {
   };
 
   const previewSavedWaterDesign = (design: WaterDesign) => {
+    if (rainLanternExhibit) stopFestival();
     if (layoutMode) {
       setLayoutMode(null);
       pendingMoveSource = null;
@@ -624,6 +690,22 @@ async function bootstrap() {
     }),
   });
 
+  const applyBottleDraft = exclusive(async (draft: BottleDraft) => {
+    const tiles = prepareDraftApply(draft, activeBottleId(save), save.tiles, TERRARIUM_CONFIG.gridSize);
+    if (!tiles || blocksLargeOrnament(tiles)) return false;
+    const previous = save;
+    save = await saveGameToIndexedDB({ ...backupSnapshot(), tiles });
+    undoStack = pushUndoSnapshot(undoStack, previous, save.resources.bioEssence, 'move', '套用瓶景草稿');
+    pendingMoveSource = null;
+    hud.setInspectedTile(null);
+    grid.setSelectedCoord(null);
+    stopFestival();
+    hud.closeDrawerForScene();
+    refreshAll();
+    hud.showToast('草稿已套用。這次遊玩可按「撤回」找回原擺法。');
+    return true;
+  });
+
   hud = new BottleGroveHud(
     container,
     {
@@ -664,21 +746,7 @@ async function bootstrap() {
           grid.showFullGardenLight(planFullGardenLight(previous, ambience, save.tiles, TERRARIUM_CONFIG.gridSize));
         }
       }),
-      onApplyBottleDraft: exclusive(async (draft) => {
-        const tiles = prepareDraftApply(draft, activeBottleId(save), save.tiles, TERRARIUM_CONFIG.gridSize);
-        if (!tiles || blocksLargeOrnament(tiles)) return false;
-        const previous = save;
-        save = await saveGameToIndexedDB({ ...backupSnapshot(), tiles });
-        undoStack = pushUndoSnapshot(undoStack, previous, save.resources.bioEssence, 'move', '套用瓶景草稿');
-        pendingMoveSource = null;
-        hud.setInspectedTile(null);
-        grid.setSelectedCoord(null);
-        stopFestival();
-        hud.closeDrawerForScene();
-        refreshAll();
-        hud.showToast('草稿已套用。這次遊玩可按「撤回」找回原擺法。');
-        return true;
-      }),
+      onApplyBottleDraft: applyBottleDraft,
       onToggleSound: () => sound.toggleEnabled(),
       onQuietView: (entering) => {
         const now = Date.now();
@@ -979,7 +1047,7 @@ async function bootstrap() {
     tileWidth: 64,
     tileHeight: 32,
     onTileTap: exclusive(async (coord, existingTile) => {
-      if (waterDesignExhibit) {
+      if (waterDesignExhibit || rainLanternExhibit) {
         stopFestival();
         return;
       }
@@ -1060,7 +1128,7 @@ async function bootstrap() {
     hasDreamTapirCard: () => mythicalStage('dream_tapir') >= 1,
     onDreamTapirWitness: stage => { void witnessMythical('dream_tapir',stage === 'first' ? 1 : 3); },
     isWatchingSecrets: () => hud.isWatchingBottle() && !workshop.isOpen() && !postcardFrame?.openNow &&
-      !cloudNest.isOpen() && !tidalPanel.isOpen() && !pendingOffline,
+      !cloudNest.isOpen() && !tidalPanel.isOpen() && !pendingOffline && !rainLanternExhibit,
     onFrogCall: () => sound.playFrogCall(),
     onBirdPhotoFrame: () => {
       const request = birdPhotoRequest;
@@ -1118,6 +1186,8 @@ async function bootstrap() {
     switchBottle: switchActiveBottle,
     festivalEdit: editFestival,
     previewFestival,
+    previewRainLanternDraft,
+    applyRainLanternDraft: applyBottleDraft,
     previewWaterDesign: previewWaterDraft,
     replayWaterDesign: (style: WaterStyle) => {
       const design = save.waterDesignbook?.[activeBottleId(save)]?.[style];
