@@ -1,5 +1,6 @@
 // Frame rectangles in the compressed atlases: [x, y, width, height].
 export const VISITOR_ATLAS = {
+  "fenrir-patrol": [[0,0,160,112],[160,0,160,112],[0,112,160,112],[160,112,160,112]],
   "frog": [
     [
       73,

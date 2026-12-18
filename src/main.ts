@@ -1,3 +1,4 @@
+import { planFenrirPatrol } from '@/engine/fenrirPatrol';
 import { FROST_INVITE_NAME,purchaseFrostInvitation,quoteFrostInvitation,type FrostInviteChoice,type FrostInviteQuote } from '@/engine/frostInvitation';
 import { planFrostFairyVisit } from '@/engine/frostFairyVisit';
 import { FOX_INVITE_NAME, purchaseFoxInvitation, quoteFoxInvitation, type FoxInvitationQuote, type FoxInvitePlace } from '@/engine/foxInvitation';
@@ -881,6 +882,21 @@ async function bootstrap() {
         grid.setPreviewPlacement(null);
         hud.setInspectedTile(null);
         grid.focusFrostFairy(band);
+      },
+      onWatchFenrir: band => {
+        if (pendingOffline) return;
+        if (!planFenrirPatrol(save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize)) {
+          hud.showToast('星夜靜謐或極光夜空，讓古木與泉眼相鄰就能看見芬里爾。');
+          return;
+        }
+        workshop.cancelTool();
+        setLayoutMode(null);
+        stopFestival();
+        pendingMoveSource=null;
+        grid.setSelectedCoord(null);
+        grid.setPreviewPlacement(null);
+        hud.setInspectedTile(null);
+        grid.focusFenrir(band);
       },
       onFindGardenVisitor: (kind, band) => {
         setLayoutMode(null);

@@ -67,6 +67,7 @@ export interface GameHudCallbacks {
   onQuietView: (entering: boolean) => boolean;
   onFindBird: () => void;
   onWatchWhiteFox: (band: {top:number;bottom:number}) => void;
+  onWatchFenrir: (band: {top:number;bottom:number}) => void;
   onWatchFrostFairy: (band: {top:number;bottom:number}) => void;
   onFindGardenVisitor: (kind: GardenVisitorKind, viewingBand: { top: number; bottom: number }) => void;
   onSeasonalAction: (action: SeasonalAction) => Promise<{ frame?: SolarTermFrameId } | null | undefined>;
@@ -857,13 +858,14 @@ export class BottleGroveHud {
     });
 
     this.cardListEl.addEventListener('click', async (e) => {
-      const watch=(e.target as HTMLElement).closest<HTMLElement>('[data-watch-white-fox], [data-watch-frost-fairy]');
+      const watch=(e.target as HTMLElement).closest<HTMLElement>('[data-watch-white-fox], [data-watch-frost-fairy], [data-watch-fenrir]');
       if (watch) {
         this.callbacks.onPlayUiTap?.();
         this.closeDrawerForScene();
         const toolbar=this.rootEl.querySelector('.bg-workshop-toolbar')?.getBoundingClientRect();
         const drawer=this.rootEl.querySelector('[data-ref="drawerToggle"]')?.getBoundingClientRect();
-        const show=watch.hasAttribute('data-watch-frost-fairy')?this.callbacks.onWatchFrostFairy:this.callbacks.onWatchWhiteFox;
+        const show=watch.hasAttribute('data-watch-fenrir')?this.callbacks.onWatchFenrir:
+          watch.hasAttribute('data-watch-frost-fairy')?this.callbacks.onWatchFrostFairy:this.callbacks.onWatchWhiteFox;
         show({
           top:toolbar?.bottom??0,bottom:drawer?.top??innerHeight
         });
@@ -1454,6 +1456,7 @@ export class BottleGroveHud {
                 <div class="bg-card-desc">${card.trigger.description}</div>
                 ${conditionLine}
                 ${card.id==='nine_tailed_fox' ? '<button type="button" class="bg-album-tab bg-track-entry" data-watch-white-fox>回瓶景看九尾狐</button>' : ''}
+                ${card.id==='fenrir' ? '<div class="bg-card-habitat">雪夜巡行：靠泉眼看倒影；兩格內有暖燈，就去燈下甩霜。</div><button type="button" class="bg-album-tab bg-track-entry" data-watch-fenrir>回瓶景看芬里爾</button>' : ''}
                 ${card.id==='frost_crystal_fairy' ? '<div class="bg-card-habitat">訪客：霧靄晨曦或雨夜微光，有泉眼即可看見。</div><button type="button" class="bg-album-tab bg-track-entry" data-watch-frost-fairy>回瓶景看冰晶小仙子</button>' : ''}
                 ${!state.unlocked && !mythical ? `<button type="button" class="bg-album-tab bg-track-entry" data-track-kind="card" data-track-id="${card.id}">追蹤此卡</button>` : ''}
                 ${flavorQuoteHtml}
