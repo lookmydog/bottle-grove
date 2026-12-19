@@ -1,7 +1,7 @@
 import { Assets, Rectangle, Sprite, Texture } from 'pixi.js';
 import { VISITOR_ATLAS, visitorAtlasUrl, type VisitorArt } from './visitorAtlas';
 
-export const SINGLE_VISITOR_ART = ['mist-seed-fairy','dewdrop-deer','lantern-sprite'] as const;
+export const SINGLE_VISITOR_ART = ['mist-seed-fairy','dewdrop-deer','lantern-sprite','dream-tapir','dream-tapir-awake'] as const;
 type SingleVisitorArt = typeof SINGLE_VISITOR_ART[number];
 const cache = new Map<VisitorArt | SingleVisitorArt, Promise<readonly Texture[]>>();
 

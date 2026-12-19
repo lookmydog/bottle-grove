@@ -3,6 +3,14 @@ export type MaxStarArtState =
   | { status: 'ready'; title: string; imageUrl: string; alt: string };
 
 const MAX_STAR_ART: Readonly<Partial<Record<string, Omit<Extract<MaxStarArtState, { status: 'ready' }>, 'status'>>>> = {
+  dream_tapir: { title: '收夢的守夜人', imageUrl: '/art/max-star/dream_tapir-max.jpg', alt: '夢貘化為人形，在夜色裡將紫色夢霧引入提燈' },
+  qingluan: { title: '雲端送信人', imageUrl: '/art/max-star/qingluan-max.jpg', alt: '青鸞化為人形，在雲巢屋頂把濕葉收入信封' },
+  luoji: { title: '把家帶到潮線以上', imageUrl: '/art/max-star/luoji-max.jpg', alt: '螺姬穿著白布海女裝，在夕陽的淺海提網撈魚' },
+  fenrir: {
+    title: '銀絲鬆開之後',
+    imageUrl: '/art/max-star/fenrir-max.jpg',
+    alt: '芬里爾化為人形，側坐雪林的泉邊解開腕上的銀絲，回頭望來'
+  },
   nine_tailed_fox: {
     title: '捧住一點秋光',
     imageUrl: '/art/max-star/nine-tailed-fox-max.jpg',

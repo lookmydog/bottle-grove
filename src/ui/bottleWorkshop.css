@@ -104,3 +104,8 @@
 
 .bg-workshop-skin-art { width:54px; height:54px; }
 .bg-workshop-skin-art img { width:48px; height:48px; object-fit:contain; }
+
+.bg-rain-lantern-draft { margin-top: 12px; }
+.bg-rain-lantern-draft select,
+.bg-rain-lantern-draft .bg-festival-buttons button { min-height: 44px; }
+.bg-rain-lantern-draft .bg-festival-buttons button { flex: 1 1 118px; }

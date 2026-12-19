@@ -1,3 +1,13 @@
+import { FOX_INVITE_COST } from '@/engine/foxInvitation';
+import { FROST_INVITE_COST } from '@/engine/frostInvitation';
+import { SILVER_INVITE_COST } from '@/engine/silverInvitation';
+import { BIRD_INVITATIONS, birdInviteFacilities } from '@/engine/birdInvitations';
+import { makeSilverInvitationPanel } from '@/ui/silverInvitationPanel';
+import type { SilverPlace,SilverQuote } from '@/engine/silverInvitation';
+import { makeFrostInvitationPanel } from '@/ui/frostInvitationPanel';
+import type { FrostInviteChoice, FrostInviteQuote } from '@/engine/frostInvitation';
+import { makeFoxInvitationPanel } from '@/ui/foxInvitationPanel';
+import type { FoxInvitationQuote, FoxInvitePlace } from '@/engine/foxInvitation';
 import { facilitySkinPath, ornamentArtPath } from '@/config/workshopArt';
 import { birdPhotoTitles, type BirdPhotoActivity } from '@/engine/duskBirdResident';
 import { WATER_STYLES, WATER_DESIGN_COST, makeWaterDesign, planWaterDesign,
@@ -5,10 +15,11 @@ import { WATER_STYLES, WATER_DESIGN_COST, makeWaterDesign, planWaterDesign,
 import { TERRARIUM_CONFIG } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 import type { FestivalAction, FestivalPlan, FestivalPoint, MistFestival } from '@/engine/mistFestival';
-import { COMMISSIONS, commissionIds, commissionAnchors, planCommission,
+import { activeCommissionForWeather, COMMISSIONS, commissionIds, commissionAnchors, planCommission,
   type CommissionId, type CommissionPlan, type GardenCommissions } from '@/engine/gardenCommission';
 import { ANIMATED_STYLES, type AnimatedStyle, BASES, FRAMES, ORNAMENTS, FACILITY_SKINS, POSTCARD_COST, MAX_SCENE_CARDS, type BottleDecor, type DecorAction, type SceneCard } from '@/engine/bottleDecor';
 import type { BottleId } from '@/engine/bottleSystem';
+import { openBottleDraft, swapDraftTiles, type BottleDraft } from '@/engine/bottleDraft';
 import { composeBirdDiptych, saveScenePhoto } from '@/render/sceneCamera';
 import type { DuskBirdResident } from '@/engine/duskBirdResident';
 import type { BirdInviteChoice } from '@/engine/birdInvitations';
@@ -20,7 +31,7 @@ export type DecorTool = { type: 'place'; id: string } | { type: 'remove' } | nul
 type Snapshot = {
   bottle: BottleId; balance: number; decor?: BottleDecor; festival?: MistFestival;
   tiles: readonly PlacedTile[]; hasSecond: boolean; hasPostcardExhibit?: boolean; commissions?: GardenCommissions;
-  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident;
+  ambience: string; waterDesignbook?: WaterDesignbook; resident?: DuskBirdResident; foxInvitation?: FoxInvitationQuote; frostInvitation?: FrostInviteQuote; silverInvitation?: SilverQuote;
 };
 interface Options {
   openPostcardFrame: () => void;
@@ -37,10 +48,15 @@ interface Options {
   previewFestival: (id: CommissionId, anchor?: FestivalPoint) => void;
   stopFestivalPreview: () => void;
   replayFestival: (id: CommissionId) => void;
+  previewRainLanternDraft: (draft: BottleDraft, anchor: FestivalPoint) => void;
+  applyRainLanternDraft: (draft: BottleDraft) => Promise<boolean | undefined>;
   previewWaterDesign: (draft: WaterDraft) => void;
   replayWaterDesign: (style: WaterStyle) => void;
   saveWaterDesign: (draft: WaterDraft) => Promise<boolean | undefined>;
   playBirdInvitation: (choice: BirdInviteChoice) => Promise<boolean | undefined>;
+  playFoxInvitation: (place: FoxInvitePlace) => Promise<boolean | undefined>;
+  playSilverInvitation: (place:SilverPlace) => Promise<boolean | undefined>;
+  playFrostInvitation: (choice: FrostInviteChoice) => Promise<boolean | undefined>;
 }
 
 export const bottleNames: Record<BottleId, string> = { original: '原始瓶', second: '第二瓶' };
@@ -104,10 +120,12 @@ export class BottleWorkshop {
   private scenePreviewLabel?: string;
   private repeatScenePreview?: () => void;
   private waterStyle: WaterStyle = 'relay';
+  private readonly lanternSelections: Partial<Record<BottleId, { from: string; to: string }>> = {};
   private snap!: Snapshot;
   private readonly postcardExhibitButton: HTMLButtonElement;
   private tab: Tab = 'looks';
   private birdInvitesOpen = false;
+  private activeInvite?: 'silver'|'frost'|'fox'|'deliver'|'bathe';
   private draft: SceneCard | null = null;
   private diptychId?: string;
   private homecomingDraft: SceneCard | null = null;
@@ -211,6 +229,8 @@ export class BottleWorkshop {
       this.birdDrafts.clear();
       this.birdPhotoButton.hidden = true;
       this.syncFestivalSelection = true;
+      delete this.lanternSelections.original;
+      delete this.lanternSelections.second;
     }
     this.festivalPreview = undefined;
     this.scenePreviewLabel = undefined;
@@ -232,8 +252,12 @@ export class BottleWorkshop {
   }
 
   private activeCommission(): CommissionId | undefined {
-    const ids = commissionIds.filter(id => this.commissionSave(id)?.bottles[this.snap.bottle]?.enabled);
-    return ids.find(id => COMMISSIONS[id].weather === this.snap.ambience) ??
+    const ids = commissionIds.filter(id => {
+      const setting = this.commissionSave(id)?.bottles[this.snap.bottle];
+      return setting?.enabled && (id !== 'rain_lantern' ||
+        Boolean(planCommission(id,this.snap.tiles,TERRARIUM_CONFIG.gridSize,setting.anchor).rainLantern));
+    });
+    return activeCommissionForWeather(this.snap.ambience, id => ids.includes(id)) ??
       ids.find(id => id === this.commission) ?? ids[0];
   }
 
@@ -306,6 +330,7 @@ export class BottleWorkshop {
     this.cancelTool();
     if (!this.dialog.open) this.dialog.showModal();
     this.birdInvitesOpen = false;
+    this.activeInvite = undefined;
     this.tab = tab;
     this.notice = '';
     this.render();
@@ -349,6 +374,95 @@ export class BottleWorkshop {
     }
   }
 
+  private renderInvitations(): void {
+    const { balance, silverInvitation, frostInvitation, foxInvitation } = this.snap;
+    const page = el('section', undefined, 'bg-invite-page');
+    const heading = el('div', undefined, 'bg-invite-heading');
+    heading.append(el('h3', '訪客邀請'), el('p', '每次確認才扣 BE，只演出一場。自然來訪免費。'));
+    const list = el('div', undefined, 'bg-invite-list');
+    page.append(heading, list);
+    this.content.append(page);
+
+    const closeOnSuccess = <T>(play: (choice:T) => Promise<boolean|undefined>) => async (choice:T) => {
+      if (!await play(choice)) return false;
+      this.dialog.close();
+      return true;
+    };
+    type Entry = {
+      id: NonNullable<BottleWorkshop['activeInvite']>;
+      visitor: string; event: string; icon: string; cost: number;
+      ready: boolean; status?: string; panel: () => HTMLElement;
+    };
+    const entries: Entry[] = [];
+    if (silverInvitation) entries.push({
+      id:'silver', visitor:'芬里爾', event:'銀絲邀請', icon:'🐺', cost:SILVER_INVITE_COST, ready:silverInvitation.ready,
+      panel:() => makeSilverInvitationPanel(silverInvitation, balance, closeOnSuccess(this.options.playSilverInvitation))
+    });
+    if (frostInvitation) entries.push({
+      id:'frost', visitor:'冰晶小仙子', event:'霜窗來信', icon:'❄️', cost:FROST_INVITE_COST, ready:frostInvitation.ready,
+      panel:() => makeFrostInvitationPanel(frostInvitation, balance, closeOnSuccess(this.options.playFrostInvitation))
+    });
+    if (foxInvitation) entries.push({
+      id:'fox', visitor:'九尾狐', event:'幻化成人', icon:'🦊', cost:FOX_INVITE_COST, ready:foxInvitation.ready,
+      panel:() => makeFoxInvitationPanel(foxInvitation, balance, closeOnSuccess(this.options.playFoxInvitation))
+    });
+    for (const activity of ['deliver', 'bathe'] as const) {
+      const { trees, destinations } = birdInviteFacilities(this.snap.tiles, activity);
+      const home = this.snap.resident?.bottle;
+      const ready = home === this.snap.bottle && !!trees.length && !!destinations.length;
+      entries.push({
+        id:activity, visitor:'拾光雀', event:activity==='deliver'?'金葉邀請':'泉邊浴葉', icon:'🐦', cost:BIRD_INVITATIONS[activity].cost,
+        ready, status:home && home!==this.snap.bottle?'在另一瓶':undefined,
+        panel:() => makeBirdInvitationPanel(this.snap, activity, closeOnSuccess(this.options.playBirdInvitation), async bottle => {
+          if (await this.options.switchBottle(bottle)) {
+            this.open('looks');
+            this.birdInvitesOpen = true;
+            this.activeInvite = activity;
+            this.render();
+          }
+        })
+      });
+    }
+
+    const canInvite = (entry:Entry) => entry.ready && balance >= entry.cost;
+    entries.sort((a,b) => Number(canInvite(b))-Number(canInvite(a)));
+    const rows = entries.map(entry => {
+      const row = el('div', undefined, 'bg-invite-row');
+      const toggle = button('', () => {
+        this.activeInvite = this.activeInvite===entry.id ? undefined : entry.id;
+        sync();
+      });
+      toggle.className = 'bg-invite-toggle';
+      toggle.dataset.inviteEntry = entry.id;
+      const icon = el('span', entry.icon, 'bg-invite-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      const label = el('span', undefined, 'bg-invite-label');
+      label.append(el('strong', entry.visitor), el('span', entry.event));
+      const facts = el('span', undefined, 'bg-invite-facts');
+      const status = el('span', canInvite(entry)?'可邀請':entry.ready?'BE 不足':entry.status??'待符合條件', 'bg-invite-status');
+      status.dataset.ready = String(canInvite(entry));
+      facts.append(el('strong', entry.cost.toLocaleString('zh-TW')+' BE'), status);
+      const arrow = el('span', '⌄', 'bg-invite-arrow');
+      arrow.setAttribute('aria-hidden','true');
+      toggle.append(icon,label,facts,arrow);
+      const details = el('div', undefined, 'bg-invite-details');
+      details.id = 'bg-invite-details-'+entry.id;
+      toggle.setAttribute('aria-controls',details.id);
+      row.append(toggle,details);
+      list.append(row);
+      return {entry,toggle,details};
+    });
+    const sync = () => {
+      for (const {entry,toggle,details} of rows) {
+        const open = this.activeInvite===entry.id;
+        toggle.setAttribute('aria-expanded',String(open));
+        details.hidden = !open;
+        if (open && !details.firstElementChild) details.append(entry.panel());
+      }
+    };
+    sync();
+  }
+
   private render(): void {
     const { bottle, decor } = this.snap;
     const style = decor?.bottles[bottle];
@@ -374,17 +488,7 @@ export class BottleWorkshop {
     this.content.replaceChildren(nav);
 
     if (this.birdInvitesOpen) {
-      this.content.append(makeBirdInvitationPanel(this.snap, async choice => {
-        if (!await this.options.playBirdInvitation(choice)) return false;
-        this.dialog.close();
-        return true;
-      }, async bottle => {
-        if (await this.options.switchBottle(bottle)) {
-          this.open('looks');
-          this.birdInvitesOpen = true;
-          this.render();
-        }
-      }));
+      this.renderInvitations();
     } else if (this.tab === 'festival') {
       this.renderFestival();
     } else if (this.tab === 'looks') {
@@ -561,26 +665,37 @@ export class BottleWorkshop {
     const select = el('select');
     select.id = 'festival-anchor';
     const options = new Map<string, FestivalPoint>();
-    const fallback = el('option', anchors.length ? '自動選起點' : '沒有' + def.anchorName + '，可試看開場');
+    const lantern = id === 'rain_lantern';
+    const coords = ({ x, y }: FestivalPoint) => `第 ${y + 1} 列・第 ${x + 1} 格`;
+    const routeLabel = (plan: CommissionPlan): string => plan.rainLantern?.kind === 'spring' ? '泉邊倒影'
+      : plan.rainLantern?.kind === 'eaves' ? '屋簷躲雨' : '';
+    const fallback = el('option', lantern
+      ? (anchors.length ? '自動選一盞相鄰的暖燈' : '尚未有暖燈靠近泉眼或小屋')
+      : anchors.length ? '自動選起點' : '沒有' + def.anchorName + '，可試看開場');
     fallback.value = '';
     select.append(fallback);
     for (const lamp of anchors) {
       const key = `${lamp.x},${lamp.y}`;
       options.set(key, lamp);
       const plan = planCommission(id, tiles, TERRARIUM_CONFIG.gridSize, lamp);
-      const item = el('option', `第 ${lamp.y + 1} 列・第 ${lamp.x + 1} 格${id === 'mist' ? ' · ' + openingNames[plan.opening] : ''}`);
+      const item = el('option', coords(lamp) + (id === 'mist' ? ' · ' + openingNames[plan.opening] :
+        lantern ? ' · ' + routeLabel(plan) : ''));
       item.value = key;
       select.append(item);
     }
     select.value = options.has(this.festivalSelection) ? this.festivalSelection : '';
-    const label = el('label', id === 'mist' ? '哪一盞先亮？' : '從哪一格開始？');
+    const label = el('label', id === 'mist' ? '哪一盞先亮？' : lantern ? '這次讓哪盞暖燈亮？' : '從哪一格開始？');
     label.htmlFor = select.id;
     const detail = el('p', undefined, 'bg-festival-opening');
     detail.dataset.ref = 'festivalOpening';
     const refresh = () => {
       this.festivalSelection = select.value;
       const plan = planCommission(id, tiles, TERRARIUM_CONFIG.gridSize, options.get(select.value));
-      detail.textContent = id === 'mist'
+      detail.textContent = lantern
+        ? plan.rainLantern?.kind === 'spring' ? '泉邊倒影：水面映出暖光，月影貓走來看漣漪。'
+          : plan.rainLantern?.kind === 'eaves' ? '屋簷躲雨：屋簷照亮滴水，雨蛙跳來避雨。'
+          : '讓暖燈與泉眼或生態小屋上下或左右相鄰。也可在下方先試排，不動正式瓶景。'
+        : id === 'mist'
         ? openingNames[plan.opening] + (anchors.length ? `，接著亮起 ${anchors.length} 盞暖燈。` : '。空瓶也能試看。')
         : !anchors.length ? '這瓶沒有' + def.anchorName + '，先試看基本開場。'
           : id === 'rain' ? `會依序點亮 ${plan.lamps.length} 座泉眼。`
@@ -594,7 +709,7 @@ export class BottleWorkshop {
     const preview = button('免費試景', () => {
       this.dialog.close();
       this.options.previewFestival(id, options.get(select.value));
-    });
+    }, this.busy || (lantern && !anchors.length));
     preview.dataset.ref = 'festivalTry';
     const edit = festival
       ? button(current?.enabled ? '儲存起點' : '免費套用到這瓶', () => void this.saveFestival(id,
@@ -611,20 +726,127 @@ export class BottleWorkshop {
       const replay = button('重播這場', () => {
         this.dialog.close();
         this.options.replayFestival(id);
-      });
+      }, this.busy || (lantern && !anchors.length));
       replay.dataset.ref = 'commissionReplay';
       actions.append(replay, off);
     }
     const policy = !festival && balance < def.cost
       ? `還差 ${money(def.cost - balance)}。可以先免費試看。`
+      : lantern ? '一次委託解鎖兩種演出，兩瓶共用。不會搬動設施、不改產量，符合擺法後可免費重播。'
       : `只改演出，不占格、不改產量。套用後切到${def.weatherName}會演一次，也可免費重播。`;
     panel.append(actions, el('p', policy));
     this.content.append(panel);
+    if (lantern) this.renderRainLanternDraft();
     if (id === 'rain') this.renderWaterDesign(options.get(select.value));
     if (id === 'rain') select.addEventListener('change', () => {
       this.content.querySelector('.bg-water-design')?.remove();
       this.renderWaterDesign(options.get(select.value));
     });
+  }
+
+  private renderRainLanternDraft(): void {
+    const { bottle, tiles } = this.snap;
+    const size = TERRARIUM_CONFIG.gridSize;
+    const remembered = this.lanternSelections[bottle];
+    const section = el('section', undefined, 'bg-festival-panel bg-rain-lantern-draft');
+    section.append(el('p', '免費試排', 'bg-festival-kicker'), el('h3', '借一盞燈試擺'),
+      el('p', '自己選暖燈和新位置；草稿預覽不扣 BE，也不會改動正式瓶景。'));
+    const source = el('select');
+    const dest = el('select');
+    source.id = 'rain-lantern-from';
+    dest.id = 'rain-lantern-to';
+    for (const [label, input] of [['選一盞現有暖燈', source], ['選暖燈的新位置', dest]] as const) {
+      const fieldLabel = el('label', label);
+      fieldLabel.htmlFor = input.id;
+      section.append(fieldLabel, input);
+    }
+    const key = ({ x, y }: FestivalPoint) => `${x},${y}`;
+    const coords = ({ x, y }: FestivalPoint) => `第 ${y + 1} 列・第 ${x + 1} 格`;
+    const add = (list: HTMLSelectElement, label: string, value: string) => {
+      const item = el('option', label);
+      item.value = value;
+      list.append(item);
+    };
+    add(source, '請選暖燈', '');
+    const lights = tiles.filter(t => t.facilityId === 'lantern')
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    for (const light of lights) add(source, coords(light), key(light));
+    if (remembered && lights.some(t => key(t) === remembered.from)) source.value = remembered.from;
+    source.disabled = !lights.length || this.busy;
+
+    const summaries = new Map<string, { draft: BottleDraft; anchor: FestivalPoint; description: string }>();
+    const describe = el('p', undefined, 'bg-festival-opening');
+    describe.setAttribute('role', 'status');
+    const preview = button('免費預覽草稿', () => {
+      const choice = summaries.get(dest.value);
+      if (!choice) return;
+      this.dialog.close();
+      this.options.previewRainLanternDraft(choice.draft, choice.anchor);
+    });
+    preview.dataset.ref = 'rainLanternDraftTry';
+    const apply = button('套用草稿擺法', () => {
+      const choice = summaries.get(dest.value);
+      if (!choice || !window.confirm('把這個擺法套用到目前的正式瓶景？不扣 BE，也不會購買委託。')) return;
+      void this.applyLanternDraft(choice.draft);
+    });
+    apply.dataset.ref = 'rainLanternDraftApply';
+    const updateChoice = () => {
+      const choice = summaries.get(dest.value);
+      preview.disabled = apply.disabled = !choice || this.busy;
+      describe.textContent = choice?.description ?? (!lights.length ? '先在這瓶建一盞暖燈，才有燈可試擺。'
+        : !source.value ? '先選一盞暖燈，再選它要去的位置。'
+        : !summaries.size ? '這瓶還沒有可用的新位置。先建泉眼或生態小屋，或改選另一盞暖燈。'
+        : '只列出移過去能演出夜景的位置。');
+    };
+    const updateDestinations = () => {
+      const previous = dest.value || (remembered?.from === source.value ? remembered.to : '');
+      const lamp = lights.find(t => key(t) === source.value);
+      const draft = openBottleDraft(bottle, tiles);
+      summaries.clear();
+      dest.replaceChildren();
+      add(dest, '請選新位置', '');
+      if (lamp) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const at = { x, y };
+        if (key(at) === key(lamp)) continue;
+        const proposal = swapDraftTiles(draft, lamp, at, size);
+        const scene = planCommission('rain_lantern', proposal.tiles, size, at).rainLantern;
+        if (!scene || key(scene.lantern) !== key(at)) continue;
+        const occupant = tiles.find(t => key(t) === key(at));
+        const facility = occupant && (TERRARIUM_CONFIG.facilities as Record<string, {levels: Record<number, {name:string}>}>)[occupant.facilityId];
+        const target = scene.kind === 'spring' ? '泉邊倒影' : '屋簷躲雨';
+        const movement = occupant ? '與' + (facility?.levels[occupant.level]?.name ?? '現有設施') + '交換位置' : '移到空格';
+        add(dest, `${coords(at)} · ${target} · ${movement}`, key(at));
+        summaries.set(key(at), { draft: proposal, anchor: at,
+          description: `${target}：暖燈會${movement}。預覽只在草稿演出，按「套用草稿擺法」才改正式瓶景。` });
+      }
+      if (summaries.has(previous)) dest.value = previous;
+      dest.disabled = !summaries.size || this.busy;
+      updateChoice();
+    };
+    const rememberChoice = () => { this.lanternSelections[bottle] = { from: source.value, to: dest.value }; };
+    source.onchange = () => { updateDestinations(); rememberChoice(); };
+    dest.onchange = () => { updateChoice(); rememberChoice(); };
+    const actions = el('div', undefined, 'bg-festival-buttons');
+    actions.append(preview, apply);
+    section.append(describe, actions);
+    this.content.append(section);
+    updateDestinations();
+  }
+
+  private async applyLanternDraft(draft: BottleDraft): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.render();
+    try {
+      this.notice = await this.options.applyRainLanternDraft(draft)
+        ? '已免費套用擺法。沒有購買或變更委託。'
+        : '擺法未套用。請確認瓶景沒有變動，且位置未被大型小物占用。';
+    } catch {
+      this.notice = '存檔未完成，沒有扣 BE。';
+    } finally {
+      this.busy = false;
+      if (this.dialog.open) this.render();
+    }
   }
 
   private renderWaterDesign(anchor?: FestivalPoint): void {

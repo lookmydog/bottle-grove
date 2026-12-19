@@ -1,3 +1,6 @@
+import { isMythicalVisitor } from '@/engine/mythicalVisitors';
+import { BONUS_ALBUM_ID, BONUS_CARD_HABITATS, cardAlbumTab, isCardAlbumTabId, type CardAlbumTabId } from '@/ui/cardAlbumTabs';
+import { isBottleChapter, bottleChapterHints, bottleChapterSignature, availableBottleChapterRoutes, planBottleChapter } from '@/engine/bottleStoryRoutes';
 import { GARDEN_VISITOR_NOTES, planGardenVisitor, type GardenVisitorKind } from '@/engine/gardenVisitors';
 import { STORY_IDS, cardChapter, canPlayChapter, chaptersForCard, isCardStoryId, type StoryRecord, type CardStoryId } from '@/engine/cardStoryBook';
 import { CardStoryReader,isCardStoryPreview } from '@/ui/cardStoryReader';
@@ -19,7 +22,6 @@ import {
 import { PostcardAlbum } from '@/ui/postcardAlbum';
 import {
   AmbienceMode,
-  CardAlbumDefinition,
   EnvironmentStats,
   TERRARIUM_CONFIG
 } from '@/config/terrariumConfig';
@@ -55,6 +57,8 @@ import { bindSaveBackup, SAVE_BACKUP_MARKUP } from '@/ui/saveBackupPanel';
 import { BottleJourneyPanel, FIRST_DISCOVERY_MARKUP, HOMECOMING_MARKUP } from '@/ui/bottleJourneyPanel';
 import { getMaxStarArt, type MaxStarArtState } from '@/ui/maxStarArt';
 
+const MAIN_CARD_IDS = TERRARIUM_CONFIG.albums.flatMap(album => album.cardIds);
+
 export interface GameHudCallbacks {
   onRememberCardStory: (chapter:CardStoryId,ending:string)=>Promise<StoryRecord|undefined>;
   onApplyBottleDraft: (draft: BottleDraft) => Promise<boolean | undefined>;
@@ -62,6 +66,9 @@ export interface GameHudCallbacks {
   onToggleSound: () => boolean;
   onQuietView: (entering: boolean) => boolean;
   onFindBird: () => void;
+  onWatchWhiteFox: (band: {top:number;bottom:number}) => void;
+  onWatchFenrir: (band: {top:number;bottom:number}) => void;
+  onWatchFrostFairy: (band: {top:number;bottom:number}) => void;
   onFindGardenVisitor: (kind: GardenVisitorKind) => void;
   onRestoreGardenView: () => void;
   onSeasonalAction: (action: SeasonalAction) => Promise<{ frame?: SolarTermFrameId } | null | undefined>;
@@ -107,7 +114,7 @@ export class BottleGroveHud {
   private readonly rootEl: HTMLElement;
   private readonly callbacks: GameHudCallbacks;
 
-  private activeAlbumId: CardAlbumDefinition['id'] = TERRARIUM_CONFIG.albums[0].id;
+  private activeAlbumId: CardAlbumTabId = TERRARIUM_CONFIG.albums[0].id;
   private collectionView: CollectionView = 'cards';
   private collectionOpener?: HTMLElement;
   private isDrawerCollapsed = true;
@@ -220,6 +227,22 @@ export class BottleGroveHud {
         maxStarArt: getMaxStarArt(fox.id, { unlocked: true, stars: 3 })
       });
     };
+    const fenrirPreview = this.rootEl.querySelector<HTMLButtonElement>('[data-fenrir-preview]')!;
+    fenrirPreview.hidden = !['localhost', '127.0.0.1', 'fenrir-memory-card-bottle-grove.holin-kewei.workers.dev'].includes(location.hostname)
+      || new URLSearchParams(location.search).get('fenrir-preview') !== '1';
+    fenrirPreview.onclick = () => {
+      if (fenrirPreview.hidden) return;
+      const card = TERRARIUM_CONFIG.cards.find(card => card.id === 'fenrir');
+      if (!card?.flavor) return;
+      this.showUnlockModal({
+        title: '🐺 芬里爾（#26）',
+        badge: '試看 · ★★★',
+        description: card.flavor.quote,
+        rewardText: '原卡《月下初見》 · 試看不增加收藏',
+        imageUrl: card.flavor.imageUrl,
+        maxStarArt: getMaxStarArt(card.id, { unlocked: true, stars: 3 })
+      });
+    };
     this.draftPanel = new BottleDraftPanel(this.rootEl, async draft => Boolean(await callbacks.onApplyBottleDraft(draft)));
     this.tracker = new DiscoveryTracker(this.rootEl, {
       draft: (from, goal) => { if (this.latestSave) this.draftPanel.open(this.latestSave, from, goal); },
@@ -303,9 +326,9 @@ export class BottleGroveHud {
     const albumOptions = TERRARIUM_CONFIG.albums
       .map(
         (album) =>
-          `<button type="button" class="bg-album-tab" data-album-id="${album.id}">${album.title}</button>`
+          `<button type="button" class="bg-album-tab" data-album-id="${album.id}" aria-pressed="false">${album.title}</button>`
       )
-      .join('');
+      .join('') + `<button type="button" class="bg-album-tab" data-album-id="${BONUS_ALBUM_ID}" aria-pressed="false">番外卡</button>`;
 
     const ambienceOptions = ALL_AMBIENCE_MODES.map(
       (mode) => `<option value="${mode}">${AMBIENCE_LABELS[mode]}</option>`
@@ -413,7 +436,7 @@ export class BottleGroveHud {
         <section class="bg-drawer is-collapsed" data-ref="drawer">
           <button type="button" class="bg-drawer-handle" data-ref="drawerToggle" aria-expanded="false">
             <span>📖 生態記憶卡冊與存檔</span>
-            <span data-ref="drawerCount">0 / ${TERRARIUM_CONFIG.cards.length}</span>
+            <span data-ref="drawerCount">0 / ${MAIN_CARD_IDS.length}</span>
           </button>
           <div class="bg-drawer-tabs" role="group" aria-label="收藏與存檔">
             <button type="button" class="bg-album-tab" data-open-collection="cards" aria-haspopup="dialog">記憶卡冊</button>
@@ -485,6 +508,7 @@ export class BottleGroveHud {
               ${STORY_IDS.map(id=>'<button class="bg-card-story-action" type="button" data-story-demo="'+id+'">試讀｜'+cardChapter(id).title+'</button>').join('')}
             </section>
             <button type="button" class="bg-album-tab" data-fox-preview hidden>試看九尾狐（不改收藏）</button>
+            <button type="button" class="bg-album-tab" data-fenrir-preview hidden>試看芬里爾（不改收藏）</button>
             <div class="bg-card-list" data-ref="cardList"></div>
           </div>
           <section class="bg-postcard-album" data-ref="postcardsSection" aria-label="奇遇明信片" hidden></section>
@@ -844,21 +868,38 @@ export class BottleGroveHud {
 
     this.albumTabsEl.addEventListener('click', (e) => {
       const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-album-id]');
-      if (!target?.dataset.albumId) return;
+      const albumId = target?.dataset.albumId;
+      if (!albumId || !isCardAlbumTabId(albumId)) return;
       this.callbacks.onPlayUiTap?.();
-      this.activeAlbumId = target.dataset.albumId as CardAlbumDefinition['id'];
+      this.activeAlbumId = albumId;
       if (this.latestSave) {
         this.renderCollectionContent(this.latestSave);
       }
     });
 
     this.cardListEl.addEventListener('click', async (e) => {
+      const watch=(e.target as HTMLElement).closest<HTMLElement>('[data-watch-white-fox], [data-watch-frost-fairy], [data-watch-fenrir]');
+      if (watch) {
+        this.callbacks.onPlayUiTap?.();
+        this.closeDrawerForScene();
+        const toolbar=this.rootEl.querySelector('.bg-workshop-toolbar')?.getBoundingClientRect();
+        const drawer=this.rootEl.querySelector('[data-ref="drawerToggle"]')?.getBoundingClientRect();
+        const show=watch.hasAttribute('data-watch-fenrir')?this.callbacks.onWatchFenrir:
+          watch.hasAttribute('data-watch-frost-fairy')?this.callbacks.onWatchFrostFairy:this.callbacks.onWatchWhiteFox;
+        show({
+          top:toolbar?.bottom??0,bottom:drawer?.top??innerHeight
+        });
+        return;
+      }
       const storyBtn=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-card-story]');
       const chapter=storyBtn?.dataset.cardStory;
       if(storyBtn&&isCardStoryId(chapter)&&this.latestSave&&canPlayChapter(chapter,this.latestSave.cards)){
+        const allowed = isBottleChapter(chapter) ? availableBottleChapterRoutes(chapter,this.latestSave.tiles,this.latestSave.ambience,
+          TERRARIUM_CONFIG.gridSize,this.latestSave.cardStoryShelf?.[chapter]) : undefined;
+        if (allowed?.length===0) return;
         this.callbacks.onPlayUiTap?.();
         const origin=storyBtn.dataset.storyCard;
-        this.storyReader.open(chapter,false,()=>this.cardListEl.querySelector<HTMLElement>(`[data-card-story="${chapter}"][data-story-card="${origin}"]`)?.focus({preventScroll:true}));
+        this.storyReader.open(chapter,false,()=>this.cardListEl.querySelector<HTMLElement>(`[data-card-story="${chapter}"][data-story-card="${origin}"]`)?.focus({preventScroll:true}),allowed);
         return;
       }
       const flavorBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-view-flavor]');
@@ -1019,14 +1060,12 @@ export class BottleGroveHud {
     }
     this.renderInspector(params.save);
 
-    const unlockedCards = TERRARIUM_CONFIG.cards.filter(
-      (c) => params.save.cards[c.id]?.unlocked
-    ).length;
+    const unlockedCards = MAIN_CARD_IDS.filter(id => params.save.cards[id]?.unlocked).length;
     const postcardIds = new Set((params.save as SaveWithPostcards).unlockedPostcardIds);
     const unlockedPostcards = POSTCARD_CATALOG.filter(card => postcardIds.has(card.id)).length;
 
     this.drawerCountEl.textContent =
-      `卡 ${unlockedCards}/${TERRARIUM_CONFIG.cards.length} · ✉️ ${unlockedPostcards}/${POSTCARD_CATALOG.length}`;
+      `卡 ${unlockedCards}/${MAIN_CARD_IDS.length} · ✉️ ${unlockedPostcards}/${POSTCARD_CATALOG.length}`;
 
     const observed = OBSERVATION_NOTES.filter(({kind}) => Boolean(params.save.observations?.[kind])).length;
     const count = observed + '/' + OBSERVATION_NOTES.length;
@@ -1129,18 +1168,16 @@ export class BottleGroveHud {
     this.inspectorEl.classList.remove('is-hidden');
   }
 
-  private buildAlbumSignature(save: GameSaveData, albumId: CardAlbumDefinition['id']): string {
-    const album =
-      TERRARIUM_CONFIG.albums.find((a) => a.id === albumId) ?? TERRARIUM_CONFIG.albums[0];
-    const cardPart = [...album.cardIds, ...('bonusCardIds' in album ? (album.bonusCardIds ?? []) : [])]
+  private buildAlbumSignature(save: GameSaveData, albumId: CardAlbumTabId): string {
+    const { cardIds } = cardAlbumTab(albumId);
+    const cardPart = cardIds
       .map((id) => {
         const report = getCardProgressReport(id, save);
         const st = save.cards[id];
         return `${id}:${st?.unlocked ? 1 : 0}:${st?.stars ?? 0}:${st?.shards ?? 0}:${st?.clicksOrEvents ?? 0}:${report?.conditionsMet ? 1 : 0}`;
       })
       .join('|');
-    const donePart = album.cardIds.every((id) => save.cards[id]?.unlocked) ? '1' : '0';
-    return `cards:${album.id}:${donePart}:${cardPart}`;
+    return `cards:${albumId}:${cardPart}`;
   }
 
   private renderCollectionContent(save: GameSaveData): void {
@@ -1159,7 +1196,8 @@ export class BottleGroveHud {
     this.seasonalCollection.update(save.seasonalCollection, save.resources.bioEssence);
 
     const nextSignature = this.buildAlbumSignature(save, this.activeAlbumId) + '|' +
-      STORY_IDS.map(id=>canPlayChapter(id,save.cards)+':'+((id==='moon'?save.cardStory:save.cardStoryShelf?.[id])?.first??'')).join('|');
+      STORY_IDS.map(id=>canPlayChapter(id,save.cards)+':'+((id==='moon'?save.cardStory:save.cardStoryShelf?.[id])?.seen.join(',')??'')).join('|') + '|' +
+      bottleChapterSignature(save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize);
     if (nextSignature === this.lastRenderedCollectionSignature) return;
     this.lastRenderedCollectionSignature = nextSignature;
     this.renderAlbumDrawer(save);
@@ -1312,22 +1350,20 @@ export class BottleGroveHud {
   }
 
   private renderAlbumDrawer(save: GameSaveData): void {
-    const album =
-      TERRARIUM_CONFIG.albums.find((a) => a.id === this.activeAlbumId) ??
-      TERRARIUM_CONFIG.albums[0];
-
+    const isBonus = this.activeAlbumId === BONUS_ALBUM_ID;
+    const { cardIds, reward } = cardAlbumTab(this.activeAlbumId);
     this.albumTabsEl.querySelectorAll<HTMLButtonElement>('[data-album-id]').forEach((tab) => {
-      tab.classList.toggle('is-active', tab.dataset.albumId === album.id);
+      const active = tab.dataset.albumId === this.activeAlbumId;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-pressed', String(active));
     });
 
-    const unlockedInAlbum = album.cardIds.filter((id) => save.cards[id]?.unlocked).length;
-    const isAlbumDone = unlockedInAlbum === album.cardIds.length;
-    this.albumRewardEl.textContent = `${
-      isAlbumDone ? '✅ 已集滿' : `🎁 套組進度 (${unlockedInAlbum}/${album.cardIds.length})`
-    }：${album.completionReward.name} — ${album.completionReward.description}`;
+    const unlocked = cardIds.filter(id => save.cards[id]?.unlocked).length;
+    this.albumRewardEl.textContent = reward
+      ? `${unlocked === cardIds.length ? '✅ 已集滿' : `🎁 套組進度 (${unlocked}/${cardIds.length})`}：${reward.name} — ${reward.description}`
+      : `番外卡 ${unlocked}/${cardIds.length} · 不計入主卡套組`;
 
-    const bonusIds = 'bonusCardIds' in album ? (album.bonusCardIds ?? []) : [];
-    const cardsHtml = [...album.cardIds, ...bonusIds]
+    const cardsHtml = cardIds
       .map((cardId) => {
         const report = getCardProgressReport(cardId, save);
         if (!report) return '';
@@ -1355,7 +1391,9 @@ export class BottleGroveHud {
             ? `<img class="bg-card-thumb" src="${card.flavor.imageUrl}" alt="${card.name}" />`
             : `<div class="bg-card-thumb-locked">${portraitBadge}</div>`;
 
-        const conditionLine = state.unlocked
+        const mythical = isMythicalVisitor(card.id);
+        const habitat = isBonus ? BONUS_CARD_HABITATS[card.id] : undefined;
+        const conditionLine = state.unlocked || mythical
           ? ''
           : `<div class="bg-card-desc" style="color:${conditionsMet ? '#6ee7b7' : '#fcd34d'}">${
               conditionsMet
@@ -1381,7 +1419,9 @@ export class BottleGroveHud {
             (maxStarArt.status === 'ready' ? '✦ 心聲卡可翻看隱藏立繪' : '◇ 3 星解鎖隱藏立繪') + '</div>'
           : '';
 
-        const actionHtml = !state.unlocked
+        const actionHtml = mythical
+          ? `<span>${!state.unlocked ? '等待初見' : state.stars < 3 ? '觀察升星 · 不需碎片' : '已滿星'}</span>`
+          : !state.unlocked
           ? `<span>進度 ${state.clicksOrEvents}/${card.trigger.requiredClicksOrEvents}</span>`
           : state.stars < 3
             ? `<button type="button" class="bg-btn-primary" data-upgrade-card="${card.id}" ${
@@ -1394,6 +1434,27 @@ export class BottleGroveHud {
           const record=storyId==='moon'?save.cardStory:save.cardStoryShelf?.[storyId];
           const line=record?chapter.routes[record.first]?.keepsake:undefined;
           const companion=chapter.card===card.id?chapter.guest:chapter.name;
+          if(isBottleChapter(storyId)){
+            const hints=bottleChapterHints(storyId);
+            const routes=Object.keys(hints);
+            const eligible=canPlayChapter(storyId,save.cards);
+            const current=eligible ? planBottleChapter(storyId,save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize) : undefined;
+            const allowed=eligible ? availableBottleChapterRoutes(storyId,save.tiles,save.ambience,TERRARIUM_CONFIG.gridSize,record) : [];
+            const count=record?.seen.length??0;
+            return `<section class="bg-card-story-entry bg-bottle-story-entry">
+              <strong>${chapter.title}</strong>
+              <span class="bg-bottle-story-tag">瓶景短篇 · ${count}/${routes.length} 段</span>
+              ${line?'<p class="bg-card-story-keepsake">卡背留話：「'+line+'」</p>':''}
+              ${eligible?'<ul>'+routes.map(route=>{
+                const read=record?.seen.includes(route);
+                const tag=read?'已讀，可重讀':current===route?'這瓶現在可讀':'待發現';
+                return '<li><span>'+chapter.routes[route].label+'</span><small>'+tag+'</small></li>';
+              }).join('')+'</ul>':'<p>再收集'+companion+'，就能遇到這篇故事。</p>'}
+              ${eligible && count<routes.length?'<details><summary>看瓶景條件</summary>'+routes.filter(route=>!record?.seen.includes(route)).map(route=>'<p><strong>'+chapter.routes[route].label+'：</strong>'+hints[route]+'</p>').join('')+'</details>':''}
+              ${allowed.length?'<button type="button" class="bg-card-story-action" data-card-story="'+storyId+'" data-story-card="'+card.id+'">'+
+                (current&&!record?.seen.includes(current)?'走進這一瓶的故事':'重讀瓶景短篇')+'</button>':''}
+            </section>`;
+          }
           return `
             <section class="bg-card-story-entry">
               <strong>${chapter.title}</strong>
@@ -1409,15 +1470,20 @@ export class BottleGroveHud {
               <div class="bg-card-content">
                 <div class="bg-card-header">
                   <span class="bg-card-title">${card.code} ${card.name} · ${starsText}</span>
-                  <span class="bg-rarity-badge">${bonusIds.includes(card.id) ? '番外 · ' : ''}${card.rarity}</span>
+                  <span class="bg-rarity-badge">${card.rarity}</span>
                 </div>
+                ${habitat ? `<div class="bg-card-habitat">出沒地：${habitat}</div>` : ''}
                 <div class="bg-card-desc">${card.trigger.description}</div>
                 ${conditionLine}
-                ${!state.unlocked ? `<button type="button" class="bg-album-tab bg-track-entry" data-track-kind="card" data-track-id="${card.id}">追蹤此卡</button>` : ''}
+                ${card.id==='nine_tailed_fox' ? '<button type="button" class="bg-album-tab bg-track-entry" data-watch-white-fox>回瓶景看九尾狐</button>' : ''}
+                ${card.id==='moonshadow_cat_spirit' ? '<div class="bg-card-habitat">雨夜裡在古樹和暖燈旁出沒的月影貓，就是牠。瓶景訪客和卡片分開解鎖。</div>' : ''}
+                ${card.id==='fenrir' ? '<div class="bg-card-habitat">雪夜巡行：靠泉眼看倒影；兩格內有暖燈，就去燈下甩霜。</div><button type="button" class="bg-album-tab bg-track-entry" data-watch-fenrir>回瓶景看芬里爾</button>' : ''}
+                ${card.id==='frost_crystal_fairy' ? '<div class="bg-card-habitat">訪客：霧靄晨曦或雨夜微光，有泉眼即可看見。</div><button type="button" class="bg-album-tab bg-track-entry" data-watch-frost-fairy>回瓶景看冰晶小仙子</button>' : ''}
+                ${!state.unlocked && !mythical ? `<button type="button" class="bg-album-tab bg-track-entry" data-track-kind="card" data-track-id="${card.id}">追蹤此卡</button>` : ''}
                 ${flavorQuoteHtml}
                 ${starArtHint}
                 <div class="bg-card-footer">
-                  <span>${bonusIds.includes(card.id) ? '' : '加成：'}${bonusSummary}</span>
+                  <span>${isBonus ? '' : '加成：'}${mythical && !state.unlocked ? '初見開卡，觀察行為解鎖隱藏立繪。' : bonusSummary}</span>
                   <div style="display:flex;gap:6px;align-items:center">
                     ${viewFlavorBtnHtml}
                     ${actionHtml}

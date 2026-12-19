@@ -1,3 +1,4 @@
+import { isMythicalVisitor } from '@/engine/mythicalVisitors';
 import {
   AmbienceMode,
   CardAlbumDefinition,
@@ -70,6 +71,14 @@ export function buildEvaluationContext(save: GameSaveData): CardEvaluationContex
   };
 }
 
+export function findCardHabitatAnchors(card: MemoryCardDefinition, tiles: PlacedTile[]): PlacedTile[] {
+  const pair = card.trigger.adjacentFacilities;
+  if (!pair) return [];
+  const neighbors = new Set(tiles.filter(tile => tile.facilityId === pair.neighbor).map(tile => `${tile.x},${tile.y}`));
+  return tiles.filter(tile => tile.facilityId === pair.anchor &&
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => neighbors.has(`${tile.x + dx},${tile.y + dy}`)));
+}
+
 export function checkCardConditions(
   card: MemoryCardDefinition,
   ctx: CardEvaluationContext
@@ -111,6 +120,13 @@ export function checkCardConditions(
     }
   }
 
+  if (trigger.adjacentFacilities && findCardHabitatAnchors(card, ctx.tiles).length === 0) {
+    const { anchor, neighbor } = trigger.adjacentFacilities;
+    const facilities = TERRARIUM_CONFIG.facilities;
+    const title = (id: string) => facilities[id as keyof typeof facilities]?.levels[1].name ?? id;
+    unmetReasons.push(`讓「${title(anchor)}」與「${title(neighbor)}」上下或左右相鄰`);
+  }
+
   if (typeof trigger.minUnlockedCards === 'number') {
     if (ctx.unlockedCardCount < trigger.minUnlockedCards) {
       unmetReasons.push(
@@ -139,6 +155,10 @@ export function getCardProgressReport(
     clicksOrEvents: 0
   };
 
+  if (isMythicalVisitor(cardId)) {
+    return { card, state, conditionsMet: state.unlocked, unmetReasons: [],
+      canUnlockNow: false, canUpgradeStarNow: false, nextStarRequiredShards: null };
+  }
   const ctx = buildEvaluationContext(save);
   const { met, unmetReasons } = checkCardConditions(card, ctx);
   const canUnlockNow = !state.unlocked && met && state.clicksOrEvents >= card.trigger.requiredClicksOrEvents;
@@ -216,7 +236,7 @@ export function recordCardInteraction(
   now = Date.now()
 ): CardEventOutcome {
   const card = CARD_MAP.get(cardId);
-  if (!card) {
+  if (!card || isMythicalVisitor(cardId)) {
     return {
       updatedSave: save,
       newlyUnlockedCards: [],
@@ -304,6 +324,9 @@ export function upgradeCardStar(
     return { ok: false, reason: '找不到對應的記憶卡設定', updatedSave: save };
   }
 
+  if (isMythicalVisitor(cardId)) {
+    return { ok: false, reason: '觀察牠的專屬行為即可升星，不需碎片。', updatedSave: save };
+  }
   const state = save.cards[cardId];
   if (!state || !state.unlocked || state.stars < 1) {
     return { ok: false, reason: '尚未解鎖此卡片', updatedSave: save };

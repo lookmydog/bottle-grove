@@ -39,9 +39,10 @@ test('Rain Frog has its own portrait at 3 stars, independent of Moonshadow Cat',
 });
 
 
-test('all 25 memory cards resolve distinct alternate images, and only at 3 stars', () => {
+test('all main and bonus memory cards resolve distinct alternate images, and only at 3 stars', () => {
   const paths = new Set();
-  assert.equal(TERRARIUM_CONFIG.cards.length, 25);
+  assert.equal(TERRARIUM_CONFIG.albums.flatMap(album => album.cardIds).length, 24);
+  assert.ok(TERRARIUM_CONFIG.cards.length > 24);
   for (const card of TERRARIUM_CONFIG.cards) {
     assert.equal(getMaxStarArt(card.id, { unlocked: false, stars: 3 }), undefined);
     for (const stars of [1, 2]) {
@@ -58,6 +59,7 @@ test('all 25 memory cards resolve distinct alternate images, and only at 3 stars
 
 test('the reworked cards point to the approved latest titles', () => {
   const revised = {
+    fenrir: '銀絲鬆開之後',
     nine_tailed_fox: '捧住一點秋光',
     springheart_spirit: '泉底的回光',
     leaf_flute_pixie: '林梢的試音',

@@ -1,3 +1,14 @@
+import type { SilverPerformance } from '@/engine/silverInvitation';
+import { planFenrirPatrol } from '@/engine/fenrirPatrol';
+import { FenrirPatrolLayer } from '@/render/fenrirPatrolLayer';
+import { quoteFrostInvitation, type FrostPaidVisit } from '@/engine/frostInvitation';
+import { planFrostFairyVisit } from '@/engine/frostFairyVisit';
+import { FrostFairyLayer } from '@/render/frostFairyLayer';
+import type { FoxInvitation } from '@/engine/foxInvitation';
+import { planWhiteFoxWalk } from '@/engine/whiteFoxWalk';
+import { WhiteFoxLayer } from '@/render/whiteFoxLayer';
+import { planDreamTapir, type DreamTapirStage } from '@/engine/dreamTapir';
+import { DreamTapirLayer } from '@/render/dreamTapirLayer';
 import { SquirrelGlideLayer } from '@/render/squirrelGlideLayer';
 import { planSquirrelGlide } from '@/engine/lanternSquirrel';
 import { MoonshadowRoutineLayer } from '@/render/moonshadowRoutineLayer';
@@ -12,6 +23,7 @@ import { duskBirdBranch, type BirdPhotoActivity, type BirdPoint, type BirdRoutin
 import { ResidentBirdLayer } from '@/render/residentBirdLayer';
 import type { CommissionPlan } from '@/engine/gardenCommission';
 import { MistFestivalLayer } from '@/render/mistFestivalLayer';
+import { RainLanternLayer } from '@/render/rainLanternLayer';
 import type { BorrowedGlowPlan } from '@/engine/borrowedGlow';
 import { planFullGardenLight, type FullGardenLightPlan } from '@/engine/fullGardenLight';
 import { planMoonshadowKeepsake, type MoonshadowKeepsake } from '@/engine/moonshadowKeepsake';
@@ -60,6 +72,8 @@ export interface IsoGridOptions {
   onDuskBirdSettles?: (tree: BirdPoint) => void;
   onBirdPhotoFrame?: () => void;
   onFrogCall?: () => void;
+  onDreamTapirWitness?: (stage: DreamTapirStage) => void;
+  hasDreamTapirCard?: () => boolean;
 }
 
 interface WeatherParticle {
@@ -129,6 +143,7 @@ export class IsoTerrariumGrid {
   private lastFrogCall = -Infinity;
   private readonly reduceFrogMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly mistFestival = new MistFestivalLayer();
+  private readonly rainLantern = new RainLanternLayer();
   private readonly borrowedGlow = new BorrowedGlowLayer();
   private readonly fullGardenLight = new FullGardenLightLayer();
   private readonly moonshadowKeepsake = new MoonshadowKeepsakeLayer();
@@ -154,6 +169,10 @@ export class IsoTerrariumGrid {
   private readonly skyVisitor = new SkyVisitorLayer();
   private readonly squirrel = new SquirrelGlideLayer();
   private readonly gardenVisitor = new GardenVisitorLayer();
+  private readonly dreamTapir = new DreamTapirLayer();
+  private readonly whiteFox: WhiteFoxLayer;
+  private readonly fenrir: FenrirPatrolLayer;
+  private readonly frostFairy: FrostFairyLayer;
   private readonly residentBird = new ResidentBirdLayer();
   private readonly branchBird = new ResidentBirdLayer();
   private readonly onDuskBirdSettles?: (tree: BirdPoint) => void;
@@ -199,6 +218,9 @@ export class IsoTerrariumGrid {
 
   constructor(app: Application, options: IsoGridOptions = {}) {
     this.app = app;
+    this.whiteFox = new WhiteFoxLayer(app.canvas);
+    this.fenrir = new FenrirPatrolLayer(app.canvas);
+    this.frostFairy = new FrostFairyLayer(app.canvas);
     this.gridSize = TERRARIUM_CONFIG.gridSize;
     this.tileWidth = options.tileWidth ?? 64;
     this.tileHeight = options.tileHeight ?? 32;
@@ -225,7 +247,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.skyVisitor);
     this.habitatContainer.eventMode = 'none';
     this.boardContainer.addChild(this.habitatContainer);
-    this.boardContainer.addChild(this.mistFestival);
+    this.boardContainer.addChild(this.mistFestival, this.rainLantern);
     this.boardContainer.addChild(this.pairResonance, this.journalStudies);
     this.boardContainer.addChild(this.borrowedGlow, this.fullGardenLight, this.moonshadowKeepsake);
     this.editingGrid.eventMode = 'none';
@@ -233,7 +255,7 @@ export class IsoTerrariumGrid {
     this.boardContainer.addChild(this.editingGrid, this.synergyGraphic);
     this.ornamentFootprint.eventMode = 'none';
     this.boardContainer.addChild(this.highlightGraphic,this.ornamentFootprint);
-    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.moonshadowRoutine, this.squirrel);
+    this.boardContainer.addChild(this.bubblesContainer, this.residentBird, this.branchBird, this.gardenVisitor, this.dreamTapir, this.moonshadowRoutine, this.squirrel, this.whiteFox,this.frostFairy,this.fenrir);
     this.boardContainer.addChild(this.bottleDecor.flyover);
     this.app.stage.addChild(this.stageContainer);
 
@@ -255,6 +277,15 @@ export class IsoTerrariumGrid {
         !document.hidden && !this.exhibitionTiles && !this.layoutEditing && !this.decorating &&
         (this.isWatchingSecrets?.() ?? true), point => this.canSeeGardenVisitor(point));
       if (gardenSighting) this.reportObservation(gardenSighting);
+      const tapirWatching = !document.hidden && !this.exhibitionTiles && !this.layoutEditing &&
+        !this.decorating && !this.mistFestival.visible && !this.rainLantern.visible && (this.isWatchingSecrets?.() ?? true);
+      this.whiteFox.advance(ticker.deltaMS,tapirWatching);
+      this.fenrir.advance(ticker.deltaMS,tapirWatching);
+      this.frostFairy.advance(ticker.deltaMS,tapirWatching);
+      const tapirStage = this.dreamTapir.advance(ticker.deltaMS,tapirWatching,
+        tapirWatching && this.dreamTapir.visible && this.canSeeBoardPoints(this.dreamTapir, {x:0,y:-11}, 37, 15),
+        this.quietView, options.hasDreamTapirCard?.() ?? false);
+      if (tapirStage) options.onDreamTapirWitness?.(tapirStage);
       if (this.squirrel.advance(ticker.deltaMS, !document.hidden && !this.exhibitionTiles && !this.layoutEditing &&
         !this.decorating && (this.isWatchingSecrets?.() ?? true), point => {
         const { x,y } = this.boardContainer.toGlobal(point);
@@ -266,7 +297,7 @@ export class IsoTerrariumGrid {
       }
       this.branchBird.advance(ticker.deltaMS);
       this.moonshadowRoutine.advance(ticker.deltaMS, !document.hidden &&
-        !this.layoutEditing && !this.decorating && !this.exhibitionTiles && Boolean(this.isWatchingSecrets?.()));
+        !this.layoutEditing && !this.decorating && !this.exhibitionTiles && this.rainLantern.kind !== 'spring' && Boolean(this.isWatchingSecrets?.()));
       options.onBirdPhotoFrame?.();
       this.advanceBirdArrival(ticker.deltaMS);
       this.pairResonance.advance(ticker.deltaMS);
@@ -275,6 +306,7 @@ export class IsoTerrariumGrid {
         this.placeScene, kind => this.reportObservation(kind));
       this.updateHabitats(ticker.deltaMS);
       this.mistFestival.update(ticker.deltaMS);
+      this.rainLantern.advance(ticker.deltaMS);
       this.syncBubbleVisibility();
       this.borrowedGlow.update(ticker.deltaMS);
       this.fullGardenLight.update(ticker.deltaMS);
@@ -551,10 +583,82 @@ export class IsoTerrariumGrid {
     }
   }
 
+  public isWhiteFoxInvitationActive(): boolean { return Boolean(this.whiteFox.invitation); }
+  public prepareWhiteFoxInvitation(): Promise<boolean> { return this.whiteFox.preloadHuman(); }
+  public startWhiteFoxInvitation(show:FoxInvitation,band:{top:number;bottom:number}): void {
+    this.whiteFox.startInvitation(show);
+    this.focusWhiteFox(band);
+  }
+
+  public focusWhiteFox(band: {top:number;bottom:number}):boolean {
+    const route=this.whiteFox.invitation??planWhiteFoxWalk(this.tiles,this.ambience,this.gridSize);
+    if(!route||this.exhibitionTiles)return false;
+    const from=this.placeScene(route.trail[0].x+.30,route.trail[0].y+.63);
+    const to=this.placeScene(route.destination.x+.30,route.destination.y+.63);
+    const at=this.boardContainer.toGlobal(this.whiteFox.invitation
+      ? {x:to.x-8,y:to.y-22}
+      : {x:from.x*.27+to.x*.73,y:from.y*.27+to.y*.73-13});
+    const {width,height}=this.app.screen;
+    const canvas=this.app.canvas.getBoundingClientRect();
+    this.boardContainer.x+=width/2-at.x;
+    this.boardContainer.y+=gardenFocusScreenY(canvas,band,height)-at.y;
+    this.whiteFox.replay();
+    return true;
+  }
+
+  public isFrostInvitationActive(): boolean { return Boolean(this.frostFairy.invitation); }
+  public prepareFrostInvitation(): Promise<boolean> { return this.frostFairy.preload(); }
+  public startFrostInvitation(visit:FrostPaidVisit,band:{top:number;bottom:number}):void {
+    this.frostFairy.start(visit);
+    this.focusFrostFairy(band);
+  }
+
+  public focusFrostFairy(band:{top:number;bottom:number}):boolean {
+    const visit=this.frostFairy.invitation??planFrostFairyVisit(this.tiles,this.ambience,this.gridSize);
+    if(!visit||this.exhibitionTiles)return false;
+    const anchor=visit.cottage??visit.spring;
+    const at=this.boardContainer.toGlobal(this.placeScene((anchor.x+visit.spring.x)/2,(anchor.y+visit.spring.y)/2));
+    const {width,height}=this.app.screen;
+    this.boardContainer.x+=width/2-at.x;
+    this.boardContainer.y+=gardenFocusScreenY(this.app.canvas.getBoundingClientRect(),band,height)-at.y;
+    this.frostFairy.replay();
+    return true;
+  }
+
+  public isSilverInvitationActive():boolean { return Boolean(this.fenrir.invitation); }
+  public prepareSilverInvitation():Promise<boolean> { return this.fenrir.preloadHuman(); }
+  public startSilverInvitation(show:SilverPerformance,band:{top:number;bottom:number}):void {
+    this.fenrir.startInvitation(show);
+    this.focusFenrir(band);
+  }
+
+  public focusFenrir(band:{top:number;bottom:number}):boolean {
+    const scene=this.fenrir.invitation?.patrol??planFenrirPatrol(this.tiles,this.ambience,this.gridSize);
+    if(!scene||this.exhibitionTiles)return false;
+    const {destination: stop}=scene;
+    const at=this.boardContainer.toGlobal(this.placeScene(stop.x+.20,stop.y+.60));
+    const {width,height}=this.app.screen;
+    this.boardContainer.x+=width/2-at.x;
+    this.boardContainer.y+=gardenFocusScreenY(this.app.canvas.getBoundingClientRect(),band,height)-at.y;
+    this.fenrir.replay();
+    return true;
+  }
+
   private updateWeatherVisitors(): void {
     const position = (x: number, y: number) => this.gridToBoardLocal(x, y);
     this.mossSnail.setScene(planMossSnail(this.tiles, this.ambience, this.gridSize), position);
     this.gardenVisitor.setScene(planGardenVisitor(this.tiles, this.ambience, this.gridSize), position);
+    const cottage = planDreamTapir(this.tiles, this.ambience, this.gridSize);
+    const porch = cottage && position(cottage.x + .43, cottage.y + .72);
+    this.dreamTapir.setScene(cottage ? `${cottage.x},${cottage.y}` : '', porch);
+    this.fenrir.setScene(planFenrirPatrol(this.tiles,this.ambience,this.gridSize),position);
+    this.whiteFox.setScene(planWhiteFoxWalk(this.tiles,this.ambience,this.gridSize),position);
+    const invitedFrost=this.frostFairy.invitation;
+    if(invitedFrost){
+      const quote=quoteFrostInvitation(this.tiles,this.ambience);
+      if(!quote.ready||!quote.windows.some(w=>w.visit.key===invitedFrost.key))this.frostFairy.end();
+    }
+    this.frostFairy.setScene(planFrostFairyVisit(this.tiles,this.ambience,this.gridSize),position);
     this.squirrel.setScene(planSquirrelGlide(this.tiles, this.ambience, this.gridSize), position);
     const scene = planSkyVisitor(this.tiles, this.ambience, this.gridSize);
     const sky = this.hasResidentBird && scene?.kind === 'dusk_bird' ? null : scene;
@@ -575,7 +679,7 @@ export class IsoTerrariumGrid {
   }
 
   private syncBubbleVisibility(): void {
-    const shouldShow = !this.quietView && !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible && !this.gardenVisitor.isIntroducing;
+    const shouldShow = !this.quietView && !this.decorating && !this.layoutEditing && !this.exhibitionTiles && !this.mistFestival.visible && !this.rainLantern.visible && !this.gardenVisitor.isIntroducing;
     if (this.bubblesContainer.visible !== shouldShow) this.bubblesContainer.visible = shouldShow;
   }
 
@@ -595,7 +699,20 @@ export class IsoTerrariumGrid {
       this.boardContainer.x += Math.max(45, Math.min(width - 45, p.x)) - p.x;
       this.boardContainer.y += Math.max(height * 0.36, Math.min(height * 0.73, p.y)) - p.y;
     }
-    this.mistFestival.play(plan, this.placeScene, this.gridSize);
+    this.rainLantern.clear();
+    if (plan.commission === 'rain_lantern') {
+      this.mistFestival.clear();
+      const scene = plan.rainLantern;
+      if (scene) {
+        const tiles = this.exhibitionTiles ?? this.tiles;
+        const lamp = tiles.find(t => t.x === scene.lantern.x && t.y === scene.lantern.y);
+        const target = tiles.find(t => t.x === scene.target.x && t.y === scene.target.y);
+        this.rainLantern.play(scene, this.placeScene, {lanternLevel:lamp?.level ?? 1,targetLevel:target?.level ?? 1,
+          lodge:target?.facilityId === 'bp_hollow_oak_lodge'});
+      }
+    } else {
+      this.mistFestival.play(plan, this.placeScene, this.gridSize);
+    }
     this.syncBubbleVisibility();
   }
 
@@ -603,7 +720,7 @@ export class IsoTerrariumGrid {
   public exhibitCommission(tiles?: readonly PlacedTile[]): void {
     if (this.exhibitionTiles === tiles) return;
     this.exhibitionTiles = tiles;
-    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.gardenVisitor, this.squirrel, this.habitatContainer,
+    for (const layer of [this.residentBird, this.branchBird, this.skyVisitor, this.gardenVisitor, this.dreamTapir, this.whiteFox, this.frostFairy, this.fenrir, this.squirrel, this.habitatContainer,
       this.afterRain, this.mossSnail, this.pairResonance, this.fullGardenLight, this.borrowedGlow,
       this.moonshadowKeepsake, this.highlightGraphic, this.synergyGraphic]) layer.renderable = !tiles;
     this.renderTiles();
@@ -612,6 +729,7 @@ export class IsoTerrariumGrid {
 
   public clearMistFestival(): void {
     this.mistFestival.clear();
+    this.rainLantern.clear();
     this.syncBubbleVisibility();
   }
 
@@ -632,6 +750,10 @@ export class IsoTerrariumGrid {
   }
 
   public clearBottleSecrets(): void {
+    this.fenrir.setScene();
+    this.whiteFox.setScene();
+    this.frostFairy.end();
+    this.frostFairy.setScene();
     this.journalStudies.reset();
     this.setBorrowedGlow();
     this.setMoonshadowKeepsake();
@@ -672,7 +794,7 @@ export class IsoTerrariumGrid {
   }
 
   private reportObservation(kind: ObservationKind): void {
-    if (!this.onObservation || document.hidden || this.sceneReports.has(kind)) return;
+    if (!this.onObservation || document.hidden || this.exhibitionTiles || this.sceneReports.has(kind)) return;
     this.sceneReports.add(kind);
     this.onObservation(kind);
   }
@@ -933,7 +1055,7 @@ export class IsoTerrariumGrid {
           walk.ripple.alpha = t > 430 ? (1 - ring) * 0.9 : 0;
           if (walk.moon) {
             walk.moon.alpha = Math.max(0, Math.min(1, (t - 160) / 340, (waterMs - t) / 560));
-            if (walk.moon.alpha > 0.75 && walk.ripple.alpha > 0.35 && !document.hidden
+            if (walk.moon.alpha > 0.75 && walk.ripple.alpha > 0.35 && !document.hidden && !this.exhibitionTiles
                 && !this.reportedMoonlitSpring) {
               this.reportedMoonlitSpring = this.onMoonlitSpring?.() ?? false;
             }
@@ -965,6 +1087,11 @@ export class IsoTerrariumGrid {
   private updateHabitats(deltaMs: number): void {
     const dt = Math.min(deltaMs, 50);
     for (const [id, sprite] of this.habitatSprites) {
+      const role = this.rainLantern.kind;
+      const commissionedActor = (role === 'spring' && sprite.kind === 'moonshadow_cat') ||
+        (role === 'eaves' && sprite.kind === 'frog');
+      sprite.root.renderable = !commissionedActor;
+      if (commissionedActor) continue;
       sprite.root.alpha = Math.max(0, Math.min(1, sprite.root.alpha + (sprite.active ? dt : -dt) / 260));
       if (!sprite.active && sprite.root.alpha === 0) {
         sprite.root.destroy({ children: true });
@@ -1066,17 +1193,23 @@ export class IsoTerrariumGrid {
   }
 
   private canSeeGardenVisitor(point: {x:number;y:number}): boolean {
-    const { x, y } = this.gardenVisitor.toGlobal(point);
+    return this.canSeeBoardPoints(this.gardenVisitor, point);
+  }
+
+  private canSeeBoardPoints(layer: Container, point: {x:number;y:number}, marginX = 18, marginY = 14): boolean {
+    const { x, y } = layer.toGlobal(point);
     const { width, height } = this.app.screen;
     // Require the center and its immediate surroundings, not one clipped wing at the edge.
-    if (x < 18 || x > width - 18 || y < 14 || y > height - 14) return false;
+    if (x < marginX || x > width - marginX || y < marginY || y > height - marginY) return false;
     const canvas = this.app.canvas;
     const box = canvas.getBoundingClientRect();
     const px = box.left + x * box.width / width;
     const py = box.top + y * box.height / height;
     const pad = 10 * box.height / height;
     // The real painted viewport excludes HUD bars, dialogs, and any covered part of the canvas.
-    return [-pad, 0, pad].every(dy => document.elementFromPoint(px, py + dy) === canvas);
+    const horizontal = marginX > 18 ? marginX * box.width / width : 0;
+    return [-pad, 0, pad].every(dy => [-horizontal, 0, horizontal]
+      .every(dx => document.elementFromPoint(px + dx, py + dy) === canvas));
   }
 
   public getBoardCenter(): GridCoord {

@@ -76,6 +76,7 @@ export interface MemoryCardDefinition {
     requiredAmbience?: AmbienceMode[];
     requiredFacilityIds?: string[];
     minUnlockedCards?: number;
+    adjacentFacilities?: { anchor: string; neighbor: string };
   };
   starBonuses: Record<1 | 2 | 3, CardStarBonus>;
 }
@@ -220,7 +221,7 @@ export const TERRARIUM_CONFIG = {
         'aurora_dancer_spirit',
         'astral_bottle_oracle'
       ],
-      bonusCardIds: ['nine_tailed_fox'],
+      bonusCardIds: ['nine_tailed_fox', 'fenrir', 'dream_tapir', 'qingluan', 'luoji'],
       completionReward: {
         type: 'skin',
         rewardId: 'skin_starlight_frame',
@@ -639,6 +640,58 @@ export const TERRARIUM_CONFIG = {
         1: { stars: 1, requiredShards: 0, summary: '收藏白狐立繪《秋溪逐光》', modifiers: {} },
         2: { stars: 2, requiredShards: 2, summary: '向人形立繪再靠近一步', modifiers: {} },
         3: { stars: 3, requiredShards: 4, summary: '解鎖人形立繪《捧住一點秋光》', modifiers: {} }
+      }
+    },
+    {
+      id: 'fenrir', code: '#26', name: '芬里爾', albumId: 'album_starlight', rarity: 'R',
+      flavor: {
+        speaker: '芬里爾', portraitTag: '🐺❄️', accentColor: '#a4d8ee',
+        imageUrl: '/cards/fenrir.jpg',
+        quote: '「先別替我解開。等雪停了，我想試試自己來。」'
+      },
+      trigger: {
+        description: '星夜靜謐或極光夜空，讓泉眼與古木上下或左右相鄰，收下泉邊的芬里爾氣泡。',
+        requiredAmbience: ['night', 'aurora_night'],
+        adjacentFacilities: { anchor: 'spring', neighbor: 'ancient_tree' },
+        requiredClicksOrEvents: 1
+      },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '收藏雪白狼立繪《月下初見》', modifiers: {} },
+        2: { stars: 2, requiredShards: 1, summary: '銀絲鬆了一些，再去泉邊看看。', modifiers: {} },
+        3: { stars: 3, requiredShards: 2, summary: '解鎖人形立繪《銀絲鬆開之後》', modifiers: {} }
+      }
+    },
+    {
+      id: 'dream_tapir', code: '#27', name: '夢貘', albumId: 'album_starlight', rarity: 'SR',
+      flavor: { speaker: '夢貘', portraitTag: '🐾', accentColor: '#b8a0d9',
+        imageUrl: '/cards/dream_tapir.jpg', quote: '「夢裡沒說完的話，就先借我收一晚吧。」' },
+      trigger: { description: '星夜靜謐時，在生態小屋旁等夢貘露面。', requiredClicksOrEvents: 1 },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '已在星夜遇見夢貘，開啟靜觀，看牠把夢霧收進提燈。', modifiers: {} },
+        2: { stars: 2, requiredShards: 0, summary: '已在星夜遇見夢貘，開啟靜觀，看牠把夢霧收進提燈。', modifiers: {} },
+        3: { stars: 3, requiredShards: 0, summary: '解鎖人形立繪《收夢的守夜人》', modifiers: {} }
+      }
+    },
+    {
+      id: 'qingluan', code: '#28', name: '青鸞', albumId: 'album_starlight', rarity: 'SR',
+      flavor: { speaker: '青鸞', portraitTag: '🪶', accentColor: '#6dc5af',
+        imageUrl: '/cards/qingluan.jpg', quote: '「這片葉子還帶著雨，要不要夾進信裡？」' },
+      trigger: { description: '在雲巢瓶讓兩朵雲重疊下雨，再分開雲朵，看看屋簷。', requiredClicksOrEvents: 1 },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '再次在雲巢瓶製造局部小雨，雨停後看青鸞把濕葉夾進信封。', modifiers: {} },
+        2: { stars: 2, requiredShards: 0, summary: '再次在雲巢瓶製造局部小雨，雨停後看青鸞把濕葉夾進信封。', modifiers: {} },
+        3: { stars: 3, requiredShards: 0, summary: '解鎖人形立繪《雲端送信人》', modifiers: {} }
+      }
+    },
+    {
+      id: 'luoji', code: '#29', name: '螺姬', albumId: 'album_starlight', rarity: 'SR',
+      flavor: { speaker: '螺姬', portraitTag: '🐚', accentColor: '#e5a88d',
+        imageUrl: '/cards/luoji.jpg', quote: '「潮水還沒回來，來看看今天的魚群。」' },
+      trigger: { description: '在潮汐瓶的低潮，找潮痕石與潮水池旁推著殼的螺姬。', requiredClicksOrEvents: 1 },
+      starBonuses: {
+        1: { stars: 1, requiredShards: 0, summary: '切到高潮，看看螺姬把殼搬去哪。', modifiers: {} },
+        2: { stars: 2, requiredShards: 0, summary: '看過螺姬搬家了。再切回低潮，看看淺灘的魚群。', modifiers: {} },
+        3: { stars: 3, requiredShards: 0, summary: '解鎖人形立繪《把家帶到潮線以上》', modifiers: {} }
       }
     }
   ] satisfies MemoryCardDefinition[]
