@@ -1,3 +1,4 @@
+import { recallView, rememberView, type ViewBookmark } from '@/engine/viewBookmark';
 import { SILVER_INVITE_NAME,purchaseSilverInvitation,quoteSilverInvitation,type SilverPlace,type SilverQuote } from '@/engine/silverInvitation';
 import { planFenrirPatrol } from '@/engine/fenrirPatrol';
 import { FROST_INVITE_NAME,purchaseFrostInvitation,quoteFrostInvitation,type FrostInviteChoice,type FrostInviteQuote } from '@/engine/frostInvitation';
@@ -141,6 +142,7 @@ async function bootstrap() {
   let rainLanternExhibit = false;
   let liveRainLanternKey: string | undefined;
   let preFestivalCamera: { x: number; y: number } | undefined;
+  let visitorView: ViewBookmark | undefined;
   const pendingExtraPhotos = new Set<BirdPhotoActivity>();
   const pendingObservations = new Map<ObservationKind, ObservationRecord>();
   const pendingKeepsakes = new Map<BottleId, MoonshadowKeepsake>();
@@ -294,6 +296,8 @@ async function bootstrap() {
   };
 
   const resetBottleView = (restoring = false) => {
+    visitorView = undefined;
+    hud.showGardenViewReturn(false);
     birdPhotoRequest = undefined;
     birdInvitation = undefined;
     setLayoutMode(null);
@@ -939,7 +943,8 @@ async function bootstrap() {
         hud.setInspectedTile(null);
         grid.focusFenrir(band);
       },
-      onFindGardenVisitor: (kind, band) => {
+      onFindGardenVisitor: (kind) => {
+        const before = rememberView(visitorView, activeBottleId(save), grid.getBoardCamera(), grid.getBoardCenter());
         setLayoutMode(null);
         workshop.cancelTool();
         stopFestival();
@@ -947,7 +952,19 @@ async function bootstrap() {
         grid.setPreviewPlacement(null);
         grid.setSelectedCoord(null);
         hud.setInspectedTile(null);
-        if (!grid.focusGardenVisitor(kind, band)) hud.showToast('這瓶的出沒條件變了，回手札查看提示。');
+        hud.showGardenViewReturn(true);
+        if (grid.focusGardenVisitor(kind, hud.gardenViewingBand())) {
+          visitorView = before;
+        } else {
+          hud.showGardenViewReturn(Boolean(visitorView));
+          hud.showToast('這瓶的出沒條件變了，回手札查看提示。');
+        }
+      },
+      onRestoreGardenView: () => {
+        const camera = recallView(visitorView, activeBottleId(save), grid.getBoardCenter());
+        if (camera) grid.setBoardCamera(camera);
+        visitorView = undefined;
+        hud.showGardenViewReturn(false);
       },
       onSeasonalAction: exclusive(async (action: SeasonalAction) => {
         const snapshot = backupSnapshot();

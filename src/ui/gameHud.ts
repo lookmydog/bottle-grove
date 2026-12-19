@@ -69,7 +69,8 @@ export interface GameHudCallbacks {
   onWatchWhiteFox: (band: {top:number;bottom:number}) => void;
   onWatchFenrir: (band: {top:number;bottom:number}) => void;
   onWatchFrostFairy: (band: {top:number;bottom:number}) => void;
-  onFindGardenVisitor: (kind: GardenVisitorKind, viewingBand: { top: number; bottom: number }) => void;
+  onFindGardenVisitor: (kind: GardenVisitorKind) => void;
+  onRestoreGardenView: () => void;
   onSeasonalAction: (action: SeasonalAction) => Promise<{ frame?: SolarTermFrameId } | null | undefined>;
   onToggleDeerMemory: () => Promise<void> | void;
   onArmBirdPhoto: (activity: BirdPhotoActivity) => void;
@@ -303,6 +304,19 @@ export class BottleGroveHud {
     this.setDrawerCollapsed(true);
   }
 
+  public showGardenViewReturn(show: boolean): void {
+    for (const button of this.rootEl.querySelectorAll<HTMLButtonElement>('[data-restore-garden-view]')) {
+      button.hidden = !show;
+    }
+  }
+
+  public gardenViewingBand(): { top: number; bottom: number } {
+    return {
+      top: this.rootEl.querySelector('.bg-top-bar')!.getBoundingClientRect().bottom,
+      bottom: this.rootEl.querySelector('.bg-bottom-dock')!.getBoundingClientRect().top
+    };
+  }
+
   public isWatchingBottle(): boolean {
     return !this.tutorial.open && !this.observationReaderEl.open && !this.collectionReaderEl.open && this.isDrawerCollapsed && this.modalBackdropEl.classList.contains('is-hidden') &&
       document.querySelector('.bg-tidal-panel[open], .bg-draft[open]') === null;
@@ -391,11 +405,13 @@ export class BottleGroveHud {
       ${TUTORIAL_MARKUP}
       <div class="bg-quiet-controls" data-ref="quietControls" role="group" aria-label="靜觀模式" hidden>
         <button type="button" class="bg-album-tab bg-quiet-button bg-quiet-sound" data-ref="quietSound" aria-label="切換音樂音效" aria-pressed="true"><span aria-hidden="true">🔊</span></button>
+        <button type="button" class="bg-album-tab bg-quiet-button bg-return-view" data-restore-garden-view hidden><span>回原視角</span></button>
         <button type="button" class="bg-album-tab bg-quiet-button" data-ref="exitQuiet"><span>退出靜觀</span></button>
       </div>
 
       <div class="bg-bottom-dock">
         <div class="bg-toast is-hidden" data-ref="toast"></div>
+        <button type="button" class="bg-album-tab bg-return-view" data-restore-garden-view hidden>回原視角</button>
 
         <div class="bg-inspector-card is-hidden" data-ref="inspector">
           <div>
@@ -720,9 +736,7 @@ export class BottleGroveHud {
       if (!planned || planned.kind !== button.dataset.findGarden) return;
       this.callbacks.onPlayUiTap?.();
       this.closeDrawerForScene();
-      const top = this.rootEl.querySelector('.bg-top-bar')!.getBoundingClientRect().bottom;
-      const bottom = this.rootEl.querySelector('.bg-bottom-dock')!.getBoundingClientRect().top;
-      this.callbacks.onFindGardenVisitor(planned.kind, { top, bottom });
+      this.callbacks.onFindGardenVisitor(planned.kind);
     });
     this.observationReaderEl.querySelector('[data-ref="closeObservationReader"]')?.addEventListener('click', () => {
       this.observationReaderEl.close();
@@ -759,6 +773,12 @@ export class BottleGroveHud {
         this.callbacks.onFindBird();
       }
     });
+    for (const button of this.rootEl.querySelectorAll('[data-restore-garden-view]')) {
+      button.addEventListener('click', () => {
+        this.callbacks.onPlayUiTap?.();
+        this.callbacks.onRestoreGardenView();
+      });
+    }
     this.collectVisitorBtn.addEventListener('click', () => this.callbacks.onCollectNextVisitor());
     this.rootEl.querySelector('[data-ref="tidalBottle"]')?.addEventListener('click', () => this.callbacks.onOpenTidalBottle?.());
     this.rootEl.querySelector('[data-ref="cloudNest"]')?.addEventListener('click', () => this.callbacks.onOpenCloudNest?.());

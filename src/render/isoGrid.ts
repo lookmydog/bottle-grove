@@ -1212,12 +1212,13 @@ export class IsoTerrariumGrid {
       .every(dx => document.elementFromPoint(px + dx, py + dy) === canvas));
   }
 
+  public getBoardCenter(): GridCoord {
+    const { width, height } = this.app.screen;
+    return { x: width / 2, y: Math.max(116, (height - this.gridSize * this.tileHeight) / 2) };
+  }
+
   public centerBoard(): void {
-    const viewW = this.app.screen.width;
-    const viewH = this.app.screen.height;
-    const totalIsoHeight = this.gridSize * this.tileHeight;
-    this.boardContainer.x = viewW / 2;
-    this.boardContainer.y = Math.max(116, (viewH - totalIsoHeight) / 2);
+    this.setBoardCamera(this.getBoardCenter());
   }
 
   private drawBaseGrid(): void {
