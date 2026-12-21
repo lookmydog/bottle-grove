@@ -1,3 +1,4 @@
+import { matureGrowthTree } from './treeGrowth.ts';
 import type { AmbienceMode } from '@/config/terrariumConfig';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 
@@ -16,8 +17,17 @@ const point = ({ x, y }: Point): Point => ({ x, y });
 export function planMossSnail(
   tiles: readonly PlacedTile[],
   ambience: AmbienceMode,
-  size: number
+  size: number, now = Date.now()
 ): MossSnailScene | null {
+  if (ambience !== 'misty_dawn' && ambience !== 'rain_night') return null;
+  const moss = matureGrowthTree(tiles, 'moss', now);
+  if (moss && moss.treeGrowth?.moss) {
+    const { x,y } = moss;
+    // A short crawl across the roots fits even in a full layout.
+    const sign = ['north','east'].includes(moss.treeGrowth.moss.side) ? 1 : -1;
+    return { id: `roots:${x},${y}:${sign}`, mushroom: { x: x + .06, y: y + .12 },
+      clearing: { x: x + .23 + sign * .16, y: y + .25 - sign * .13 } };
+  }
   if (ambience !== 'misty_dawn') return null;
 
   const occupied = new Map(tiles.map(tile => [key(tile), tile]));

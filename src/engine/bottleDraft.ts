@@ -58,9 +58,9 @@ export function frogGoalHint(tiles: readonly PlacedTile[], weather: AmbienceMode
 
 const copy = (tiles: readonly PlacedTile[]) => tiles.map(t => ({ ...t }));
 const siteSignature = (tiles: readonly PlacedTile[]) => [...tiles].sort(cellOrder)
-  .map(t => [t.x, t.y, t.facilityId, t.level].join(':')).join('|');
+  .map(t => [t.x, t.y, t.facilityId, t.level, t.treeGrowth?.preferred ?? ''].join(':')).join('|');
 const inventorySignature = (tiles: readonly PlacedTile[]) =>
-  tiles.map(t => [t.facilityId, t.level].join(':')).sort().join('|');
+  tiles.map(t => [t.facilityId, t.level, JSON.stringify(t.treeGrowth ?? null)].join(':')).sort().join('|');
 
 export interface BottleDraft {
   bottle: BottleId;

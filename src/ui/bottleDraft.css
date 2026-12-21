@@ -96,3 +96,7 @@
 .bg-draft-squirrel-marker .bg-draft-squirrel-fallback-off { display:none; }
 .bg-draft-squirrel-paint { position:absolute; inset:0; overflow:hidden; display:block; }
 .bg-draft-squirrel-paint img { position:absolute; max-width:none; display:block; }
+
+.bg-draft-grid button[data-draft-growth="tree"] { box-shadow: inset 0 0 0 2px #edf0b2; }
+.bg-draft-grid button[data-draft-growth="moss"] { box-shadow: inset 0 0 0 2px #a6e2ad; }
+.bg-draft-grid button[data-draft-growth="amber"] { box-shadow: inset 0 0 0 2px #ffd17b; }
