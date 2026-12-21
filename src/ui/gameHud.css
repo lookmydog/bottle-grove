@@ -1313,3 +1313,16 @@
   background: #304536;
   color: #fff1ce;
 }
+
+.bg-tree-growth[hidden], .bg-tree-growth button[hidden] { display: none; }
+.bg-inspector-card:has(.bg-tree-growth:not([hidden])) { flex-wrap: wrap; }
+.bg-tree-growth {
+  width: 100%;
+  padding: 5px 0;
+  border-top: 1px solid #a9b79640;
+  color: #dbe8c3;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.bg-tree-growth-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.bg-tree-growth-choices button { min-height: 44px; }

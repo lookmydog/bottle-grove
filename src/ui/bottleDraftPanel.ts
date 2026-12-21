@@ -1,3 +1,4 @@
+import { GROWTH_NAMES, GROWTH_KEYS, SIDE_NAMES, GROWTH_DIRECTIONS, growthNeighbours, type GrowthNeighbours } from '@/engine/treeGrowth';
 import { SQUIRREL_LANDINGS,SQUIRREL_SAMPLE,SQUIRREL_SAMPLE_SWAP,planSquirrelGlide } from '@/engine/lanternSquirrel';
 import { DraftSquirrelGlide,squirrelDraftHint } from '@/ui/draftSquirrelGlide';
 import { MOONSHADOW_ROUTINE_TITLES, MOONSHADOW_SAMPLE, MOONSHADOW_SAMPLE_SWAP, planMoonshadowRoutine } from '@/engine/moonshadowRoutine';
@@ -13,7 +14,7 @@ import {
 
 const SIZE = 8;
 type DraftView = 'own' | 'frog' | 'cat' | 'squirrel';
-type ResidentPreview = 'frog' | 'cat' | 'squirrel';
+type ResidentPreview = 'frog' | 'cat' | 'squirrel' | 'growth';
 const weatherNames: Record<AmbienceMode, string> = {
   day: '晨光日間', dusk: '暮色黃昏', misty_dawn: '霧靄晨曦',
   night: '星夜靜謐', rain_night: '雨夜微光', aurora_night: '極光夜空'
@@ -61,7 +62,7 @@ export class BottleDraftPanel {
         <p data-draft-board-hint></p>
         <div class="bg-draft-controls">
           <label>預覽天候 <select data-draft-weather></select></label>
-          <label data-draft-resident-label>預覽住民 <select data-draft-resident><option value="frog">雨蛙</option><option value="cat">月影貓</option><option value="squirrel">燈帽小飛鼠</option></select></label>
+          <label data-draft-resident-label>預覽內容 <select data-draft-resident><option value="frog">雨蛙</option><option value="cat">月影貓</option><option value="squirrel">燈帽小飛鼠</option><option value="growth">古木養成</option></select></label>
           <label data-draft-frog-label>想看雨蛙 <select data-draft-goal><option value="lantern">燈邊鳴叫</option><option value="shelter">屋簷躲雨</option></select></label>
         </div>
         <div class="bg-draft-cat-tools" data-draft-cat-tools hidden>
@@ -117,8 +118,8 @@ export class BottleDraftPanel {
     };
     this.el.querySelector<HTMLSelectElement>('[data-draft-resident]')!.onchange = e => {
       const value=(e.currentTarget as HTMLSelectElement).value;
-      this.ownResident = value === 'cat' || value === 'squirrel' ? value : 'frog';
-      this.weather = this.ownWeather = this.ownResident === 'frog' ? 'rain_night' : 'night';
+      this.ownResident = value === 'cat' || value === 'squirrel' || value === 'growth' ? value : 'frog';
+      if (this.ownResident !== 'growth') this.weather = this.ownWeather = this.ownResident === 'frog' ? 'rain_night' : 'night';
       this.render();
     };
     this.el.querySelector<HTMLButtonElement>('[data-draft-own]')!.onclick = () => this.switchView('own');
@@ -237,6 +238,11 @@ export class BottleDraftPanel {
     this.catRoute.clear();
     this.squirrelGlide.clear();
     const showSquirrel = this.view === 'squirrel' || (this.view === 'own' && this.ownResident === 'squirrel');
+    const showGrowth = this.view === 'own' && this.ownResident === 'growth';
+    const trees = showGrowth ? draft.tiles.filter(t => t.facilityId === 'ancient_tree') : [];
+    const tree = trees.find(t => t.treeGrowth) ?? trees.find(t => this.selected && sameCell(t,this.selected)) ??
+      trees.find(t => Object.keys(growthNeighbours(draft.tiles, t)).length > 0) ?? trees[0];
+    const neighbours: GrowthNeighbours = tree ? growthNeighbours(draft.tiles, tree) : {};
     const showCat = this.view === 'cat' || (this.view === 'own' && this.ownResident === 'cat');
     const weather = this.el.querySelector<HTMLSelectElement>('[data-draft-weather]')!;
     weather.value = this.weather;
@@ -244,7 +250,7 @@ export class BottleDraftPanel {
     this.el.querySelector<HTMLSelectElement>('[data-draft-goal]')!.value = this.goal;
     this.el.querySelector<HTMLSelectElement>('[data-draft-resident]')!.value = this.ownResident;
     this.el.querySelector<HTMLElement>('[data-draft-resident-label]')!.hidden = this.view !== 'own';
-    this.el.querySelector<HTMLElement>('[data-draft-frog-label]')!.hidden = showCat || showSquirrel;
+    this.el.querySelector<HTMLElement>('[data-draft-frog-label]')!.hidden = showCat || showSquirrel || showGrowth;
     this.el.querySelector<HTMLElement>('[data-draft-cat-tools]')!.hidden = !showCat && !showSquirrel;
     this.el.querySelector<HTMLElement>('[data-draft-preview-title]')!.textContent=showSquirrel?'兩種滑翔落點':'兩條夜路';
     this.replayBtn.textContent=showSquirrel?'重播滑翔':'重播路線';
@@ -255,7 +261,9 @@ export class BottleDraftPanel {
     this.el.querySelector('[data-draft-cat-sample]')!.setAttribute('aria-pressed', String(this.view === 'cat'));
     this.el.querySelector('[data-draft-squirrel-sample]')!.setAttribute('aria-pressed', String(this.view === 'squirrel'));
     this.el.dataset.weather = this.weather;
-    this.boardHint.textContent = this.view === 'squirrel'
+    this.boardHint.textContent = showGrowth
+      ? '交換古木旁的泉眼或暖燈，看它會朝哪裡長。草稿只試擺，不開始計時。'
+      : this.view === 'squirrel'
       ? '64 格已排滿。按「交換暖燈」看飛鼠換落點。範例免費，不會收錄手札或改動瓶景。'
       : this.view === 'cat'
       ? '64 格已排滿。按「交換暖燈」切換去泉邊或屋簷的夜路。範例免費、不會寫入存檔。'
@@ -264,7 +272,7 @@ export class BottleDraftPanel {
         : '點一個設施，再點目的格。滿格也能交換，位置以外的資料都不會變。';
     const route = showCat ? planMoonshadowRoutine(draft.tiles, this.weather, SIZE) : null;
     const glide = showSquirrel ? planSquirrelGlide(draft.tiles,this.weather,SIZE) : null;
-    const sites = showCat || showSquirrel ? [] : frogDraftSites(draft.tiles, this.weather);
+    const sites = showCat || showSquirrel || showGrowth ? [] : frogDraftSites(draft.tiles, this.weather);
     const bySite = new Map(sites.map(site => [site.perch.y * SIZE + site.perch.x, site.habit]));
     const tiles = new Map(draft.tiles.map(tile => [tile.y * SIZE + tile.x,tile]));
     const buttons = Array.from({ length: SIZE * SIZE }, (_,index) => {
@@ -278,6 +286,18 @@ export class BottleDraftPanel {
       btn.dataset.draftCell = `${x},${y}`;
       btn.dataset.terrain = key || 'empty';
       btn.textContent = tile ? name[0] : '·';
+      let growthLabel = '';
+      if (tree && sameCell(tree, {x,y})) {
+        btn.dataset.draftGrowth = 'tree';
+        growthLabel = '，預覽古木';
+      } else if (tree) {
+        for (const kind of GROWTH_KEYS) {
+          const dir = GROWTH_DIRECTIONS.find(([side]) => side === neighbours[kind]);
+          if (!dir || tree.x + dir[1] !== x || tree.y + dir[2] !== y) continue;
+          btn.dataset.draftGrowth = kind;
+          growthLabel = '，可養成' + GROWTH_NAMES[kind];
+        }
+      }
       const catPoint = route && (sameCell(route.tree,{x,y}) ? 'tree' : sameCell(route.lantern,{x,y}) ? 'lantern' :
         sameCell(route.target,{x,y}) ? 'target' : undefined);
       const squirrelPoint = glide && (sameCell(glide.tree,{x,y})?'tree':
@@ -287,7 +307,7 @@ export class BottleDraftPanel {
         squirrelPoint==='tree'?'，滑翔起點':'';
       const pointLabel = route && (catPoint === 'tree' ? '，夜路起點' : catPoint === 'lantern' ? '，夜路經過的暖燈' :
         catPoint === 'target' ? '，夜路終點：' + MOONSHADOW_ROUTINE_TITLES[route.kind] : '');
-      btn.setAttribute('aria-label', `第 ${y+1} 列第 ${x+1} 欄，${tile ? name[1] + ' Lv.' + tile.level : '空地'}${behavior ? '，雨蛙' + behaviorNames[behavior] : ''}${pointLabel || squirrelLabel}`);
+      btn.setAttribute('aria-label', `第 ${y+1} 列第 ${x+1} 欄，${tile ? name[1] + ' Lv.' + tile.level : '空地'}${behavior ? '，雨蛙' + behaviorNames[behavior] : ''}${pointLabel || squirrelLabel}${growthLabel}`);
       btn.setAttribute('aria-pressed', String(Boolean(this.selected && sameCell(this.selected,{x,y}))));
       if (this.view === 'cat' || this.view === 'squirrel') { btn.setAttribute('aria-disabled', 'true'); btn.tabIndex = -1; }
       if (tile && !behavior) {
@@ -308,7 +328,17 @@ export class BottleDraftPanel {
     this.replayBtn.title = (glide||route) && !canReplay ? '系統已停用動態預覽' : '';
     if (focused) buttons.find(btn => btn.dataset.draftCell === focused)?.focus({ preventScroll: true });
     const seen = [...new Set(sites.map(site => behaviorNames[site.habit]))];
-    this.summary.textContent = showSquirrel ? squirrelDraftHint(glide,this.weather==='night') : showCat ? catRouteHint(route, this.weather === 'night') :
+    const options = GROWTH_KEYS.flatMap(kind => {
+      const side = neighbours[kind];
+      return side ? [`${SIDE_NAMES[side]}：${GROWTH_NAMES[kind]}`] : [];
+    });
+    this.summary.textContent = showGrowth
+      ? !tree ? '這瓶沒有古木。先在瓶景建一棵，再回來試排。'
+        : options.length ? options.join('；') + '。' + (tree.treeGrowth
+          ? '套用後，已養成的古木會隨新鄰居改變；若泉和燈都在，保留你選的方向。'
+          : '套用擺法後，從「整理」點古木，就能選擇開始養成。')
+        : '古木目前沒有相鄰的泉眼或暖燈。斜角不算，試試上下或左右的格子。'
+      : showSquirrel ? squirrelDraftHint(glide,this.weather==='night') : showCat ? catRouteHint(route, this.weather === 'night') :
       (seen.length ? '草稿可看見：' + seen.join('、') + '。' : '')
       + FROG_GOALS[this.goal].short + '：' + frogGoalHint(draft.tiles,this.weather,this.goal);
     const tracked = this.el.querySelector<HTMLElement>('[data-draft-tracked]')!;

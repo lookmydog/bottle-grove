@@ -1,3 +1,4 @@
+import type { TreeGrowth } from './treeGrowth.ts';
 import {
   AmbienceMode,
   CardStarBonus,
@@ -12,6 +13,7 @@ export interface PlacedTile {
   y: number;
   facilityId: keyof typeof TERRARIUM_CONFIG.facilities;
   level: 1 | 2 | 3;
+  treeGrowth?: TreeGrowth;
 }
 
 export interface CardProgressState {

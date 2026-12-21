@@ -83,6 +83,7 @@ export class ResidentBirdLayer extends Container {
       const p = project(stop.at.x, stop.at.y);
       const stage = stop.activity === 'bathe' ? { x: p.x - 10, y: p.y + 2 }
         : stop.activity === 'deliver' ? { x: p.x + 9, y: p.y + 5 }
+        : stop.activity === 'buds' ? { x: p.x, y: p.y - 30 }
         : stop.activity === 'shelter' && !routine.rim ? { x: center.x + 14, y: center.y - 3 } : nest;
       return { ...stop, stage };
     });
@@ -140,11 +141,12 @@ export class ResidentBirdLayer extends Container {
     );
     const pose = Math.max(0, this.age - this.flight);
     const sleeping = !flying && activity === 'roost';
+    const peck = !flying && activity === 'buds' && !this.reduced.matches ? Math.max(0, Math.sin(pose / 92)) ** 4 : 0;
     const dipping = !flying && activity === 'bathe' ? (1 + Math.sin(pose / 140)) / 2 : 0;
     this.shape.scale.x = this.facing;
     this.shape.scale.y = sleeping ? 0.86 : 1;
     this.shape.y = dipping * 3 + (flying ? 0 : Math.sin(this.clock / 520) * 0.6);
-    this.shape.rotation = dipping * 0.16 * this.facing +
+    this.shape.rotation = (dipping * 0.16 + peck * 0.27) * this.facing +
       (!flying && activity === 'preen' ? Math.sin(pose / 200) * 0.10 : 0);
     this.wing.scale.y = flying ? 0.9 + Math.sin(this.clock / 43) * 0.55 : 0.48 + dipping * 0.38;
     this.eye.visible = !sleeping && (this.clock % 3600 < 3440);

@@ -1,3 +1,4 @@
+import { syncGrowthTiles } from '@/engine/treeGrowth';
 import { normalizeCloudNest, type CloudNestSave } from '@/engine/cloudNest';
 import { normalizeStoryShelf, type CardStoryShelf } from '@/engine/cardStoryBook';
 import { canReadCardStory, normalizeCardStory, type CardStoryRecord } from '@/engine/cardStory';
@@ -146,7 +147,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
     value && validAmbiences.includes(value) ? value : base.ambience;
 
   const normalizeTiles = (tiles: PlacedTile[]) =>
-    tiles.filter(
+    syncGrowthTiles(tiles.filter(
         (t): t is PlacedTile =>
           typeof t?.x === 'number' &&
           typeof t?.y === 'number' &&
@@ -156,7 +157,7 @@ function normalizeSaveData(raw: Partial<GameSaveData>, now = Date.now()): GameSa
           t.y < TERRARIUM_CONFIG.gridSize &&
           Boolean(t?.facilityId && TERRARIUM_CONFIG.facilities[t.facilityId]) &&
           (t?.level === 1 || t?.level === 2 || t?.level === 3)
-      );
+      ), now);
 
   const validTiles = Array.isArray(raw.tiles) ? normalizeTiles(raw.tiles) : base.tiles;
   const pair = raw.bottlePair;

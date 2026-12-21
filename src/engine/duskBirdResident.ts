@@ -1,10 +1,11 @@
+import { matureGrowthTree } from './treeGrowth.ts';
 import type { AmbienceMode } from '@/config/terrariumConfig';
 import type { BottleId } from '@/engine/bottleSystem';
 import type { PlacedTile } from '@/engine/terrariumCalculator';
 
 export type BirdPoint = Pick<PlacedTile, 'x' | 'y'>;
 export type DuskBirdResident = { bottle: BottleId; home: BirdPoint };
-export type BirdActivity = 'preen' | 'bathe' | 'deliver' | 'roost' | 'shelter';
+export type BirdActivity = 'preen' | 'bathe' | 'deliver' | 'roost' | 'shelter' | 'buds';
 export type BirdPhotoActivity = Extract<BirdActivity, 'deliver' | 'bathe'>;
 export const birdPhotoTitles: Record<BirdPhotoActivity, string> = { deliver: '暖燈送葉', bathe: '泉邊洗羽' };
 
@@ -41,7 +42,7 @@ export function duskBirdBranch(tiles: readonly PlacedTile[], size: number): Bird
 
 export function planResidentBird(
   resident: DuskBirdResident | undefined, active: BottleId, tiles: readonly PlacedTile[],
-  ambience: AmbienceMode, size: number
+  ambience: AmbienceMode, size: number, now = Date.now()
 ): BirdRoutine | undefined {
   if (!resident || resident.bottle !== active) return;
   const tree = closest(tiles, 'ancient_tree', resident.home);
@@ -56,7 +57,14 @@ export function planResidentBird(
   } else if (ambience === 'night' || ambience === 'aurora_night') {
     add('roost', home, 6200);
   } else {
-    if (ambience === 'dusk' && lamp) add('deliver', lamp, 2500);
+    if (ambience === 'dusk') {
+      const amber = matureGrowthTree(tiles, 'amber', now);
+      if (amber?.treeGrowth?.amber) {
+        const sign = ['north','east'].includes(amber.treeGrowth.amber.side) ? 1 : -1;
+        add('buds', { x: amber.x + 0.21 * sign, y: amber.y - 0.21 * sign }, 1850);
+      }
+      if (lamp) add('deliver', lamp, 2500);
+    }
     if (spring) add('bathe', spring, ambience === 'dusk' ? 1900 : 2650);
     add('preen', home, 3100);
   }
@@ -70,6 +78,7 @@ export function birdRoutineText(routine?: BirdRoutine): string {
   if (activities.includes('shelter')) return routine.rim ? '正在瓶沿避雨。' : '正在古樹下躲雨。';
   if (activities.includes('roost')) return routine.rim ? '停在瓶沿睡覺。' : '回古樹休息了。';
   const place = routine.rim ? '瓶沿' : '枝頭';
+  if (activities.includes('buds')) return '到琥珀古木啄一下亮芽，再沿著瓶景巡一圈。';
   if (activities.includes('deliver') && activities.includes('bathe')) return '會在暖燈和泉水之間來回，累了就回' + place + '。';
   if (activities.includes('deliver')) return '會把金葉叼到暖燈下，再回' + place + '。';
   if (activities.includes('bathe')) return '會到附近的泉眼洗羽，再回' + place + '。';

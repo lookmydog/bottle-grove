@@ -1,3 +1,4 @@
+import { drawTreeGrowth } from '@/render/treeGrowthArt';
 import type { SilverPerformance } from '@/engine/silverInvitation';
 import { planFenrirPatrol } from '@/engine/fenrirPatrol';
 import { FenrirPatrolLayer } from '@/render/fenrirPatrolLayer';
@@ -1310,10 +1311,17 @@ export class IsoTerrariumGrid {
     }
   }
 
+  public refreshTreeGrowth(): void {
+    if (document.hidden || this.exhibitionTiles || !this.tiles.some(tile => tile.treeGrowth)) return;
+    this.renderTiles();
+    this.mossSnail.setScene(planMossSnail(this.tiles, this.ambience, this.gridSize), this.placeScene);
+  }
+
   private renderTiles(): void {
     for (const tile of this.tilesContainer.removeChildren()) tile.destroy({ children: true });
     this.tileArtNodes.clear();
 
+    const now = Date.now();
     const sorted = [...(this.exhibitionTiles ?? this.tiles)].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
     const halfW = this.tileWidth / 2;
     const halfH = this.tileHeight / 2;
@@ -1334,6 +1342,8 @@ export class IsoTerrariumGrid {
       const skin = this.facilitySkins?.[tile.facilityId as FacilitySkinSlot];
       const art = skin ? createFacilitySkinArt(skin, tile, x, y, this.tileWidth, this.ambience)
         : createFacilitySprite(this.facilityTextures, tile, x, y, this.tileWidth, this.tileHeight, this.ambience);
+      const growth = tile.facilityId === 'ancient_tree' && !this.exhibitionTiles
+        ? drawTreeGrowth(tile, x, y, this.tileWidth, this.tileHeight, this.ambience, now) : undefined;
       if (art) {
         const node = new Container();
         node.eventMode = 'none';
@@ -1345,6 +1355,7 @@ export class IsoTerrariumGrid {
           node.addChild(halo);
         }
         node.addChild(art);
+        if (growth) node.addChild(growth);
         this.tilesContainer.addChild(node);
         this.tileArtNodes.set(node, tile);
         continue;
@@ -1413,6 +1424,7 @@ export class IsoTerrariumGrid {
       }
 
       this.tilesContainer.addChild(g);
+      if (growth) this.tilesContainer.addChild(growth);
       this.tileArtNodes.set(g, tile);
     }
     this.syncTileOpacity();

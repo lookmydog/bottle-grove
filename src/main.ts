@@ -1,3 +1,4 @@
+import { chooseTreeGrowth, GROWTH_NAMES } from '@/engine/treeGrowth';
 import { recallView, rememberView, type ViewBookmark } from '@/engine/viewBookmark';
 import { SILVER_INVITE_NAME,purchaseSilverInvitation,quoteSilverInvitation,type SilverPlace,type SilverQuote } from '@/engine/silverInvitation';
 import { planFenrirPatrol } from '@/engine/fenrirPatrol';
@@ -1172,6 +1173,23 @@ async function bootstrap() {
         setLayoutMode('build');
         refreshAll();
       },
+      onTreeGrowth: exclusive(async (tile, kind) => {
+        const now = Date.now();
+        const tiles = kind ? chooseTreeGrowth(save.tiles, tile, kind, now)
+          : save.tiles.some(t => t.treeGrowth && t.x === tile.x && t.y === tile.y)
+            ? save.tiles.map(t => {
+                if (t.x !== tile.x || t.y !== tile.y) return t;
+                const { treeGrowth: _old, ...plain } = t;
+                return plain;
+              })
+            : undefined;
+        if (!tiles) return;
+        const prev = save;
+        save = await saveGameToIndexedDB({ ...backupSnapshot(), tiles }, now, false);
+        undoStack = pushUndoSnapshot(undoStack, prev, prev.resources.bioEssence, 'move', '古木養成');
+        hud.showToast(kind ? `古木開始長成「${GROWTH_NAMES[kind]}」` : '古木回到原樣，可以改養另一棵。');
+        refreshAll();
+      }),
       onUpgradeTile: exclusive(async (tile: PlacedTile) => {
         const prev = save;
         const res = upgradeFacilityOnTile(save, { x: tile.x, y: tile.y });
@@ -1461,6 +1479,10 @@ async function bootstrap() {
     }
 
     tickCounter += 1;
+    if (tickCounter % 15 === 0 && save.tiles.some(tile => tile.treeGrowth)) {
+      grid.refreshTreeGrowth();
+      updateResidentBird();
+    }
     if (quietSince === undefined) {
       const beforeLen = activeBubbles.length;
       activeBubbles = activeBubbles.filter((b) => b.expiresAt > now);
@@ -1506,6 +1528,7 @@ async function bootstrap() {
   });
   document.addEventListener('visibilitychange', () => {
     const hidden = document.visibilityState === 'hidden';
+    if (!hidden && save.tiles.some(tile => tile.treeGrowth)) { grid.refreshTreeGrowth(); updateResidentBird(); }
     sound.setPageHidden(hidden);
     if (hidden) void persistOnHide();
   });

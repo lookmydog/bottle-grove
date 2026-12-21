@@ -1,3 +1,4 @@
+import { GROWTH_KEYS, GROWTH_NAMES, SIDE_NAMES, growthNeighbours, treeGrowthStage, type GrowthKind } from '@/engine/treeGrowth';
 import { isMythicalVisitor } from '@/engine/mythicalVisitors';
 import { BONUS_ALBUM_ID, BONUS_CARD_HABITATS, cardAlbumTab, isCardAlbumTabId, type CardAlbumTabId } from '@/ui/cardAlbumTabs';
 import { isBottleChapter, bottleChapterHints, bottleChapterSignature, availableBottleChapterRoutes, planBottleChapter } from '@/engine/bottleStoryRoutes';
@@ -92,6 +93,7 @@ export interface GameHudCallbacks {
   onClaimOfflineReward: () => Promise<void> | void;
   onToggleLayoutEditing: () => void;
   onSelectBuildFacility: (facilityId: FacilityId) => void;
+  onTreeGrowth: (tile: PlacedTile, kind: GrowthKind | null) => Promise<void> | void;
   onUpgradeTile: (tile: PlacedTile) => Promise<void> | void;
   onStartMoveTile: (tile: PlacedTile) => void;
   onRemoveTile: (tile: PlacedTile) => Promise<void> | void;
@@ -418,6 +420,14 @@ export class BottleGroveHud {
             <div style="font-size:13px;font-weight:700" data-ref="inspectorTitle"></div>
             <div style="font-size:11px;opacity:0.85" data-ref="inspectorSub"></div>
           </div>
+          <div class="bg-tree-growth" data-tree-growth hidden>
+            <div data-tree-growth-note></div>
+            <div class="bg-tree-growth-choices">
+              <button type="button" class="bg-album-tab" data-tree-choice="moss">朝泉眼長</button>
+              <button type="button" class="bg-album-tab" data-tree-choice="amber">朝暖燈長</button>
+              <button type="button" class="bg-album-tab" data-tree-stop hidden>結束養成</button>
+            </div>
+          </div>
           <div class="bg-inspector-actions">
             <button type="button" class="bg-btn-primary" data-ref="upgradeTileBtn">升級</button>
             <button type="button" class="bg-album-tab" data-ref="moveTileBtn">移動</button>
@@ -617,6 +627,14 @@ export class BottleGroveHud {
 
     this.toastEl = q('toast');
     this.inspectorEl = q('inspector');
+    for (const kind of GROWTH_KEYS) {
+      this.inspectorEl.querySelector<HTMLButtonElement>(`[data-tree-choice="${kind}"]`)!.onclick = async () => {
+        if (this.inspectedTile) await this.callbacks.onTreeGrowth(this.inspectedTile, kind);
+      };
+    }
+    this.inspectorEl.querySelector<HTMLButtonElement>('[data-tree-stop]')!.onclick = async () => {
+      if (this.inspectedTile) await this.callbacks.onTreeGrowth(this.inspectedTile, null);
+    };
     this.inspectorTitleEl = q('inspectorTitle');
     this.inspectorSubEl = q('inspectorSub');
     this.upgradeTileBtnEl = q<HTMLButtonElement>('upgradeTileBtn');
@@ -1148,6 +1166,30 @@ export class BottleGroveHud {
       );
     const statsText = statsEntries.length > 0 ? ` · ${statsEntries.join(' ')}` : '';
     this.inspectorSubEl.textContent = `(${this.inspectedTile.x},${this.inspectedTile.y}) · ${spec.baseBePerMin} BE/分${statsText}`;
+
+    const tree = this.inspectedTile;
+    const panel = this.inspectorEl.querySelector<HTMLElement>('[data-tree-growth]')!;
+    panel.hidden = tree.facilityId !== 'ancient_tree';
+    if (!panel.hidden) {
+      panel.querySelector<HTMLButtonElement>('[data-tree-stop]')!.hidden = !tree.treeGrowth;
+      const neighbours = growthNeighbours(save.tiles, tree);
+      const otherTree = save.tiles.some(t => t !== tree && t.treeGrowth && (t.x !== tree.x || t.y !== tree.y));
+      const note = panel.querySelector<HTMLElement>('[data-tree-growth-note]')!;
+      const caption = tree.treeGrowth ? treeGrowthStage(tree.treeGrowth, Date.now())
+        : otherTree ? '這瓶已有一棵正在養成的古木。'
+        : neighbours.moss || neighbours.amber ? '選一側開始養成，約 20 分鐘成形。不扣 BE。'
+        : '讓泉眼或暖燈和古木上下、左右相鄰，就能開始養成。';
+      if (note.textContent !== caption) note.textContent = caption;
+      for (const kind of GROWTH_KEYS) {
+        const button = panel.querySelector<HTMLButtonElement>(`[data-tree-choice="${kind}"]`)!;
+        const side = neighbours[kind];
+        const current = tree.treeGrowth?.preferred === kind && tree.treeGrowth?.target === kind;
+        button.hidden = !side || otherTree;
+        button.disabled = current;
+        const label = side ? `${GROWTH_NAMES[kind]}（${SIDE_NAMES[side]}）${current ? ' ✓' : ''}` : GROWTH_NAMES[kind];
+        if (button.textContent !== label) button.textContent = label;
+      }
+    }
 
     this.moveTileBtnEl.textContent = isFullFacilityLayout(save.tiles, TERRARIUM_CONFIG.gridSize) ? '交換' : '移動';
     if (isBlueprintFacility(this.inspectedTile.facilityId)) {
